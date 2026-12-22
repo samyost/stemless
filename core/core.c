@@ -110,7 +110,7 @@ typedef struct {
 static Chan  C[CH];
 static int32_t P[CH][NP];                    /* what the user has set */
 static int32_t G[NG];
-static int8_t  hist[CH][16][4] __attribute__((aligned(4)));              /* notes played at each step, semitones above the root, -1 = none */
+static int8_t  hist[CH][16][4] __attribute__((aligned(4)));              /* notes played at each step, semitones above the root (or above the lowest root of a loop), -1 = none */
 static struct { uint8_t down, used; uint32_t t, rep; } B[NB];
 static uint32_t now, stepPh, stepInc, swingThr, barTill, sweepT;
 static int  playing, step, fired, heldT = -1, func, sel, catchMode, barVal, barMax, nTab, nFm, turn, sweepD;
@@ -128,10 +128,9 @@ static uint16_t rhythm(int c) { int r = P[c][P_RHYTHM]; return r < OWN ? RHY[r] 
 static uint32_t blocks(float s) { float b = s * blkRate; return b < 1.f ? 1u : (uint32_t)b; }
 static float coef(float s) { float x = 1.f / (s * blkRate); return x > 1.f ? 1.f : 1.f - exp2x(-1.44269504f * x); }
 
-static void tempo(void) {
-  float sps = sr * 15.f / (float)G[G_BPM];
-  stepInc = (uint32_t)(4294967296.f * (float)BLK / sps);
-  swingThr = (uint32_t)(4294967296.f * (float)G[G_SWING] / 1000.f * .5f);
+static void tempo(void) {                    /* whole numbers, so that each build has the same clock: a step that ends exactly with a block must not come one block later */
+  stepInc = (uint32_t)(((uint64_t)BLK << 32) * (uint32_t)G[G_BPM] / (uint32_t)(sr * 15.f)) + 1u;
+  swingThr = (uint32_t)(((uint64_t)(uint32_t)G[G_SWING] << 32) / 2000u);
 }
 
 /* ---------- arpeggios ---------- */
@@ -193,20 +192,21 @@ static void note_on(int c, int i, int semi, float vel, uint32_t gate) {
 }
 static void release(int c) { for (int i = 0; i < NV; i++) if (C[c].v[i].stage) C[c].v[i].stage = 3; }
 static const float NGAIN[5] = { 0, 1.f, .78f, .64f, .56f };
+static int above(int c);
 static void trig(int c, float vel, uint32_t gate) {
-  Chan *k = &C[c]; int8_t *h = hist[c][hs >= 0 ? hs : step];
+  Chan *k = &C[c]; int8_t *h = hist[c][hs >= 0 ? hs : step]; const int up = above(c);
   h[0] = h[1] = h[2] = h[3] = -1;
   if (P[c][P_MODE] == M_CHORD) {
     int ch = P[c][P_CHORD], n = CHN[ch];
     for (int i = 0; i < NV; i++) {
-      if (i < n) { note_on(c, i, CHT[ch][i], vel * NGAIN[n], gate); h[i] = (int8_t)CHT[ch][i]; }
+      if (i < n) { note_on(c, i, CHT[ch][i], vel * NGAIN[n], gate); h[i] = (int8_t)(CHT[ch][i] + up); }
       else if (k->v[i].stage) k->v[i].stage = 3;
     }
     k->chordHit = (uint8_t)n;
   } else {
     int t = arp_next(c);
     for (int i = 0; i < NV; i++) if (k->v[i].stage && k->v[i].stage < 3 && i != k->rr) k->v[i].stage = 3;
-    note_on(c, k->rr, k->tone[t], vel, gate); h[0] = (int8_t)k->tone[t];
+    note_on(c, k->rr, k->tone[t], vel, gate); h[0] = (int8_t)(k->tone[t] + up);
     k->rr = (uint8_t)((k->rr + 1) & (NV - 1)); k->chordHit = 0; k->sideLv = (uint8_t)(t * 4 / k->tn);
   }
   k->feT = 1.f; k->flash = 1.f; k->sideFlash = 1.f; k->pend = 0;
@@ -254,13 +254,90 @@ static void fire(int s) {
   }
 }
 
+/* ---------- loops: what a person did with a channel, again and again ----------
+   Each channel has four lanes, one for each fader: pitch (octave and root note), chord type, rhythm, tone.
+   A loop has 4 to 128 steps. All changes of a song are in one list: channel 1 first, and each channel in the order of time.
+   A value stays until the next change. Only the tone goes in a straight line from one change to the next. */
+enum { L_PITCH, L_TYPE, L_RHY, L_TONE, NL };
+#define NEV 178                              /* changes in one song */
+typedef struct { int16_t len[CH][NL], n[CH]; uint16_t e[NEV]; } Moves;   /* len: steps, 0 = no loop. e: step * 512 + lane * 128 + value; for the tone, 1 is 8 of 1000 */
+static Moves    mv;
+static uint32_t loopBase;                    /* the step where all loops begin: at Play, and at a new song */
+static int      loopNew, moved;              /* the loops go to a new place now; counts the changes of mv */
+static int      take = -1, touched;          /* the channel that a person performs now, and the lanes that moved */
+static float    toneF[CH], toneD[CH]; static int toneN[CH];
+static float steps(float s) { return s * (float)G[G_BPM] * (1.f / 15.f); }                   /* seconds to steps */
+static int loop_has(int c, int l) { return mv.len[c][l] && !(c == take && touched >> l & 1); }   /* a loop moves this lane, and not a person */
+static uint16_t *loop_of(int c) { uint16_t *e = mv.e; for (int k = 0; k < c; k++) e += mv.n[k]; return e; }
+static int lane_get(int c, int l) {
+  const int32_t *p = P[c];
+  return l == L_PITCH ? (int)(p[P_OCT] - 1) * 12 + (int)p[P_ROOT] : l == L_TYPE ? (int)p[P_CHORD] : l == L_RHY ? (int)p[P_RHYTHM] : (int)(p[P_TONE] + 4) / 8;
+}
+static void lane_put(int c, int l, int v) {
+  int32_t *p = P[c];
+  if (l == L_PITCH) { int r = v % 12, o = v / 12 + 1; if (r == p[P_ROOT] && o == p[P_OCT]) return; p[P_ROOT] = r; p[P_OCT] = o; }
+  else if (l == L_TYPE) { if (v == p[P_CHORD]) return; p[P_CHORD] = v; build(c); }
+  else { if (l == L_RHY) p[P_RHYTHM] = v; else p[P_TONE] = v * 8; return; }
+  edited(c, 0);
+}
+static int loop_at(int c, int l, int step) { /* the value of a lane at a step; the tone as 0 to 1000 */
+  const uint16_t *e = loop_of(c); int len = mv.len[c][l], p = (step % len + len) % len, v = -1, at = 0, next = -1, nextAt = 0, first = -1, firstAt = 0, z = 0, zAt = 0;
+  for (int i = 0; i < mv.n[c]; i++) if ((e[i] >> 7 & 3) == l) {
+    z = e[i] & 127; zAt = e[i] >> 9; if (first < 0) { first = z; firstAt = zAt; }
+    if (zAt <= p) { v = z; at = zAt; } else if (next < 0) { next = z; nextAt = zAt; }
+  }
+  if (v < 0) { v = z; at = zAt - len; }      /* before its first change, a loop still has its last value */
+  if (l != L_TONE) return v;
+  if (next < 0) { next = first; nextAt = firstAt + len; }
+  return 8 * v + 8 * (next - v) * (p - at) / (nextAt - at);
+}
+static int above(int c) {                    /* for the display: how far is the root above the lowest root of its loop? */
+  if (!loop_has(c, L_PITCH)) return 0;
+  const uint16_t *e = loop_of(c); int low = 127; for (int i = 0; i < mv.n[c]; i++) if ((e[i] >> 7 & 3) == L_PITCH && (e[i] & 127) < low) low = e[i] & 127;
+  return lane_get(c, L_PITCH) - low;
+}
+static void loops_now(void) {                /* each loop gives its value for the present step */
+  int s = (int)(stepAbs - loopBase);
+  for (int c = 0; c < CH; c++) for (int l = 0; l < L_TONE; l++) if (loop_has(c, l)) lane_put(c, l, loop_at(c, l, s));
+  if (loopNew) for (int c = 0; c < CH; c++) { toneN[c] = 0; if (loop_has(c, L_TONE)) P[c][P_TONE] = loop_at(c, L_TONE, s); toneF[c] = (float)P[c][P_TONE]; }
+  loopNew = 0;
+}
+static void tones_next(void) {               /* in the middle of a step: go to the tone of the next one */
+  int s = (int)(stepAbs - loopBase) + 1;
+  for (int c = 0; c < CH; c++) if (loop_has(c, L_TONE)) { toneN[c] = (int)blocks(15.f / (float)G[G_BPM]); toneD[c] = ((float)loop_at(c, L_TONE, s) - toneF[c]) / (float)toneN[c]; }
+}
+static void tone_tick(void) { for (int c = 0; c < CH; c++) if (toneN[c]) { toneN[c]--; toneF[c] += toneD[c]; P[c][P_TONE] = clampi((int)(toneF[c] + .5f), 0, 1000); } }
+static void lane_off(int c, int l) {         /* the loop ends, and the lane stays where it is */
+  int o = 0, i = 0;
+  for (int k = 0; k < CH; k++) for (int end = i + mv.n[k]; i < end; i++) { if (k == c && (mv.e[i] >> 7 & 3) == l) mv.n[k]--; else mv.e[o++] = mv.e[i]; }
+  while (o < NEV) mv.e[o++] = 0;
+  mv.len[c][l] = 0; moved++; if (l == L_TONE) toneN[c] = 0;
+}
+static int loop_octave(int c, int d, int go) {   /* the full loop goes one octave up or down. go = 0: only ask if all its notes stay in the range */
+  uint16_t *e = loop_of(c);
+  for (int i = 0; i < mv.n[c]; i++) if ((e[i] >> 7 & 3) == L_PITCH) { int v = (e[i] & 127) + 12 * d; if (go) e[i] = (uint16_t)((e[i] & ~127) | v); else if (v < 0 || v > 71) return 0; }
+  moved += go; return 1;
+}
+static void moves_fix(Moves *m) {            /* numbers from outside: if something is wrong, there are no loops */
+  static const uint8_t top[NL] = { 71, 11, OWN, 125 };
+  int bad = 0, t = 0, i = 0;
+  for (int c = 0; c < CH; c++) { if (m->n[c] < 0 || m->n[c] > NEV) bad = 1; else t += m->n[c]; for (int l = 0; l < NL; l++) if (m->len[c][l] < 0 || m->len[c][l] > 128 || m->len[c][l] & 3) bad = 1; }
+  if (t > NEV) bad = 1;
+  for (int c = 0; c < CH && !bad; c++) {
+    int has = 0, at = 0;
+    for (int end = i + m->n[c]; i < end; i++) { int l = m->e[i] >> 7 & 3, s = m->e[i] >> 9; has |= 1 << l; if (s < at || s >= m->len[c][l] || (m->e[i] & 127) > top[l]) bad = 1; at = s; }
+    for (int l = 0; l < NL; l++) if (!(has >> l & 1)) m->len[c][l] = 0;
+  }
+  if (bad) { int16_t *a = &m->len[0][0]; for (unsigned k = 0; k < sizeof(Moves) / 2; k++) a[k] = 0; } else for (; i < NEV; i++) m->e[i] = 0;
+}
+
 /* ---------- what the lights show for a moment after a change ---------- */
 static void bar(int v, int max) { barVal = v; barMax = max; barTill = now + blocks(.8f); }
 static void sweep(int d) { sweepD = d; sweepT = now + blocks(.32f); barTill = now; }
 
 /* ---------- controls ---------- */
 static void layer_change(void) { for (int i = 0; i < 4; i++) { live[i] = 0; anchor[i] = fpos[i]; } }
-static void rewind_steps(void) { step = 0; stepPh = 0; fired = 0; stepAbs = 1600; for (int c = 0; c < CH; c++) hitAt[c] = 0; }
+static void rewind_steps(void) { step = 0; stepPh = 0; fired = 0; stepAbs = loopBase = 1600; loopNew = 1; for (int c = 0; c < CH; c++) hitAt[c] = 0; }
 static void start(void) { playing = 1; turn = -1; rewind_steps(); for (int c = 0; c < CH; c++) { C[c].man = 0; C[c].pend = 0; arp_reset(c); } }
 static void stop(void) { playing = 0; rec = 0; for (int c = 0; c < CH; c++) { release(c); C[c].man = 0; C[c].pend = 0; } if (nextSong >= 0) go_song(nextSong); }
 static void set_mode(int c, int m) { P[c][P_MODE] = m; if (m == M_RANDOM) reseed(c); build(c); arp_reset(c); edited(c, 1); }
@@ -275,8 +352,9 @@ static void arp_dir(int c, int d) {
 /* ---------- undo ----------
    Before each change, keep a copy of the settings. One push of a button is one change. One movement of one fader is one change.
    Undo is for edits: it leaves the levels, on and off, and the volume as they are, except after the host has loaded new settings. */
-#define NU 33                                /* 32 changes back, in 4.2 KB */
-typedef struct { int16_t p[CH][NP], g[NG], song, all; uint16_t seed[CH], own[CH]; } Snap;
+#define NU 33                                /* 32 changes back, in 17 KB */
+typedef struct { int16_t p[CH][NP], g[NG], song, all; uint16_t seed[CH], own[CH]; Moves m; } Snap;
+static void copy_moves(Moves *d, const Moves *s) { int16_t *a = &d->len[0][0]; const int16_t *b = &s->len[0][0]; for (unsigned i = 0; i < sizeof(Moves) / 2; i++) a[i] = b[i]; }
 static void copy(Snap *d, const Snap *s) { int16_t *a = &d->p[0][0]; const int16_t *b = &s->p[0][0]; for (unsigned i = 0; i < sizeof(Snap) / 2; i++) a[i] = b[i]; }
 static Snap     past[NU];                    /* a ring: uBack steps behind uPos, uFwd steps ahead of it */
 static int      uPos, uBack, uFwd, uKey = -1, uNew;
@@ -284,7 +362,7 @@ static uint32_t uT;
 static void keep(Snap *s) {
   for (int c = 0; c < CH; c++) { for (int i = 0; i < NP; i++) s->p[c][i] = (int16_t)P[c][i]; s->seed[c] = C[c].seed; s->own[c] = own[c]; }
   for (int i = 0; i < NG; i++) s->g[i] = (int16_t)G[i];
-  s->song = (int16_t)song;
+  s->song = (int16_t)song; copy_moves(&s->m, &mv);
 }
 static void change(int all) {                /* call this before a change */
   if (uKey >= 0 && !uNew) return;            /* the same fader movement goes on */
@@ -292,19 +370,32 @@ static void change(int all) {                /* call this before a change */
   uFwd = 0;
 }
 static void moving(int key) {                /* a rest of 0.8 s ends a fader movement */
+  if (take >= 0) return;                     /* a full performance is one change */
   if (key != uKey || now - uT > blocks(.8f)) { uKey = key; uNew = 1; }
   uT = now;
 }
+static int same_loops(int c, const Moves *a, const Moves *b) {
+  int i = 0, j = 0; for (int k = 0; k < c; k++) { i += a->n[k]; j += b->n[k]; }
+  for (int l = 0; l < NL; l++) if (a->len[c][l] != b->len[c][l]) return 0;
+  if (a->n[c] != b->n[c]) return 0;
+  for (int k = 0; k < a->n[c]; k++) if (a->e[i + k] != b->e[j + k]) return 0;
+  return 1;
+}
+static int looped(int c, int i) { int l = i == P_ROOT || i == P_OCT ? L_PITCH : i == P_CHORD ? L_TYPE : i == P_RHYTHM ? L_RHY : i == P_TONE ? L_TONE : -1; return l >= 0 && mv.len[c][l]; }
 static void restore(const Snap *s, int all) {
+  int other = 0; for (int c = 0; c < CH; c++) if (!same_loops(c, &mv, &s->m)) other |= 1 << c;
+  if (other) { copy_moves(&mv, &s->m); moved++; }
+  if (all) loopBase = stepAbs & ~15u;
+  take = -1; loopNew = 1;
   int beat = G[G_BPM] != s->g[G_BPM] || G[G_SWING] != s->g[G_SWING], order = G[G_TURN] != s->g[G_TURN], key = G[G_KEY] != s->g[G_KEY];
   for (int i = 0; i < NG; i++) if (i != G_MASTER) G[i] = s->g[i];
   if (beat) tempo();
   if (all) song = s->song;
   if (order) { turn = -1; if (playing && G[G_TURN]) next_turn(1); }
   for (int c = CH - 1; c >= 0; c--) {
-    int32_t *p = P[c]; int note = key, type = 0, any = 0;
+    int32_t *p = P[c]; int note = key, type = 0, any = other >> c & 1;
     for (int i = 0; i < NP; i++) {
-      if (p[i] == s->p[c][i] || (!all && (i == P_VOL || i == P_MUTE))) continue;
+      if (p[i] == s->p[c][i] || (!all && (i == P_VOL || i == P_MUTE)) || looped(c, i)) continue;   /* a loop gives its own value */
       p[i] = s->p[c][i]; any = 1;
       if (i == P_ROOT || i == P_OCT || i == P_CHORD) note = 1;
       if (i == P_SOUND || i == P_MODE || i == P_SHAPE || i == P_RTYPE) type = 1;
@@ -317,7 +408,7 @@ static void restore(const Snap *s, int all) {
     if (note || type) edited(c, type || p[P_MODE] != M_CHORD);
     if (any) sel = c;
   }
-  layer_change(); uKey = -1; recNew = 15;
+  loops_now(); layer_change(); uKey = -1; recNew = 15;
 }
 static void undo(void) {
   if (!uBack) return;
@@ -332,13 +423,19 @@ static void redo(void) {
 /* ---------- permanent memory: the songs stay when the power is off ----------
    Two pages of the chip's flash are a log. A save adds one record, which takes about 1.5 ms, so the sound goes on.
    A record counts only when its check number is correct, so a power cut during a save cannot break an older song.
-   Records 0 to 3 are the songs. Record 4 has the settings from the last power-off. */
+   Records 0 to 3 are the songs. Record 4 has the settings from the last power-off.
+   Loops need one to three more records, just before the record of their song. A song without loops is the same as in version 0.5. */
 #define FPAGE  4096
 #define RWORDS 36
 #define RECS   28
-typedef struct { uint8_t n, v; uint16_t z; uint32_t seq; Snap s; uint16_t zz; uint32_t crc; } Rec;
-typedef union { Rec r; uint32_t w[RWORDS]; } Cell;
-_Static_assert(sizeof(Rec) == 4 * RWORDS && RECS * RWORDS * 4 <= FPAGE, "record size");
+#define BASE   65                            /* a song without its loops, in numbers of 16 bits */
+#define PART   66                            /* the same for one record with loops */
+#define PARTS  3
+typedef struct { uint8_t n, v; uint16_t z; uint32_t seq; int16_t s[BASE]; uint16_t parts; uint32_t crc; } Rec;   /* v = 1 */
+typedef struct { uint8_t n, v; uint16_t k; uint32_t seq; int16_t d[PART]; uint32_t crc; } Part;                 /* v = 2 */
+typedef union { Rec r; Part p; uint32_t w[RWORDS]; } Cell;
+_Static_assert(sizeof(Rec) == 4 * RWORDS && sizeof(Part) == 4 * RWORDS && RECS * RWORDS * 4 <= FPAGE, "record size");
+_Static_assert(sizeof(Snap) == 2 * (BASE + PARTS * PART) && sizeof(Moves) == 2 * PARTS * PART, "song size");
 #ifdef SP1                                   /* the device layer gives these three: two pages of 4096 bytes, empty = 0xFFFFFFFF */
 #include "core.h"
 #else                                        /* the browser and the tests: a copy with the rules of the chip. A write can only clear bits, and only a wipe sets them */
@@ -352,21 +449,38 @@ static int      where[5] = { -1, -1, -1, -1, -1 }, page, toWipe;   /* the newest
 static uint32_t seqNo, quietAt;
 static const Rec *rec_at(int i) { return (const Rec *)(const void *)(chip_map() + i / RECS * (FPAGE / 4) + i % RECS * RWORDS); }
 static int blank(int i) { const uint32_t *w = (const uint32_t *)(const void *)rec_at(i); for (int k = 0; k < RWORDS; k++) if (w[k] != 0xFFFFFFFFu) return 0; return 1; }
-static uint32_t check(const Rec *r) {        /* CRC-32 */
+static uint32_t check(const void *r) {       /* CRC-32 */
   const uint8_t *b = (const uint8_t *)r; uint32_t c = 0xFFFFFFFFu;
   for (unsigned i = 0; i < sizeof(Rec) - 4; i++) { c ^= b[i]; for (int k = 0; k < 8; k++) c = c >> 1 ^ (c & 1 ? 0xEDB88320u : 0u); }
   return ~c;
 }
-static int valid(int i) { const Rec *r = rec_at(i); return r->v == 1 && r->n < 5 && r->crc == check(r); }
+static const Part *part_at(int i) { return (const Part *)(const void *)rec_at(i); }
+static int valid(int i) {                    /* a song, with all its loops */
+  const Rec *r = rec_at(i); if (r->v != 1 || r->n > 4 || r->crc != check(r) || r->parts > PARTS || i % RECS < r->parts) return 0;
+  for (int k = 0; k < r->parts; k++) { const Part *p = part_at(i - r->parts + k); if (p->v != 2 || p->n != r->n || p->k != k || p->seq != r->seq || p->crc != check(p)) return 0; }
+  return 1;
+}
+static void get(int i, Snap *d) {
+  const Rec *r = rec_at(i); int16_t *a = &d->p[0][0]; int np = r->parts;
+  for (int k = 0; k < BASE; k++) a[k] = r->s[k];
+  for (int k = 0; k < PARTS * PART; k++) a[BASE + k] = k / PART < np ? part_at(i - np + k / PART)->d[k % PART] : 0;
+}
+static int parts(const Snap *s) { int any = 0, t = 0; for (int c = 0; c < CH; c++) { t += s->m.n[c]; for (int l = 0; l < NL; l++) any |= s->m.len[c][l]; } return any ? (t + (NL + 1) * CH + PART - 1) / PART : 0; }
 static int free_rec(int p) {                 /* the first empty record after the last used one, -1 = the page is full */
   for (int i = RECS - 1; i >= 0; i--) if (!blank(p * RECS + i)) return i + 1 < RECS ? p * RECS + i + 1 : -1;
   return p * RECS;
 }
-static int put(int i, int n, uint32_t seq, const Snap *s) {
-  Cell x; x.r.n = (uint8_t)n; x.r.v = 1; x.r.z = x.r.zz = 0; x.r.seq = seq; copy(&x.r.s, s); x.r.crc = check(&x.r);
-  int at = i / RECS * (FPAGE / 4) + i % RECS * RWORDS;
-  for (int w = 0; w < RWORDS; w++) chip_write(at + w, x.w[w]);
-  if (!valid(i)) return 0;                   /* read it back: a save counts only when it is really there */
+static int fits(int i, const Snap *s) { return i >= 0 && i % RECS + parts(s) < RECS; }
+static int put(int i, int n, uint32_t seq, const Snap *s) {   /* the record of the song is the last one, so that a power cut before it changes nothing */
+  const int16_t *a = &s->p[0][0]; int np = parts(s);
+  for (int k = 0; k <= np; k++, i++) {
+    Cell x; x.r.n = (uint8_t)n; x.r.seq = seq;
+    if (k < np) { x.p.v = 2; x.p.k = (uint16_t)k; for (int j = 0; j < PART; j++) x.p.d[j] = a[BASE + k * PART + j]; }
+    else { x.r.v = 1; x.r.z = 0; x.r.parts = (uint16_t)np; for (int j = 0; j < BASE; j++) x.r.s[j] = a[j]; }
+    x.r.crc = check(&x);
+    for (int w = 0, at = i / RECS * (FPAGE / 4) + i % RECS * RWORDS; w < RWORDS; w++) chip_write(at + w, x.w[w]);
+  }
+  if (!valid(--i)) return 0;                 /* read it back: a save counts only when it is really there */
   where[n] = i; return 1;
 }
 static void wipe(int p) { if (free_rec(p) != p * RECS) chip_wipe(p); }
@@ -380,16 +494,16 @@ static void scan(void) {                     /* find the newest record of each s
   for (int i = page * RECS; i < (page + 1) * RECS; i++) if (valid(i) && rec_at(i)->seq == best[rec_at(i)->n]) where[rec_at(i)->n] = i;
 }
 static int store(int n, const Snap *s) {     /* one page always has the newest record of every song, also when the power fails here */
-  int i = free_rec(page);
-  if (i < 0) {                               /* the page is full: take the newest records to the other page */
+  static Snap t; int i = free_rec(page);
+  if (!fits(i, s)) {                         /* the page is full: take the newest records to the other page */
     int old = page; page = !page; wipe(page);
     for (int k = 0; k < 5; k++) if (k != n && where[k] >= 0 && where[k] / RECS == old) {
-      const Rec *r = rec_at(where[k]); int j = free_rec(page);
-      if (j < 0 || !put(j, k, r->seq, &r->s)) { scan(); return 0; }
+      uint32_t seq = rec_at(where[k])->seq; get(where[k], &t); int j = free_rec(page);
+      if (!fits(j, &t) || !put(j, k, seq, &t)) { scan(); return 0; }
     }
     i = free_rec(page);
   }
-  if (i < 0 || !put(i, n, seqNo + 1, s)) return 0;
+  if (!fits(i, s) || !put(i, n, seqNo + 1, s)) return 0;
   seqNo++; toWipe = 1; return 1;
 }
 static void store_tick(void) {               /* a wipe takes 85 ms of the chip's time, so do it after 3 s of silence */
@@ -400,7 +514,7 @@ static void store_tick(void) {               /* a wipe takes 85 ms of the chip's
 
 /* ---------- songs: four places to save ---------- */
 #define NSONG 4
-enum { E_SAVED = 1, E_SONG, E_NEXT, E_EMPTY, E_FAILED };
+enum { E_SAVED = 1, E_SONG, E_NEXT, E_EMPTY, E_FAILED, E_LOOP, E_FULL };
 static Snap     slot[NSONG], io;
 static uint32_t menuT;
 static int      pickT = -1, saves;
@@ -438,6 +552,99 @@ static void menu_tick(void) {                /* hold a song button: the side lig
   } else if (now - menuT > blocks(6.f)) menu = 0;
 }
 
+/* ---------- a take: two fast pushes on a track button, and the second one stays down. What the person then does becomes a loop ----------
+   The grid has the value of each lane for each step. A fader passes other values on its way, and a hand is never fully in time.
+   So a quick move from one value to another becomes one change at the most probable step, without the values between. A slow slide stays as it was. */
+static uint8_t  grid[NL][128];
+static float    takeT, takeU;                /* when it began, in steps; the same, also below 0 */
+static int      takeS, takeHalf, takeOver, tapId = -1, tapBack; static uint32_t tapT;   /* the present step; the last short push of a track button */
+typedef struct { uint8_t from, now, busy, old; int at; float a, b, end; } Hand;
+static Hand     hand[L_TONE];                /* from: the last value that stayed, and old: the one before it; at: the step of that change, and end: its time; a and b: the time of the first and last movement since then */
+static float heard_t(void) { return (float)(int32_t)(stepAbs - loopBase) + (float)stepPh * (1.f / 4294967296.f) - steps(tapLate); }   /* a person plays to the sound that he hears */
+static void take_start(int c) {
+  take = c; touched = takeOver = 0; uKey = 50; uNew = 1;
+  float t = takeU = heard_t(); takeT = t < 0 ? 0 : t; takeS = (int)takeT; takeHalf = 0;
+  for (int l = 0; l < NL; l++) { uint8_t v = (uint8_t)lane_get(c, l); grid[l][takeS & 127] = grid[l][(takeS + 1) & 127] = v; if (l < L_TONE) { Hand *h = &hand[l]; h->from = h->now = h->old = v; h->busy = 0; h->at = -1; h->end = -99.f; } }
+}
+static void lane_mine(int c, int l) {        /* the person moves this lane now: call it before the change */
+  if (c != take) { if (mv.len[c][l]) lane_off(c, l); return; }
+  if (touched >> l & 1) return;
+  if (mv.len[c][l]) for (int k = (int)(takeT + .5f); k <= takeS; k++) grid[l][k & 127] = (uint8_t)(l < L_TONE ? loop_at(c, l, k) : (loop_at(c, l, k) + 4) / 8);   /* the old loop, until now */
+  touched |= 1 << l; toneN[c] = 0; if (l < L_TONE) hand[l].from = hand[l].now = (uint8_t)lane_get(c, l);
+}
+static int strong(int k) { return !(k & 15) ? 4 : !(k & 7) ? 3 : !(k & 3) ? 2 : !(k & 1); }   /* a bar, a half bar, a beat, an eighth */
+static void settle(int l) {                  /* the value stays: find its step */
+  static const float odds[5] = { .7f, -.4f, -1.4f, -1.6f, -2.1f };             /* most changes are on a beat */
+  Hand *h = &hand[l]; float a = h->a, b = h->b, soon = steps(.2f), w = steps(.045f), best = 1e9f; int at = h->at, jump = h->now - h->from, was = h->from - h->old, k;
+  h->busy = 0; if (soon > 1.5f) soon = 1.5f; if (w < .3f) w = .3f;
+  if (a - h->end < soon && jump * jump == 1 && was * was > 1) h->from = h->old;   /* a hand corrects its last jump by one position: that is the same change */
+  else if (b - a > steps(.30f)) at = -1;                                          /* a slide */
+  else {
+    float m = (a + b) * .5f - steps(.025f); at++;                              /* a hand is about 25 ms late, and 45 ms more or less */
+    for (k = (int)m - 1; k <= (int)m + 2; k++) if (k > h->at && k >= 0) { float x = (m - (float)k) / w; x = .5f * x * x + odds[strong(k)]; if (x < best) { best = x; at = k; } }
+  }
+  if (at >= 0) for (k = at < (int)a ? at : (int)a; k <= takeS; k++) grid[l][k & 127] = k < at ? h->from : h->now;
+  h->at = at < 0 ? (int)(b + .5f) : at; h->old = h->from; h->from = h->now; h->end = b;
+}
+static uint16_t  takeE[NEV]; static int takeN, takeMax, takeFull;
+static void take_add(int p, int l, int v) { if (takeN < takeMax) takeE[takeN++] = (uint16_t)(p << 9 | l << 7 | v); else takeFull = 1; }
+static int bend(const uint8_t *w, int len, int i, float tol) {   /* the tone: how far does a straight line from step i stay near the performance? */
+  float lo = -1e9f, hi = 1e9f; int j = i + 1;
+  for (int k = j; k <= len; k++) {
+    float x = 1.f / (float)(k - i), y = (float)w[k % len] - (float)w[i]; if (y * x < lo || y * x > hi) break;
+    j = k; if ((y - tol) * x > lo) lo = (y - tol) * x; if ((y + tol) * x < hi) hi = (y + tol) * x;
+  }
+  return j;
+}
+static void take_end(void) {
+  static uint8_t w[NL][128]; static uint16_t rest[NEV];
+  const int c = take; float d = heard_t() - takeU; int s0 = 0, len = 4, m = 0, diff[NL], any = 0, bar0 = 0;
+  if (c < 0) return;
+  for (int l = 0; l < L_TONE; l++) if (hand[l].busy) settle(l);
+  take = -1; uKey = -1; if (!touched) return;
+  for (int k = 8; k <= 128; k += k < 16 ? 8 : 16) if (absf(d - (float)k) < absf(d - (float)len)) len = k;   /* a beat, a half bar, or 1 to 8 bars */
+  for (int k = (int)(takeT + .2f), best = -1, end = (int)(takeT + (len < 16 ? .14f * (float)len : 2.2f)); k <= end || best < 0; k++) if (strong(k) > best) { best = strong(k); s0 = k; }   /* the first step: near the push, and mostly a beat */
+  for (int k = 0; k < CH; k++) for (int l = 0; l < NL; l++) any |= mv.len[k][l];
+  if (!any) { bar0 = (s0 + 4) & ~15; loopBase += (uint32_t)bar0; }              /* the first loop of a song: Play starts at its beginning */
+  any = 0;
+  for (int l = 0; l < NL; l++) {
+    for (int i = 0; i < len; i++) { int s = s0 + i; w[l][(s - bar0 + len) % len] = s <= takeS ? grid[l][s & 127] : (uint8_t)lane_get(c, l); }
+    diff[l] = 0; if (touched >> l & 1) for (int i = 1; i < len; i++) diff[l] |= w[l][i] != w[l][0];
+  }
+  uint16_t *mine = loop_of(c); const int was = mv.n[c], from = (int)(mine - mv.e);
+  takeMax = NEV; for (int k = 0; k < CH; k++) if (k != c) takeMax -= mv.n[k];
+  takeFull = 1;
+  for (float tol = 2.f; takeFull && tol < 20.f; tol *= 2.f) {                  /* too many changes: follow the tone less exactly */
+    int o = 0, turnAt = 0; takeN = takeFull = 0;
+    for (int p = 0; p < 128; p++) {
+      for (; o < was && mine[o] >> 9 <= p; o++) if (!(touched >> (mine[o] >> 7 & 3) & 1)) take_add(p, mine[o] >> 7 & 3, mine[o] & 127);
+      if (p >= len) continue;
+      for (int l = 0; l < L_TONE; l++) if (diff[l] && w[l][p] != w[l][(p + len - 1) % len]) take_add(p, l, w[l][p]);
+      if (diff[L_TONE] && p == turnAt) { take_add(p, L_TONE, w[L_TONE][p]); turnAt = bend(w[L_TONE], len, p, tol); }
+    }
+  }
+  for (int i = from + was; i < NEV; i++) rest[m++] = mv.e[i];
+  mv.n[c] = (int16_t)takeN;
+  for (int i = 0; i < NEV - from; i++) mine[i] = i < takeN ? takeE[i] : i - takeN < m ? rest[i - takeN] : 0;
+  for (int l = 0; l < NL; l++) if (touched >> l & 1) { mv.len[c][l] = (int16_t)(diff[l] ? len : 0); any |= diff[l]; if (!diff[l]) lane_put(c, l, w[l][0]); }   /* only one value: a normal change */
+  touched = 0; moved++; moves_fix(&mv); loopNew = 1; loops_now();
+  if (any) { event(takeFull ? E_FULL : E_LOOP, c); sweep(1); }
+}
+static void take_tick(void) {                /* in each block, while the clock runs */
+  if (take < 0) return;
+  float t = heard_t(); if (t < takeT) t = takeT;
+  if (t - takeT >= 128.f) { take_end(); takeOver = 1; return; }   /* 8 bars are the limit: from here the loop plays, also while the button is still down */
+  int s = (int)t;
+  while (takeS < s) { takeS++; takeHalf = 0; for (int l = 0; l < NL; l++) grid[l][takeS & 127] = (uint8_t)lane_get(take, l); }
+  for (int l = 0; l < L_TONE; l++) {
+    uint8_t v = (uint8_t)lane_get(take, l);
+    if (!(touched >> l & 1)) hand[l].from = hand[l].now = v;
+    else if (v != hand[l].now) { if (!hand[l].busy) { hand[l].busy = 1; hand[l].a = t; } hand[l].now = v; hand[l].b = t; }
+    else if (hand[l].busy && t - hand[l].b >= steps(.11f)) settle(l);
+  }
+  if (!takeHalf && t - (float)s >= .5f) { takeHalf = 1; for (int l = 0; l < NL; l++) grid[l][s & 127] = (uint8_t)lane_get(take, l); }
+}
+
 /* ---------- tap a rhythm: the nearest step gets a hit, and the steps since the last tap become empty. So a new try replaces the old one ---------- */
 static void pad(int c) {
   float at = (float)stepPh * (1.f / 4294967296.f) - tapLate * (float)G[G_BPM] * (1.f / 15.f), sw = (float)G[G_SWING] * .0005f, best = 99.f; int j = 0;
@@ -445,7 +652,7 @@ static void pad(int c) {
   uint32_t n = stepAbs + (uint32_t)j, gap = n - tapAt[c]; int s = (int)(n & 15);
   sel = c;
   if (recNew >> c & 1) {                     /* the first tap starts a new rhythm, and turns the channel on */
-    recNew &= ~(1 << c); uKey = -1; change(0); own[c] = 0; P[c][P_RHYTHM] = OWN; P[c][P_MUTE] = 0; gap = 99;
+    recNew &= ~(1 << c); uKey = -1; change(0); if (mv.len[c][L_RHY]) lane_off(c, L_RHY); own[c] = 0; P[c][P_RHYTHM] = OWN; P[c][P_MUTE] = 0; gap = 99;
   }
   if (!gap) return;                          /* two taps on one step */
   if (gap < 16) for (uint32_t i = tapAt[c] + 1; i != n; i++) own[c] &= (uint16_t)~(1u << (i & 15));
@@ -471,16 +678,22 @@ static void shuffle(int d) {                 /* each channel that plays an arpeg
 EXPORT void core_button(int id, int dn) {
   dn = dn != 0;
   if (id < 0 || id >= NB || B[id].down == dn) return;
-  B[id].down = (uint8_t)dn; uKey = -1;
-  if (dn) { B[id].t = now; B[id].used = 0; B[id].rep = now + blocks(.38f); if (id != rockId) rockId = -1; }
+  B[id].down = (uint8_t)dn; if (take < 0) uKey = -1;
+  if (dn) { B[id].t = now; B[id].used = 0; B[id].rep = now + blocks(.38f); if (id != rockId) rockId = -1; if (id != tapId) tapId = -1; }
   if (id <= T4) {
     if (dn) {
       if (func) { B[FUNC].used = B[id].used = 1; sel = id; change(0); P[id][P_SOUND] = (P[id][P_SOUND] + 1) % NS; bar(P[id][P_SOUND], NS); if (playing) edited(id, 1); else { step = 0; trig(id, .9f, blocks(.5f)); } menu = 0; return; }
       if (rec) { pad(id); return; }
       if (menu) { pickT = id; menuT = now; return; }
+      take_end();                            /* two track buttons at once are only possible in the emulator */
       if (heldT >= 0 && !playing) { C[heldT].man = 0; release(heldT); }
-      heldT = sel = id; layer_change();
+      heldT = sel = id; layer_change(); tapBack = takeOver = 0;
       if (!playing) { int one = 1; for (int c = 0; c < CH; c++) if (C[c].man) one = 0; C[id].man = 1; C[id].pend = 1; arp_reset(id); if (one) rewind_steps(); }
+      if (id == tapId && now - tapT < blocks(.45f)) {   /* the second fast push: record. The first one has turned the channel off, so turn it on again */
+        if (playing && P[id][P_MUTE]) { P[id][P_MUTE] = 0; C[id].pend = 1; tapBack = 1; }
+        take_start(id);
+      }
+      tapId = -1;
     } else if (pickT == id) {                /* a short push on a song button: go to that song, at the next bar if the sound plays */
       uint32_t h = now - B[id].t; pickT = -1; menuT = now;
       if (h < blocks(.35f)) {
@@ -488,8 +701,11 @@ EXPORT void core_button(int id, int dn) {
         else { menu = 0; if (playing) { nextSong = id; event(E_NEXT, id); } else go_song(id); }
       }
     } else if (heldT == id) {
+      int brief = !B[id].used && now - B[id].t < blocks(.35f);
+      take_end();
       if (!playing) { C[id].man = 0; release(id); }
-      else if (!B[id].used && now - B[id].t < blocks(.35f)) { P[id][P_MUTE] ^= 1; if (P[id][P_MUTE]) release(id); else C[id].pend = 1; }
+      else if (brief && !tapBack) { P[id][P_MUTE] ^= 1; if (P[id][P_MUTE]) release(id); else C[id].pend = 1; }
+      if (brief) { tapId = id; tapT = B[id].t; }
       heldT = -1; layer_change();
     }
     return;
@@ -515,7 +731,12 @@ EXPORT void core_button(int id, int dn) {
     if (rec) { rec = 0; return; }
     if (playing) stop(); else start();
   } else if (id == VDN || id == VUP) {
-    if (heldT >= 0) { int o = clampi(P[heldT][P_OCT] + d, 1, 6); if (o != P[heldT][P_OCT]) { change(0); P[heldT][P_OCT] = o; edited(heldT, P[heldT][P_MODE] != M_CHORD); } bar(o - 1, 6); }
+    if (heldT >= 0) {
+      int c = heldT, o = clampi(P[c][P_OCT] + d, 1, 6);
+      if (take != c && mv.len[c][L_PITCH]) { if (loop_octave(c, d, 0)) { change(0); loop_octave(c, d, 1); loops_now(); } o = P[c][P_OCT]; }
+      else if (o != P[c][P_OCT]) { change(0); lane_mine(c, L_PITCH); P[c][P_OCT] = o; edited(c, P[c][P_MODE] != M_CHORD); }
+      bar(o - 1, 6);
+    }
     else if (func) { if (d < 0) undo(); else redo(); }   /* Function has its own input, so this is safe; minus and plus share one, so both at once is not */
     else { G[G_MASTER] = clampi(G[G_MASTER] + d, 0, 16); bar(G[G_MASTER], 17); }
   } else {
@@ -551,10 +772,10 @@ EXPORT void core_fader(int f, float p) {
   }
   int32_t v = (int32_t)(p * 1000.f + .5f);
   if (heldT >= 0) {
-    int c = heldT; B[c].used = 1; moving(c * 4 + f);
-    if (f == 3) { if (v != P[c][P_TONE]) { change(0); P[c][P_TONE] = v; } bar(v, 1001); return; }
+    int c = heldT; B[c].used = 1; if (takeOver) return; moving(c * 4 + f);
+    if (f == 3) { if (v != P[c][P_TONE] || loop_has(c, f)) { change(0); lane_mine(c, f); P[c][P_TONE] = v; } bar(v, 1001); return; }
     int id = f == 0 ? P_ROOT : f == 1 ? P_CHORD : P_RHYTHM, n = stepped(p, P[c][id], positions(c, f));
-    if (n != P[c][id]) { change(0); P[c][id] = n; if (f == 1) build(c); if (f == 2) { C[c].pend |= !playing; } else edited(c, 0); }
+    if (n != P[c][id] || loop_has(c, f)) { change(0); lane_mine(c, f); P[c][id] = n; if (f == 1) build(c); if (f == 2) { C[c].pend |= !playing; } else edited(c, 0); }
     bar(n, positions(c, f));
   } else if (func) {
     B[FUNC].used = 1; moving(16 + f);
@@ -765,16 +986,18 @@ static void clock_tick(void) {
   int run = playing; if (!run) for (int c = 0; c < CH; c++) run |= C[c].man;
   if (!run) return;
   uint32_t thr = (step & 1) ? swingThr : 0;
-  if (!fired && stepPh >= thr) { fired = 1; fire(step); }
-  uint32_t old = stepPh; stepPh += stepInc;
+  if (!fired && stepPh >= thr) { fired = 1; loops_now(); fire(step); }
+  uint32_t old = stepPh; stepPh += stepInc; if (old >> 31 < stepPh >> 31) tones_next();
   if (stepPh < old) { step = (step + 1) & 15; stepAbs++; fired = 0; }
+  take_tick();
 }
 static void lights(void) {
   for (int c = 0; c < CH; c++) {
     Chan *k = &C[c]; k->flash -= k->flash * .010f; k->sideFlash -= k->sideFlash * .008f;
     float v = P[c][P_MUTE] ? 0.f : 34.f + 221.f * k->flash;
     if (playing && G[G_TURN] && c != turn && v > 0) v = 14.f;
-    if (func) v = 120.f; else if (menu) v = c == pickT || (c == song && used >> c & 1) ? 255.f : used >> c & 1 ? 70.f : 0.f; else if (heldT == c) v = 255.f; else if (heldT >= 0) v *= .35f;
+    if (c == take) v = step & 1 ? 0.f : 255.f;   /* it blinks: the channel is recorded */
+    else if (func) v = 120.f; else if (menu) v = c == pickT || (c == song && used >> c & 1) ? 255.f : used >> c & 1 ? 70.f : 0.f; else if (heldT == c) v = 255.f; else if (heldT >= 0) v *= .35f;
     if (nextSong == c && !func) v = now >> 8 & 1 ? 255.f : 0.f;
     led[c] = (uint8_t)v;
   }
@@ -784,6 +1007,7 @@ static void lights(void) {
     if (sw > 0) { int at = 3 - sw * 4 / (int32_t)(blocks(.32f) + 1); v = (sweepD > 0 ? i == at : 3 - i == at) ? 255.f : 0.f; }
     else if ((int32_t)(barTill - now) > 0 && barMax > 1) v = 255.f * clampf((float)(barVal + 1) * 4.f / (float)barMax - (float)i, 0.f, 1.f);
     else if (menu) v = 26.f;
+    else if (take >= 0) v = i == step >> 2 ? 255.f : 10.f;      /* where the bar is: let go near its start */
     else if (rec) v = step & 3 ? 0.f : step ? 110.f : 255.f;   /* the beat, to tap in time */
     else if (heldT >= 0) { Chan *k = &C[heldT]; if (k->chordHit ? i < k->chordHit : i == k->sideLv) v = 255.f * k->sideFlash; }
     else if (playing) v = i == step >> 2 ? 255.f - 48.f * (float)(step & 3) : 10.f;
@@ -799,7 +1023,7 @@ EXPORT void core_render(int32_t *out, int n) {   /* interleaved left and right, 
 #ifndef SP1
     core_work();
 #endif
-    answers(); clock_tick();
+    answers(); clock_tick(); tone_tick();
     for (int i = 0; i < BLK; i++) bm[i] = bd[i] = 0;
     for (int i = 0; i < HB; i++) ec[i] = ee[i] = 0;
     nTab = nFm = 0;
@@ -821,11 +1045,14 @@ EXPORT int32_t *core_state(void) {           /* numbers for a display */
   for (int i = 0; i < NSTATE; i++) stv[i] = v[i];
   return stv;
 }
-EXPORT int32_t *core_more(void) {            /* songs, tapping, tapped rhythms, loop numbers */
-  static int32_t m[16]; int32_t v[16] = { menu, rec, used, song, nextSong, saves, events, own[0], own[1], own[2], own[3], C[0].seed, C[1].seed, C[2].seed, C[3].seed, recNew };
-  for (int i = 0; i < 16; i++) m[i] = v[i];
+EXPORT int32_t *core_more(void) {            /* songs, tapping, tapped rhythms, loop numbers; the lengths of the loops, 8 bits for each lane; the take: channel + 1, and its steps * 8 */
+  static int32_t m[22]; int32_t v[22] = { menu, rec, used, song, nextSong, saves, events, own[0], own[1], own[2], own[3], C[0].seed, C[1].seed, C[2].seed, C[3].seed, recNew };
+  for (int c = 0; c < CH; c++) for (int l = 0; l < NL; l++) v[16 + c] |= (int32_t)((uint32_t)mv.len[c][l] << 8 * l);
+  v[20] = take < 0 ? 0 : (take + 1) | (int)(heard_t() - takeU) << 3; v[21] = moved;
+  for (int i = 0; i < 22; i++) m[i] = v[i];
   return m;
 }
+EXPORT int16_t *core_moves(void) { return &mv.len[0][0]; }              /* the loops, 198 numbers; write before core_apply */
 EXPORT int32_t *core_params(void) { return &P[0][0]; }
 EXPORT int32_t *core_globals(void) { return G; }
 EXPORT int8_t  *core_hist(void) { return &hist[0][0][0]; }
@@ -854,12 +1081,12 @@ EXPORT void core_seed(int c, int v) { C[c & 3].seed = (uint16_t)v; if (P[c & 3][
 EXPORT void core_late(float s) { tapLate = clampf(s, 0, .5f); }
 EXPORT void core_ease(int n) { ease = clampi(n, 0, 3); }
 EXPORT void core_menu(void) { if (rec) rec = 0; else { menu = 1; menuT = now; pickT = -1; } }
-EXPORT int16_t *core_io(void) { return &io.p[0][0]; }                   /* one song: 48 channel settings, 7 global settings, song, all, 4 loop numbers, 4 tapped rhythms */
+EXPORT int16_t *core_io(void) { return &io.p[0][0]; }                   /* one song: 48 channel settings, 7 global settings, song, all, 4 loop numbers, 4 tapped rhythms, 198 numbers for the loops */
 EXPORT int core_slot_get(int n) { copy(&io, &slot[n & 3]); return used >> (n & 3) & 1; }
 EXPORT void core_slot_put(int n) {
   n &= 3; for (int c = 0; c < CH; c++) for (int i = 0; i < NP; i++) io.p[c][i] = (int16_t)limit(i, io.p[c][i]);
   for (int i = 0; i < NG; i++) io.g[i] = (int16_t)glimit(i, io.g[i]);
-  io.song = (int16_t)n; io.all = 0; copy(&slot[n], &io); used |= 1 << n;
+  moves_fix(&io.m); io.song = (int16_t)n; io.all = 0; copy(&slot[n], &io); used |= 1 << n;
 }
 EXPORT void core_song_in(int n) { core_slot_put(n); saves++; want[n & 3]++; }   /* the same, and save it */
 EXPORT void core_apply(void) {               /* after the host has written params, globals or fader positions */
@@ -870,26 +1097,27 @@ EXPORT void core_apply(void) {               /* after the host has written param
     for (int s = 0; s < 16; s++) hist[c][s][0] = hist[c][s][1] = hist[c][s][2] = hist[c][s][3] = -1;
   }
   for (int i = 0; i < NG; i++) G[i] = glimit(i, G[i]);
-  tempo(); layer_change();
+  take = -1; moves_fix(&mv); moved++; loopBase = stepAbs & ~15u; loopNew = 1;
+  tempo(); loops_now(); layer_change();
 }
 EXPORT int core_slot_read(int n, int16_t *out) { copy((Snap *)(void *)out, &slot[n & 3]); return used >> (n & 3) & 1; }   /* for another thread */
 EXPORT void core_live(void) {                /* the settings in core_io play now, like a change of song */
   static Snap s; copy(&s, &io); core_mark();
   for (int c = 0; c < CH; c++) { for (int i = 0; i < NP; i++) P[c][i] = s.p[c][i]; own[c] = s.own[c]; release(c); }
   for (int i = 0; i < NG; i++) if (i != G_MASTER) G[i] = s.g[i];
-  core_apply(); for (int c = 0; c < CH; c++) core_seed(c, s.seed[c]);
+  copy_moves(&mv, &s.m); core_apply(); for (int c = 0; c < CH; c++) core_seed(c, s.seed[c]);
   song = -1;
 }
 EXPORT void core_off(void) { static Snap s; keep(&s); s.all = (int16_t)catchMode; store(4, &s); }   /* call before the power goes off */
 EXPORT int core_boot(void) {                 /* call one time at power-on, after core_init: read the songs and the last settings */
   used = 0; scan();
-  for (int n = 0; n < NSONG; n++) if (where[n] >= 0) { copy(&io, &rec_at(where[n])->s); core_slot_put(n); }
+  for (int n = 0; n < NSONG; n++) if (where[n] >= 0) { get(where[n], &io); core_slot_put(n); }
   toWipe = 1;
   if (where[4] < 0) return used;
-  const Snap *s = &rec_at(where[4])->s;
+  Snap *const s = &io; get(where[4], s);
   for (int c = 0; c < CH; c++) { for (int i = 0; i < NP; i++) P[c][i] = s->p[c][i]; own[c] = s->own[c]; }
   for (int i = 0; i < NG; i++) G[i] = s->g[i];
-  catchMode = s->all & 1;
+  catchMode = s->all & 1; copy_moves(&mv, &s->m);
   core_apply(); for (int c = 0; c < CH; c++) core_seed(c, s->seed[c]);
   return used;
 }
@@ -899,20 +1127,27 @@ EXPORT void core_cut(int n) { cut = n; }
 EXPORT int core_save(int n) { n &= 3; save_song(n); core_work(); answers(); return good[n]; }
 #endif
 EXPORT void core_init(float rate) {
-  static const int32_t start_p[CH][NP] = {
-    /*  root oct chord rhythm tone sound mode      dir shape rnd mute vol */
-    {   9,   2,  0,    6,     520, 0,    M_CHORD,   1,  0,    0,  0,   800 },
-    {   9,   3,  10,   0,     480, 5,    M_CHORD,   1,  0,    0,  0,   620 },
-    {   0,   4,  6,    11,    430, 1,    M_ARP,     1,  0,    0,  0,   640 },
-    {   4,   5,  7,    5,     500, 3,    M_RANDOM,  1,  0,    2,  0,   560 } };
-  static const int32_t start_g[NG] = { 100, 160, 420, 450, 0, 13, 0 };
+  /* the first song: "Cold front". Its chords, its melody and one tone are loops of 4 and 8 bars. The page has the same numbers */
+  static const int16_t start_p[CH][NP] = {
+    /* root oct chord rhythm tone sound mode dir shape rnd mute vol */
+    {    5,    2,    1,    8,  500,    0,    2,    1,    0,    1,    0,  780 },
+    {    5,    3,   10,    0,  430,    5,    0,    1,    0,    0,    0,  580 },
+    {    5,    3,    5,   11,  336,    1,    2,    1,    0,    1,    0,  520 },
+    {    0,    5,    0,   12,  540,    3,    2,    1,    0,    1,    0,  740 } };
+  static const int16_t start_g[NG] = { 116, 0, 380, 430, 0, 13, 0 };
+  static const uint16_t start_own[CH] = { 0, 0, 0, 1097 }, start_seed[CH] = { 30113, 1, 9244, 525 };
+  static const Moves start_m = { { { 64, 0, 0, 0 }, { 64, 64, 0, 0 }, { 0, 64, 0, 128 }, { 128, 0, 128, 0 } }, { 4, 7, 5, 30 }, {
+      17, 8205, 16394, 24588,
+      29, 138, 8229, 8326, 16418, 16519, 24612,
+      133, 426, 16515, 24706, 33228,
+      48, 268, 1589, 3127, 5176, 9783, 11317, 13360, 16433, 17973, 19511, 21560, 24631, 24833, 28723, 32816, 33036, 34357, 35895, 37944, 42554, 44088, 46133, 49210, 50744, 52277, 54321, 57395, 57601, 61486, } };
   sr = rate; blkRate = rate / (float)BLK;
 #ifndef SP1
   for (int i = 0; i < 2 * FPAGE / 4; i++) chip[i] = 0xFFFFFFFFu;
 #endif
   make_tables();
-  for (int c = 0; c < CH; c++) for (int i = 0; i < NP; i++) P[c][i] = start_p[c][i];
+  for (int c = 0; c < CH; c++) { own[c] = start_own[c]; for (int i = 0; i < NP; i++) P[c][i] = start_p[c][i]; }
   for (int i = 0; i < NG; i++) G[i] = start_g[i];
   for (int c = 0; c < CH; c++) { fpos[c] = (float)P[c][P_VOL] / 1000.f; C[c].cutS = 0; }
-  heldT = -1; sel = 2; core_apply();
+  heldT = -1; sel = 3; copy_moves(&mv, &start_m); core_apply(); for (int c = 0; c < CH; c++) core_seed(c, start_seed[c]);
 }

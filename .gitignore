@@ -3,4 +3,4 @@ firmware/build/
 firmware/local.env
 test/core.so
 __pycache__/
-site/
+/site/

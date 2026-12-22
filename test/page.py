@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 os.environ.setdefault("NO_PROXY","127.0.0.1,localhost")
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a): pass
-srv=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(H,directory=os.path.join(os.path.dirname(os.path.abspath(__file__)),"../web"))); threading.Thread(target=srv.serve_forever,daemon=True).start()
+srv=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(H,directory=os.path.join(os.path.dirname(os.path.abspath(__file__)),os.environ.get('PAGES','../web')))); threading.Thread(target=srv.serve_forever,daemon=True).start()
 URL=f"http://127.0.0.1:{srv.server_address[1]}/index.html"
 PROBE="""() => { const R=self.AudioWorkletNode; }"""
 def open_page(pw,w=390,h=700,dark=False,mobile=True):

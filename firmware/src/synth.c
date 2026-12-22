@@ -26,7 +26,7 @@
 #define LATE_S		0.013f
 
 BUILD_ASSERT(FRAMES % CORE_BLOCK == 0);
-BUILD_ASSERT(SONG_WORDS == CORE_SONG);
+BUILD_ASSERT(SONG_WORDS == CORE_SONG && SONG_BASE == CORE_BASE);
 BUILD_ASSERT(IN_FLIGHT <= CONFIG_I2S_NRFX_TX_BLOCK_COUNT);
 
 static const struct device *const i2s = DEVICE_DT_GET(DT_NODELABEL(i2s0));
@@ -116,6 +116,7 @@ static void publish(void)
 			s->g[i] = (int16_t)g[i];
 		}
 		memcpy(s->notes, core_hist(), sizeof(s->notes));
+		memcpy(s->moves, core_moves(), sizeof(s->moves));
 		s->down = (uint16_t)core_down();
 		k_sem_give(&snap_done);
 	}

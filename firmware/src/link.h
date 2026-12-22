@@ -12,10 +12,13 @@
  *   'S' the state, 53 bytes, 40 times each second: see struct wire_state
  *   'P' settings: 48 + 7 + 4 + 4 numbers of 16 bits, after each change
  *   'N' notes: 5 bytes for each changed step: channel * 16 + step, 4 notes
+ *   'M' loops: 0 to 3 = a song, 4 = the present settings; this part, from 0; how many
+ *       parts, 0 = no loops; 66 numbers of 16 bits. For a song, before its 'G'
  *   'G' one song: number, 1 = filled, 65 numbers of 16 bits
  *   'T' text for a fault report
  * From the page:
  *   'h' hello: send everything again      'd' send the text for a fault report
+ *   'm' loops, the same as 'M': for the next 'w' or 'l'
  *   'w' number, 65 numbers: save a song   'l' 65 numbers: play these settings
  *   'r' 0 or 1: the fader rule            'B' "oot!": restart in the updater
  */
@@ -27,7 +30,7 @@
 #include <stdint.h>
 
 #define SL_NAME		"Stemless"
-#define SL_VERSION	"0.5.1"
+#define SL_VERSION	"0.6.0"
 
 struct link_info {		/* from the control loop */
 	uint16_t pos[4];	/* faders, 0..1023 */

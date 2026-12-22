@@ -87,6 +87,7 @@ body:not(.blind) #dark{display:none}
 .trk small{font-size:13px;font-stretch:80%;opacity:.86;white-space:nowrap}
 .trk.down{background:#fff;color:var(--dark)}
 .off .band{background:color-mix(in srgb,var(--c) 42%,var(--ground))}.off .fill{background:color-mix(in srgb,var(--c) 42%,var(--ground))}.off .slot{background:color-mix(in srgb,var(--c) 16%,var(--ground))}
+.loops .lab small::after,small.loops::after{content:"";display:inline-block;width:.8em;height:.8em;margin-inline-start:.22em;vertical-align:-.06em;background:currentColor;--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M9.6 2.4A5 5 0 1 0 11 6H9.2a3.2 3.2 0 1 1-.9-2.3L6.6 5.4H11V1z'/%3E%3C/svg%3E");-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
 .blind #dev .lab,.blind .mark{visibility:hidden}.blind .trk small{display:none}
 .blind #dev .idle{opacity:1}
 </style>
@@ -132,6 +133,7 @@ body:not(.blind) #dark{display:none}
 h1{font-size:26px;line-height:1.08;font-weight:800;letter-spacing:-.02em;margin:0;text-wrap:balance}
 h2{font-size:20px;line-height:1.15;font-weight:750;margin:28px 0 8px}
 #guide p{margin:0 0 10px;max-width:62ch}
+#guide ol{margin:0 0 10px;padding-inline-start:1.4em;max-width:60ch}#guide li{margin-bottom:4px}
 #guide table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.25}
 #guide th,#guide td{text-align:start;vertical-align:top;padding:8px 8px 8px 0;border-top:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
 #guide thead th{border-top:0;font-weight:700}
@@ -160,7 +162,7 @@ h2{font-size:20px;line-height:1.15;font-weight:750;margin:28px 0 8px}
 }
 </style>
 <aside id="guide" aria-label="Guide">
-  <header><h1>Stemless, test version 5</h1><button type="button" class="act" id="close">Close</button></header>
+  <header><h1>Stemless, test version 6</h1><button type="button" class="act" id="close">Close</button></header>
   <p>Stemless makes the SP-1 a synth. It has four channels, and each one has a root note, a chord, a rhythm and an arpeggio. There are no recordings: the SP-1 makes all sound itself. Here you can play it without an SP-1.</p>
   <p>Hold nothing and you play. Hold a track button and you edit that channel. Hold Function and you change the full song.</p>
   <h2>What each control does</h2>
@@ -171,7 +173,7 @@ h2{font-size:20px;line-height:1.15;font-weight:750;margin:28px 0 8px}
       <tr><th>Fader 2</th><td>Level 2</td><td>Chord type</td><td>Swing</td></tr>
       <tr><th>Fader 3</th><td>Level 3</td><td>Rhythm. At the top: your own</td><td>Echo</td></tr>
       <tr><th>Fader 4</th><td>Level 4</td><td>Tone</td><td>Space (reverb)</td></tr>
-      <tr><th>Track</th><td>Tap: on or off. When stopped: hold to hear it</td><td></td><td>Next sound</td></tr>
+      <tr><th>Track</th><td>Tap: on or off. When stopped: hold to hear it. Push two times and keep it down: record a loop</td><td></td><td>Next sound</td></tr>
       <tr><th>Rocker</th><td>Push two times, fast: all arpeggios get a new type and go that way. One push does nothing</td><td>Arpeggio goes up or down. Same way again: next type</td><td>Key up or down</td></tr>
       <tr><th>Volume</th><td>Volume</td><td>Octave</td><td>Minus: undo. Plus: redo</td></tr>
       <tr><th>Function</th><td>Tap: the four songs, and tap a rhythm</td><td>Chord, arpeggio, random</td><td></td></tr>
@@ -185,8 +187,16 @@ h2{font-size:20px;line-height:1.15;font-weight:750;margin:28px 0 8px}
   <h2>Your own rhythm</h2>
   <p>Tap Function, then push Play. Now tap a rhythm on a track button, in time with the sound. Each tap goes to the nearest 16th step. If it is wrong, tap it again: the new taps replace the old ones. Push Play or tap Function when you are done.</p>
   <p>Do you want your rhythm back later? Hold the track button and move fader 3 to the top.</p>
+  <h2>Loop what you do</h2>
+  <ol>
+    <li>Push a track button two times, fast, and keep it down. The display says Recording.</li>
+    <li>Do something with the faders: root note, chord type, rhythm or tone. The volume buttons change the octave.</li>
+    <li>Let go. The channel repeats what you did, in time with the beat.</li>
+  </ol>
+  <p>The loop is as long as you hold the button: one beat, half a bar, or 1 to 8 bars. The nearest one counts, so you do not have to be exact. Quick moves go to the beat, and slow slides stay as they were.</p>
+  <p>Each fader has its own loop. So you can record the root note first, and then the tone on top of it. To end a loop, hold the button as usual and move that fader, or use undo. Plus and minus move the notes of a loop by one octave.</p>
   <h2>Undo</h2>
-  <p>Hold Function and tap minus to take back your last change. Tap again to go back more, up to 32 changes. Plus goes forward again. One push of a button is one change, and one movement of a fader is one change.</p>
+  <p>Hold Function and tap minus to take back your last change. Tap again to go back more, up to 32 changes. Plus goes forward again. One push of a button is one change, one movement of a fader is one change, and one recording is one change.</p>
   <p>Undo is for edits: all that you change while you hold a track button or Function, a shuffle, a tapped rhythm, a change of song, and a new start from the list below. It does not touch levels, on and off, volume or Play, because those are how you play. It also does not take back a save.</p>
   <h2>Hold a button and move a fader</h2>
   <p id="how">Use two thumbs. For one hand, set Lock hold to on: a track button or Function then stays down until you push it again. To get the songs with Lock hold on, push Function two times.</p>
@@ -222,15 +232,20 @@ const SOUND = ['Bass', 'Pluck', 'Keys', 'Glass', 'Organ', 'Strings', 'Brass', 'C
 const SHAPE = ['straight', 'bounce', 'skip', 'pedal', 'spread'], RTYPE = ['dice', 'loop', 'walk'], MODE = ['Chord', 'Arp', 'Random'];
 const ROOT = 0, OCT = 1, CH = 2, RHY = 3, TONE = 4, SND = 5, MOD = 6, DIR = 7, SHP = 8, RT = 9, MUTE = 10, VOL = 11;
 const T1 = 0, PLAY = 4, FUNC = 5;
-/* each channel: root, octave, chord, rhythm, tone, sound, mode, direction, arpeggio type, random type, off, level; then tempo, swing, echo, space, key, volume, in turn */
+const T_PITCH = 0, T_TYPE = 1, T_RHY = 2, T_TONE = 3;   /* the four lanes of a loop, one for each fader */
+/* each channel: root, octave, chord, rhythm, tone, sound, mode, direction, arpeggio type, random type, off, level; then tempo, swing, echo, space, key, volume, in turn;
+   then own rhythms, loop numbers, and the loops: 16 lengths, 4 counts, and the changes as in core.c. core.c has the first song too */
 const STARTS = [
+  ['Cold front', [[5, 2, 1, 8, 500, 0, 2, 1, 0, 1, 0, 780], [5, 3, 10, 0, 430, 5, 0, 1, 0, 0, 0, 580], [5, 3, 5, 11, 336, 1, 2, 1, 0, 1, 0, 520], [0, 5, 0, 12, 540, 3, 2, 1, 0, 1, 0, 740]], [116, 0, 380, 430, 0, 13, 0],
+    { r: [0, 0, 0, 1097], s: [30113, 1, 9244, 525], m: [64, 0, 0, 0, 64, 64, 0, 0, 0, 64, 0, 128, 128, 0, 128, 0, 4, 7, 5, 30, 17, 8205, 16394, 24588, 29, 138, 8229, 8326, 16418, 16519, 24612, 133, 426, 16515, 24706, 33228, 48, 268, 1589, 3127, 5176, 9783, 11317, 13360, 16433, 17973, 19511, 21560, 24631, 24833, 28723, 32816, 33036, 34357, 35895, 37944, 42554, 44088, 46133, 49210, 50744, 52277, 54321, 57395, 57601, 61486] }],
   ['Night walk', [[9, 2, 0, 6, 520, 0, 0, 1, 0, 0, 0, 800], [9, 3, 10, 0, 480, 5, 0, 1, 0, 0, 0, 620], [0, 4, 6, 11, 430, 1, 1, 1, 0, 0, 0, 640], [4, 5, 7, 5, 500, 3, 2, 1, 0, 2, 0, 560]], [100, 160, 420, 450, 0, 13, 0]],
   ['Four chords in turn', [[0, 4, 6, 5, 520, 2, 0, 1, 0, 0, 0, 760], [9, 3, 7, 5, 520, 2, 0, 1, 0, 0, 0, 760], [5, 3, 6, 5, 520, 2, 0, 1, 0, 0, 0, 760], [7, 3, 8, 5, 520, 2, 0, 1, 0, 0, 0, 760]], [92, 120, 260, 460, 0, 14, 1]],
   ['Slow choir', [[2, 2, 0, 1, 560, 0, 0, 1, 0, 0, 0, 780], [5, 3, 6, 0, 460, 4, 0, 1, 0, 0, 0, 620], [9, 4, 5, 1, 380, 5, 0, 1, 0, 0, 0, 600], [5, 5, 6, 7, 460, 3, 2, -1, 0, 0, 0, 540]], [70, 0, 380, 720, 0, 14, 0]],
   ['Arcade', [[9, 2, 1, 8, 520, 0, 1, 1, 1, 0, 0, 800], [9, 4, 5, 11, 420, 7, 1, 1, 0, 0, 0, 560], [9, 3, 5, 3, 500, 6, 0, 1, 0, 0, 0, 640], [4, 5, 7, 11, 380, 1, 2, 1, 0, 1, 0, 540]], [140, 0, 260, 200, 0, 13, 0]],
   ['Empty', [[0, 4, 0, 4, 500, 2, 0, 1, 0, 0, 0, 750], [0, 4, 0, 4, 500, 2, 0, 1, 0, 0, 1, 750], [0, 4, 0, 4, 500, 2, 0, 1, 0, 0, 1, 750], [0, 4, 0, 4, 500, 2, 0, 1, 0, 0, 1, 750]], [100, 0, 200, 300, 0, 13, 0]]
 ];
-const patchOf = i => ({ p: STARTS[i][1].flat(), g: [...STARTS[i][2]], r: [0, 0, 0, 0], f: STARTS[i][1].map(c => c[VOL] / 1000) });
+const patchOf = i => { const x = STARTS[i][3] || {}; return { p: STARTS[i][1].flat(), g: [...STARTS[i][2]], r: [...x.r || [0, 0, 0, 0]], s: x.s && [...x.s], m: x.m ? [...x.m] : null, f: STARTS[i][1].map(c => c[VOL] / 1000) }; };
+const movesOf = m => Array.isArray(m) && m.length >= 20 && m.length <= 198 && m.every(Number.isFinite) ? [...m] : null;
 
 $('lanes').innerHTML = [0, 1, 2, 3].map(i => `<div class="lane"><span class="lab"><small></small><b></b></span><div class="band"><div class="slot" id="fader${i + 1}" data-f="${i}" role="slider" tabindex="0" aria-label="Fader ${i + 1}" aria-valuemin="0" aria-valuemax="100"><i class="fill"></i><i class="mark"></i><i class="cap"></i></div><i class="led" aria-hidden="true"></i><button type="button" class="trk" data-b="${i}" aria-label="Track ${i + 1}"><b>${i + 1}</b><small></small></button></div></div>`).join('');
 $('starts').innerHTML = STARTS.map((s, i) => `<button type="button" data-s="${i}">${s[0]}</button>`).join('');
@@ -252,12 +267,12 @@ const keep = () => { const t = JSON.stringify({ ...(live ? mine : { ...patch, f:
 let songs = [null, null, null, null], db = null, savedAt = -1e9; const sent = [0, 0, 0, 0], busy = [];
 const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
 const isSong = v => v && nums(v.p, 48) && nums(v.g, 7) && nums(v.s, 4) && nums(v.r, 4) && Number.isFinite(v.t);
-const bare = v => JSON.stringify([v.p, v.g, v.s, v.r]);
+const bare = v => JSON.stringify([v.p, v.g, v.s, v.r, movesOf(v.m)]);
 function keepSongs() { try { localStorage.setItem('four-chord-songs', JSON.stringify(songs)); } catch (e) {} }
 function saveSongs(list) { list.forEach((v, n) => { if (v && (!songs[n] || bare(v) !== bare(songs[n]))) { songs[n] = { ...v, t: Date.now() }; upload(n); } }); keepSongs(); }
 async function upload(n) {                   /* one write at a time for each song, and always the newest */
   if (!db || busy[n]) return; busy[n] = true;
-  try { while (songs[n] && sent[n] !== songs[n].t) { const v = songs[n]; await db.doc('songs/' + (n + 1)).set({ n: n + 1, t: v.t, p: v.p, g: v.g, s: v.s, r: v.r }); sent[n] = v.t; } }
+  try { while (songs[n] && sent[n] !== songs[n].t) { const v = songs[n]; await db.doc('songs/' + (n + 1)).set({ n: n + 1, t: v.t, p: v.p, g: v.g, s: v.s, r: v.r, m: movesOf(v.m) }); sent[n] = v.t; } }
   catch (e) { note(`Song ${n + 1} is saved only in this browser`); }
   busy[n] = false;
 }
@@ -267,7 +282,7 @@ async function remote() {
   let first = true;
   db.collection('songs').onSnapshot(q => {
     let more = false; const far = [0, 0, 0, 0];
-    q.docs.forEach(d => { const v = d.data(), n = v ? v.n - 1 : -1; if (!isSong(v) || !(n in far)) return; far[n] = v.t; if (!songs[n] || v.t > songs[n].t) { songs[n] = { t: v.t, p: [...v.p], g: [...v.g], s: [...v.s], r: [...v.r] }; sent[n] = v.t; more = true; } });
+    q.docs.forEach(d => { const v = d.data(), n = v ? v.n - 1 : -1; if (!isSong(v) || !(n in far)) return; far[n] = v.t; if (!songs[n] || v.t > songs[n].t) { songs[n] = { t: v.t, p: [...v.p], g: [...v.g], s: [...v.s], r: [...v.r], m: movesOf(v.m) }; sent[n] = v.t; more = true; } });
     if (more) { keepSongs(); if (send) send(['songs', songs]); }
     if (first && !q.metadata.fromCache) { first = false; songs.forEach((v, n) => { if (v && v.t > far[n]) upload(n); }); }   /* songs that were saved while the page could not reach the store */
   }, () => { db = null; put($('where'), 'This page keeps your songs only in this browser now.'); });
@@ -277,7 +292,7 @@ async function remote() {
 const wasm = Uint8Array.from(atob(CORE_WASM), c => c.charCodeAt(0)).buffer;
 let ctx, node, send, queue = [], page, frames = [], last, sketch, live = null;   /* live: a real SP-1 is on the display (only on the website, usb.js) */
 const tell = e => { if (!live) send ? send(e) : (queue.push(e), sound()); };
-const take = (s, t) => { last = s; frames.push({ s, t }); if (frames.length > 90) frames.splice(0, 60); };
+const take = (s, t, m) => { last = s; if (m !== undefined) patch.m = m; frames.push({ s, t }); if (frames.length > 90) frames.splice(0, 60); };
 async function sound() {
   if (live) return;
   if (ctx) { if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); return; }
@@ -291,11 +306,11 @@ async function sound() {
     try { await ctx.audioWorklet.addModule('engine.js'); }
     catch (e) { const src = $('engine')?.textContent || await (await fetch('engine.js')).text(); await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); }
     node = new AudioWorkletNode(ctx, 'stemless', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
-    node.port.onmessage = e => { if (live) return; take(e.data.s, e.data.t); if (e.data.songs) saveSongs(e.data.songs); };
+    node.port.onmessage = e => { if (live) return; take(e.data.s, e.data.t, e.data.m); if (e.data.songs) saveSongs(e.data.songs); };
     send = e => node.port.postMessage(e);
   } catch (e) {                              /* an older way, on the page itself */
     const c = wrapCore((await WebAssembly.instantiate(wasm, {})).instance.exports, ctx.sampleRate); node = ctx.createScriptProcessor(512, 0, 2);
-    node.onaudioprocess = v => { c.render(512); v.outputBuffer.getChannelData(0).set(c.L.subarray(0, 512)); v.outputBuffer.getChannelData(1).set(c.R.subarray(0, 512)); const d = c.post(); if (live) return; take(d.s, ctx.currentTime); if (d.songs) saveSongs(d.songs); };
+    node.onaudioprocess = v => { c.render(512); v.outputBuffer.getChannelData(0).set(c.L.subarray(0, 512)); v.outputBuffer.getChannelData(1).set(c.R.subarray(0, 512)); const d = c.post(); if (live) return; take(d.s, ctx.currentTime, d.m); if (d.songs) saveSongs(d.songs); };
     send = m => c.on(m);
   }
   send(['load', { ...patch, f: phys }]); send(['songs', songs]); send(['catch', opt.rule]); queue.forEach(send); queue = []; node.connect(ctx.destination);
@@ -304,15 +319,17 @@ for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(
 document.addEventListener('visibilitychange', () => { if (document.hidden) { liftAll(); keep(); ctx?.suspend().catch(() => {}); } else if (ctx && !live) ctx.resume().catch(() => {}); });
 
 /* ---------- buttons and faders ---------- */
-const down = {}, latched = {};
+const down = {}, latched = {}, pushed = {};
 let rocked = -1e9, usedFn = false;           /* when the rocker was last pushed; Function was used while it was locked */
-function press(b) { if (live) return hands(); if (down[b]) return; down[b] = 1; if (b !== FUNC && latched[FUNC]) usedFn = true; if (b > 7) rocked = performance.now(); if ((b === 6 || b === 7) && down[FUNC] && !(down[0] || down[1] || down[2] || down[3])) step(b); cls(keys[b], 'down', true); tell(['b', b, 1]); sound(); }
+function press(b) { if (live) return hands(); if (down[b]) return; down[b] = 1; for (const k in pushed) if (+k !== b) delete pushed[k]; if (b !== FUNC && latched[FUNC]) usedFn = true; if (b > 7) rocked = performance.now(); if ((b === 6 || b === 7) && down[FUNC] && !(down[0] || down[1] || down[2] || down[3])) step(b); cls(keys[b], 'down', true); tell(['b', b, 1]); sound(); }
 function lift(b) { if (!down[b]) return; delete down[b]; delete latched[b]; cls(keys[b], 'down', false); tell(['b', b, 0]); }
 function liftAll() { for (const b in down) lift(+b); }
 function hit(b) {                            /* with Lock hold, a track button or Function stays down */
   if (live) return hands();
   const quick = last && (last[143] || last[144]);   /* in the songs, or while you tap a rhythm, a push is only a push */
   if (!opt.lock || quick || (b > 3 && b !== FUNC)) return press(b);
+  const again = b < 4 && latched[b] && performance.now() - pushed[b] < 420; pushed[b] = performance.now();
+  if (again) { lift(b); press(b); latched[b] = 1; return; }   /* two fast pushes: record */
   if (latched[b]) { lift(b); if (b === FUNC && !usedFn) tell(['menu']); return; }
   if (b === FUNC && Object.keys(latched).some(k => k < 4)) { press(b); return; }
   if (b < 4 && latched[FUNC]) { press(b); return; }
@@ -326,7 +343,7 @@ for (const b in keys) {
   e.addEventListener('keydown', v => { if ((v.key === 'Enter' || v.key === ' ') && !v.repeat) { v.preventDefault(); v.stopPropagation(); hit(n); } });
   e.addEventListener('keyup', v => { if (v.key === 'Enter' || v.key === ' ') { v.preventDefault(); v.stopPropagation(); up(); } });
 }
-function slide(f, v) { if (live) return hands(); v = Math.min(1, Math.max(0, v)); if (v === phys[f]) return; if (latched[FUNC]) usedFn = true; phys[f] = v; cap(f); tell(['f', f, v]); }
+function slide(f, v) { if (live) return hands(); v = Math.min(1, Math.max(0, v)); if (v === phys[f]) return; for (const k in pushed) delete pushed[k]; if (latched[FUNC]) usedFn = true; phys[f] = v; cap(f); tell(['f', f, v]); }
 function cap(f) { css(lanes[f].slot, '--p', phys[f].toFixed(4)); lanes[f].slot.setAttribute('aria-valuenow', Math.round(phys[f] * 100)); }
 lanes.forEach((l, f) => {
   const g = {}, e = l.slot;
@@ -352,7 +369,7 @@ const unit = v => Math.round(v / 10);
 function preview() {                         /* one bar, not heard, to draw the notes while the sound is stopped */
   if (!page) return;
   const p = [...patch.p], g = [...patch.g]; for (let c = 0; c < 4; c++) p[c * 12 + MUTE] = 0; g[0] = 180; g[6] = 0;
-  page.on(['load', { p, g, f: phys, r: patch.r, s: patch.s }]);
+  page.on(['load', { p, g, f: phys, r: patch.r, s: patch.s, m: patch.m }]);
   page.on(['b', PLAY, 1]); page.on(['b', PLAY, 0]);
   for (let i = Math.floor(48000 * 240 / g[0] / 512) - 1; i > 0; i--) page.render(512);
   sketch = page.snap(); page.on(['b', PLAY, 1]); page.on(['b', PLAY, 0]);
@@ -362,29 +379,32 @@ function size() { const d = Math.min(3, devicePixelRatio || 1); rw = roll.client
 function notes(s, live, sel, step) {
   const H = new Int8Array(s.buffer, 79 * 4 + sel * 64, 64), hits = patch.p[sel * 12 + RHY] < 12 ? HITS[patch.p[sel * 12 + RHY]] : patch.r[sel] || HITS[4], key = sel + ',' + step + ',' + live + ',' + hits + ',' + rw + ',' + H.join('');
   if (key === drawn || !rw) return; drawn = key;
-  const w = rw / 16, base = rh - 9, r = Math.min(6, w * .3); rc.clearRect(0, 0, rw, rh); rc.fillStyle = '#17141c';
+  const w = rw / 16, base = rh - 9, r = Math.min(6, w * .3), top = Math.max(24, ...H); rc.clearRect(0, 0, rw, rh); rc.fillStyle = '#17141c';
   for (let i = 0; i < 16; i++) {
     const x = i * w + w / 2;
     if (live && i === step) { rc.globalAlpha = .14; rc.fillRect(i * w, 0, w, rh); }
     rc.globalAlpha = i % 4 ? .28 : .6; rc.fillRect(x - w * .36, rh - 3, w * .72, 3);
     if (hits >> i & 1) { rc.globalAlpha = 1; rc.fillRect(x - w * .36, rh - 3, w * .72, 3); }
-    for (let k = 0; k < 4; k++) { const n = H[i * 4 + k]; if (n < 0) continue; rc.globalAlpha = !live || i <= step ? 1 : .3; rc.beginPath(); rc.arc(x, base - r - n / 24 * (base - 2 * r - 1), r, 0, 7); rc.fill(); }
+    for (let k = 0; k < 4; k++) { const n = H[i * 4 + k]; if (n < 0) continue; rc.globalAlpha = !live || i <= step ? 1 : .3; rc.beginPath(); rc.arc(x, base - r - n / top * (base - 2 * r - 1), r, 0, 7); rc.fill(); }
   }
   rc.globalAlpha = 1;
 }
+const loopLen = (s, c, l) => s[159 + c] >>> 8 * l & 255, longest = (s, c) => Math.max(...[0, 1, 2, 3].map(l => loopLen(s, c, l)));
+const bars = n => n < 8 ? 'one beat' : n < 16 ? 'half a bar' : n < 32 ? '1 bar' : `${n / 16} bars`, nearest = d => [4, 8, 16, 32, 48, 64, 80, 96, 112, 128].reduce((a, k) => Math.abs(d - k) < Math.abs(d - a) ? k : a);
 let loadS = 0, lastPatch = '';
 function paint(s, heard) {
   const P = c => patch.p.slice(c * 12, c * 12 + 12), play = s[0], held = s[3], fn = s[4], G = patch.g;
   const sel = play && G[6] && held < 0 && heard[14] >= 0 ? heard[14] : s[2], q = P(sel);   /* in turn: the display follows the channel that plays */
   const used = s[145], cur = s[146], next = s[147];
   const layer = held >= 0 ? 1 : fn ? 2 : s[143] ? 3 : s[144] ? 4 : 0, h = held >= 0 ? P(held) : null;   /* 0 play, 1 edit a channel, 2 the full song, 3 the four songs, 4 tap a rhythm */
+  const rec = s[163] ? nearest(s[163] >> 3) : 0, rep = longest(s, sel);     /* a take is on: the length of the loop if you let go now; and how long this channel repeats */
   if (paint.layer !== layer) { paint.layer = layer; if (layer > 2) newsT = -1e9; }   /* an old message must not hide the hint */
   /* display */
   css($('show'), '--c', layer === 2 || layer === 3 ? 'var(--cf)' : colour(sel));
   put($('who'), layer === 2 ? 'All channels' : layer === 3 ? 'Tap one to go to it' : `Channel ${sel + 1}, ${SOUND[q[SND]]}`);
   put($('root'), layer === 2 ? G[0] : layer === 3 ? 'Songs' : layer === 4 ? 'Rhythm' : NOTE[(q[ROOT] + G[4] + 120) % 12]); put($('qual'), layer === 2 ? 'BPM' : layer > 2 ? '' : CHORD[q[CH]]);
   const dir = q[DIR] > 0 ? 'up' : 'down';
-  put($('sub'), layer !== 1 && tick - newsT < 2600 ? news : layer === 2 ? `Key ${sign(G[4])}, channels ${G[6] ? 'in turn' : 'together'}` : layer === 3 ? 'Hold one to save there. Play: tap a rhythm' : layer === 4 ? 'Tap the track buttons in time. Play: done' : (q[MOD] === 0 ? (q[CH] ? 'Full chord' : 'One note') : q[MOD] === 1 ? `Arpeggio ${dir}, ${SHAPE[q[SHP]]}` : `Random ${RTYPE[q[RT]]}, leans ${dir}`) + `. Rhythm: ${RHYTHM[q[RHY]]}`);
+  put($('sub'), rec ? `Recording. Let go now: ${bars(rec)}` : layer !== 1 && tick - newsT < 2600 ? news : layer === 2 ? `Key ${sign(G[4])}, channels ${G[6] ? 'in turn' : 'together'}` : layer === 3 ? 'Hold one to save there. Play: tap a rhythm' : layer === 4 ? 'Tap the track buttons in time. Play: done' : (rep ? `Repeats ${bars(rep)}. ` : '') + (q[MOD] === 0 ? (q[CH] ? 'Full chord' : 'One note') : q[MOD] === 1 ? `Arpeggio ${dir}, ${SHAPE[q[SHP]]}` : `Random ${RTYPE[q[RT]]}, leans ${dir}`) + (rep ? '' : `. Rhythm: ${RHYTHM[q[RHY]]}`));
   const cyc = 286 + 49.6 * s[15] + 21.4 * s[6] + 34.6 * s[7];   /* cycles for one sample, from a model of the processor */
   loadS += (cyc / 13.333 - loadS) * .06; put($('load'), live ? live.info : play || held >= 0 ? `SP-1 load ${Math.round(loadS)}%` : '');
   if (!opt.blind) { const live = play || held >= 0; const src = live ? heard : sketch || heard; notes(src, live, sel, heard[1]); }
@@ -401,7 +421,8 @@ function paint(s, heard) {
     cls(l.e, 'off', !opt.blind && (layer === 3 ? !(used >> c & 1) : (!layer || layer === 4) && !!P(c)[MUTE]));
     const far = Math.abs(stored[c] - phys[c]) > (layer === 1 && c < 3 ? .055 : .03); css(l.mark, 'display', far ? 'block' : 'none'); if (far) css(l.mark, '--q', stored[c].toFixed(3));
     css(l.led, '--v', (heard[16 + c] / 255) ** .6 > .02 ? ((heard[16 + c] / 255) ** .6).toFixed(2) : '0');
-    put(l.word, layer === 2 ? SOUND[P(c)[SND]] : layer === 1 ? (c === held ? 'Edit' : '') : layer === 3 ? (used >> c & 1 ? 'Go' : 'Hold') : layer === 4 ? 'Tap' : play ? (P(c)[MUTE] ? 'Off' : 'On') : 'Hear');
+    cls(l.e, 'loops', layer === 1 && !!loopLen(s, held, c)); cls(l.word, 'loops', !layer && !!longest(s, c));
+    put(l.word, layer === 2 ? SOUND[P(c)[SND]] : layer === 1 ? (c === held ? rec ? 'Loop' : 'Edit' : '') : layer === 3 ? (used >> c & 1 ? 'Go' : 'Hold') : layer === 4 ? 'Tap' : play ? (P(c)[MUTE] ? 'Off' : 'On') : 'Hear');
     cls(keys[c], 'idle', layer === 1 && c !== held);
   });
   side.forEach((e, i) => css(e, '--v', ((heard[20 + i] / 255) ** .6).toFixed(2)));
@@ -419,14 +440,16 @@ function paint(s, heard) {
 
 /* ---------- tips: each one goes away when you do it ---------- */
 const kb = () => fine && !live, hold = c => kb() ? `Hold the ${c + 1} key` : `Hold track ${c + 1}`, fnk = () => kb() ? 'Hold the F key' : 'Hold Function';
-const any = (was, k) => [0, 1, 2, 3].some(c => patch.p[c * 12 + k] !== was.p[c * 12 + k]);
+const any = (was, k) => [0, 1, 2, 3].some(c => patch.p[c * 12 + k] !== was.p[c * 12 + k]), LANE = { [ROOT]: T_PITCH, [OCT]: T_PITCH, [CH]: T_TYPE, [RHY]: T_RHY, [TONE]: T_TONE };
+const byHand = (was, k) => [0, 1, 2, 3].some(c => !loopLen(last, c, LANE[k]) && (loopLen(was.s, c, LANE[k]) || patch.p[c * 12 + k] !== was.p[c * 12 + k]));
 const tapFn = () => kb() ? 'Tap the F key' : opt.lock && !live ? 'Push Function two times' : 'Tap Function';
 const TIPS = [                               /* name, text, done when, possible when */
   ['play', () => kb() ? 'Push Play, or the Space bar.' : 'Push Play.', () => last && last[0]],
-  ['chord', () => `${hold(1)} and move fader 2. The chord type changes.`, was => any(was, CH)],
+  ['chord', () => `${hold(1)} and move fader 2. The chord type changes.`, was => byHand(was, CH)],
+  ['loop', () => `Push ${kb() ? 'the 4 key' : 'track 4'} two times, fast, and keep it down. Move fader 1 up and down. Let go: it repeats.`, was => looped > was.t],
   ['dir', () => `${hold(2)} and push the rocker down${kb() ? ' (arrow key)' : ''}. The arpeggio goes down.`, was => any(was, DIR)],
   ['type', () => `${hold(2)} and push the rocker down again${kb() ? ' (arrow key)' : ''}. You get the next arpeggio type.`, was => any(was, SHP) || any(was, RT)],
-  ['mode', () => `${hold(2)} and tap Function${kb() ? ' (F)' : ''}. You get random, then a full chord.`, was => any(was, MOD)],
+  ['mode', () => `${hold(2)} and tap Function${kb() ? ' (F)' : ''}. It changes between chord, arpeggio and random.`, was => any(was, MOD)],
   ['shuffle', () => `Hold nothing and push the rocker two times, fast${kb() ? ' (arrow key)' : ''}. All arpeggios get a new type.`, was => shuf > was.t, () => kinds.some(Boolean)],
   ['undo', () => `${fnk()} and tap ${kb() ? 'the minus key' : 'minus'}. This takes back your last change.`, was => undone > was.t, () => last && last[13] & 255],
   ['save', () => `${tapFn()}. Then hold ${kb() ? 'the 1 key' : 'track 1'} until the side lights are full. Your song is saved.`, was => savedAt > was.t],
@@ -440,32 +463,36 @@ function tips() {
   const t = TIPS.find(t => !opt.done.includes(t[0]) && (!t[3] || t[3]())), e = $('tip');
   if (e.hidden !== !t) { e.hidden = !t; size(); }
   if (!t) return;
-  put(e.firstElementChild, typeof t[1] === 'function' ? t[1]() : t[1]); if (!mark || mark.id !== t[0]) mark = { id: t[0], t: tick, p: [...patch.p], g: [...patch.g], r: [...patch.r] };
+  put(e.firstElementChild, typeof t[1] === 'function' ? t[1]() : t[1]); if (!mark || mark.id !== t[0]) mark = { id: t[0], t: tick, p: [...patch.p], g: [...patch.g], r: [...patch.r], s: last };
   if (t[2](mark)) { opt.done.push(t[0]); mark = null; }
 }
 $('tip').querySelector('button').onclick = () => { opt.done = TIPS.map(t => t[0]); keep(); };
 
 /* ---------- a shuffle, an undo or a redo: say for a moment what changed ---------- */
-let tick = 0, shuf = -1e9, undone = -1e9, news = '', newsT = -1e9, kinds = ['', '', '', ''], asked = null;
+let tick = 0, shuf = -1e9, undone = -1e9, looped = -1e9, news = '', newsT = -1e9, kinds = ['', '', '', ''], asked = null;
 const note = t => { news = t; newsT = tick; };
 const WHAT = { [ROOT]: 'root note', [OCT]: 'octave', [CH]: 'chord type', [RHY]: 'rhythm', [TONE]: 'tone', [SND]: 'sound', [MOD]: 'arpeggio', [DIR]: 'arpeggio', [SHP]: 'arpeggio', [RT]: 'arpeggio' };
 const SONG = ['tempo', 'swing', 'echo', 'space', 'key', '', 'order'];
+const ofChannel = (m, c) => { if (!m) return []; const at = 20 + m.slice(16, 16 + c).reduce((x, y) => x + y, 0); return [...m.slice(c * 4, c * 4 + 4), ...m.slice(at, at + m[16 + c])]; };
 function diff(a, b) {
-  const m = {}; a.p.forEach((v, i) => { const w = WHAT[i % 12]; if (w && v !== b.p[i]) (m[w] = m[w] || new Set()).add((i / 12 | 0) + 1); });
+  const m = {}, lane = i => LANE[i % 12] === undefined ? 0 : loopLen(a.s, i / 12 | 0, LANE[i % 12]) || loopLen(b.s, i / 12 | 0, LANE[i % 12]);
+  [0, 1, 2, 3].forEach(c => { if (JSON.stringify(ofChannel(a.m, c)) !== JSON.stringify(ofChannel(b.m, c))) (m.loop = m.loop || new Set()).add(c + 1); });
+  a.p.forEach((v, i) => { const w = WHAT[i % 12]; if (w && !lane(i) && v !== b.p[i]) (m[w] = m[w] || new Set()).add((i / 12 | 0) + 1); });
   a.r.forEach((v, c) => { if (v !== b.r[c] && (a.p[c * 12 + RHY] > 11 || b.p[c * 12 + RHY] > 11)) (m.rhythm = m.rhythm || new Set()).add(c + 1); });
   return [...Object.entries(m).map(([w, c]) => `${w}, channel${c.size > 1 ? 's' : ''} ${[...c].join(' and ')}`), ...SONG.filter((w, i) => w && a.g[i] !== b.g[i])];
 }
 function step(b) {                           /* Function and minus or plus */
   const w = b === 6 ? 'Undo' : 'Redo', n = !last ? 0 : b === 6 ? last[13] & 255 : last[13] >> 8;
-  if (n) asked = { w, t: performance.now(), p: [...patch.p], g: [...patch.g], r: [...patch.r] }; else note(`Nothing to ${w.toLowerCase()}`);
+  if (n) asked = { w, t: performance.now(), n: last[13], s: last, m: patch.m, p: [...patch.p], g: [...patch.g], r: [...patch.r] }; else note(`Nothing to ${w.toLowerCase()}`);
 }
 let seen = 0;                                /* what the synth reports: saved, a new song, a song for the next bar, an empty place */
 function changes() {
   if (last[149] !== seen) {
     seen = last[149]; const n = (seen & 15) + 1;
-    note([, `Saved as song ${n}`, `Song ${n}`, `Song ${n} starts at the next bar`, `Song ${n} is empty. Hold ${n} to save here`, `Song ${n} was not saved. Try again`][seen >> 4 & 15] || ''); if ((seen >> 4 & 15) === 1) savedAt = tick;
+    note([, `Saved as song ${n}`, `Song ${n}`, `Song ${n} starts at the next bar`, `Song ${n} is empty. Hold ${n} to save here`, `Song ${n} was not saved. Try again`, `Channel ${n} repeats what you did`, `The song is full: channel ${n} repeats only a part`][seen >> 4 & 15] || ''); if ((seen >> 4 & 15) === 1) savedAt = tick; if ((seen >> 4 & 15) > 5) looped = tick;
   }
-  if (asked) { const d = diff(asked, patch); if (d.length) { note(`${asked.w}: ${d.length > 2 ? 'all settings' : d.join(', ')}`); if (asked.w === 'Undo') undone = tick; asked = null; } else if (tick - asked.t > 600) asked = null; }
+  if (asked && tick - asked.t > 600) asked = null;
+  if (asked && last[13] !== asked.n) { const d = diff(asked, { ...patch, s: last }); if (d.length) { note(`${asked.w}: ${d.length > 2 ? 'all settings' : d.join(', ')}`); if (asked.w === 'Undo') undone = tick; asked = null; } }
   const k = [0, 1, 2, 3].map(c => { const q = patch.p.slice(c * 12, c * 12 + 12); return q[MOD] === 0 ? '' : q[MOD] === 1 ? SHAPE[q[SHP]] : RTYPE[q[RT]]; });
   if (tick - rocked < 500 && last[3] < 0 && !last[4] && k.join() !== kinds.join()) { shuf = tick; note('New types: ' + k.map((n, c) => n && `${c + 1} ${n}`).filter(Boolean).join(', ')); }
   kinds = k;
@@ -480,7 +507,7 @@ function loop(now) {
     while (frames.length && frames[0].t <= t) heard = frames.shift().s;
     if (send || live) { patch.p = [...last.subarray(24, 72)]; patch.g = [...last.subarray(72, 79)]; patch.r = [...last.subarray(150, 154)]; patch.s = [...last.subarray(154, 158)]; }
     changes();
-    if (!last[0] && last[3] < 0) { const k = patch.p.filter((v, i) => [CH, RHY, MOD, DIR, SHP, RT].includes(i % 12)).concat(patch.r).join(); if (k !== lastPatch) { lastPatch = k; preview(); } }
+    if (!last[0] && last[3] < 0) { const k = patch.p.filter((v, i) => [CH, RHY, MOD, DIR, SHP, RT].includes(i % 12)).concat(patch.r, last[164]).join(); if (k !== lastPatch) { lastPatch = k; preview(); } }
     paint(last, heard || last);
   }
   if (now - stamp > 1000) {
@@ -491,7 +518,7 @@ function loop(now) {
 
 /* ---------- guide, starts, options ---------- */
 function say(t) { put($('said'), t); }
-function load(p) { liftAll(); patch = { p: [...p.p], g: [...p.g], r: [...p.r] }; phys = [...p.f]; [0, 1, 2, 3].forEach(cap); mark = null; if (send) send(['load', { ...patch, f: phys }, 1]); else if (page) { page.on(['load', { ...patch, f: phys }]); last = page.snap(); lastPatch = ''; } keep(); }
+function load(p) { liftAll(); patch = { p: [...p.p], g: [...p.g], r: [...p.r], s: p.s, m: p.m }; phys = [...p.f]; [0, 1, 2, 3].forEach(cap); mark = null; if (send) send(['load', { ...patch, f: phys }, 1]); else if (page) { page.on(['load', { ...patch, f: phys }]); last = page.snap(); lastPatch = ''; } keep(); }
 function options() {
   body.classList.toggle('blind', opt.blind); $('blind').setAttribute('aria-pressed', opt.blind); $('lock').setAttribute('aria-pressed', opt.lock);
   document.querySelectorAll('[data-r]').forEach(e => e.setAttribute('aria-pressed', +e.dataset.r === opt.rule)); if (!opt.blind) size();
@@ -502,11 +529,11 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && $('guide').classLis
 $('blind').onclick = () => { opt.blind = !opt.blind; options(); keep(); };
 $('lock').onclick = () => { if (live) return; opt.lock = !opt.lock; if (!opt.lock) liftAll(); options(); keep(); };
 $('rule').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; if (live) return live.rule(+b.dataset.r); opt.rule = +b.dataset.r; if (send) send(['catch', opt.rule]); options(); keep(); };
-$('starts').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; if (live) live.play(patchOf(+b.dataset.s)); else load(patchOf(+b.dataset.s)); guide(false); };
+$('starts').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; if (live) { const t = live.play(patchOf(+b.dataset.s)); if (t) note(t); } else load(patchOf(+b.dataset.s)); guide(false); };
 $('copy').onclick = async () => {
   const P = c => patch.p.slice(c * 12, c * 12 + 12), G = patch.g, beat = c => P(c)[RHY] < 12 ? RHYTHM[P(c)[RHY]] : 'own ' + [...Array(16)].map((_, i) => patch.r[c] >> i & 1 ? 'x' : '.').join('');
-  const text = ['Stemless SP-1 settings', ...[0, 1, 2, 3].map(c => { const q = P(c); return `${c + 1}: ${SOUND[q[SND]]}, ${NOTE[q[ROOT]]}${q[OCT]} ${CHORDL[q[CH]]}, ${beat(c)}, ${q[MOD] === 0 ? 'chord' : q[MOD] === 1 ? 'arp ' + SHAPE[q[SHP]] : 'random ' + RTYPE[q[RT]]} ${q[DIR] > 0 ? 'up' : 'down'}, tone ${unit(q[TONE])}, level ${unit(q[VOL])}${q[MUTE] ? ', off' : ''}`; }),
-    `${G[0]} BPM, swing ${unit(G[1])}, echo ${unit(G[2])}, space ${unit(G[3])}, key ${sign(G[4])}, ${G[6] ? 'in turn' : 'together'}, fader rule ${opt.rule ? 'catch' : 'jump'}`, JSON.stringify({ p: patch.p, g: patch.g, r: patch.r, s: patch.s })].join('\n');
+  const text = ['Stemless SP-1 settings', ...[0, 1, 2, 3].map(c => { const q = P(c); return `${c + 1}: ${SOUND[q[SND]]}, ${NOTE[q[ROOT]]}${q[OCT]} ${CHORDL[q[CH]]}, ${beat(c)}, ${q[MOD] === 0 ? 'chord' : q[MOD] === 1 ? 'arp ' + SHAPE[q[SHP]] : 'random ' + RTYPE[q[RT]]} ${q[DIR] > 0 ? 'up' : 'down'}, tone ${unit(q[TONE])}, level ${unit(q[VOL])}${q[MUTE] ? ', off' : ''}${last && longest(last, c) ? `, repeats ${bars(longest(last, c))}` : ''}`; }),
+    `${G[0]} BPM, swing ${unit(G[1])}, echo ${unit(G[2])}, space ${unit(G[3])}, key ${sign(G[4])}, ${G[6] ? 'in turn' : 'together'}, fader rule ${opt.rule ? 'catch' : 'jump'}`, JSON.stringify({ p: patch.p, g: patch.g, r: patch.r, s: patch.s, m: patch.m })].join('\n');
   try { await navigator.clipboard.writeText(text); say('Copied.'); }
   catch (e) { const a = document.createElement('textarea'); a.value = text; a.id = 'copytext'; a.setAttribute('aria-label', 'Settings to copy'); a.style.cssText = 'width:100%;height:150px;font:14px monospace'; if (!$('copytext')) $('copy').parentNode.after(a); $('copytext').value = text; $('copytext').select(); say('Copy the text below.'); }
 };
@@ -517,7 +544,7 @@ const watch = new ResizeObserver(size); watch.observe(roll);
 for (const w = document.createTreeWalker($('guide'), 4); w.nextNode();) if (w.currentNode.data.includes('SP-1')) w.currentNode.data = w.currentNode.data.replace(/SP-1/g, 'SP-\u20601');   /* no new line inside SP-1 */
 function begin(d) {
   let s = good(d) ? d : null; if (!s) try { const v = JSON.parse(localStorage.getItem('four-chord-1')); if (good(v)) s = v; } catch (e) {}
-  if (s) { patch = { p: s.p, g: s.g, r: nums(s.r, 4) ? s.r : [0, 0, 0, 0], s: nums(s.s, 4) ? s.s : undefined }; phys = s.f; if (s.o) opt = { ...opt, ...s.o }; if (!Array.isArray(opt.done) || !s.o?.done) opt.done = OLD.slice(0, s.o?.tip || 0); delete opt.tip; }
+  if (s) { patch = { p: s.p, g: s.g, r: nums(s.r, 4) ? s.r : [0, 0, 0, 0], s: nums(s.s, 4) ? s.s : undefined, m: movesOf(s.m) }; phys = s.f; if (s.o) opt = { ...opt, ...s.o }; if (!Array.isArray(opt.done) || !s.o?.done) opt.done = OLD.slice(0, s.o?.tip || 0); delete opt.tip; }
   let k = d?.k; if (!k) try { k = JSON.parse(localStorage.getItem('four-chord-songs')); } catch (e) {}
   if (Array.isArray(k)) songs = songs.map((v, n) => isSong(k[n]) ? k[n] : null);
   remote();
@@ -530,24 +557,24 @@ let mine = null, was = 0, handsT = -1e9;     /* the page's own settings, for lat
 function hands() { if (tick - handsT > 4000) { handsT = tick; note('This is your real SP-1. Use its own buttons'); } }
 window.stemless = {
   begin(l) {                                 /* l: info for the display, rule() and play() */
-    if (!live) { liftAll(); keep(); mine = { p: [...patch.p], g: [...patch.g], r: [...patch.r], s: patch.s && [...patch.s], f: [...phys] }; }
-    live = l; frames = []; heard = null; was = 0; asked = null; mark = null; ctx?.suspend().catch(() => {}); body.classList.add('live');
+    if (!live) { liftAll(); keep(); mine = { p: [...patch.p], g: [...patch.g], r: [...patch.r], s: patch.s && [...patch.s], m: patch.m, f: [...phys] }; }
+    live = l; patch.m = null; frames = []; heard = null; was = 0; asked = null; mark = null; ctx?.suspend().catch(() => {}); body.classList.add('live');
   },
-  show(s, mask, pos) {                       /* 159 numbers as from the core; one bit for each button; faders 0 to 1 */
+  show(s, mask, pos, m) {                    /* 165 numbers as from the core; one bit for each button; faders 0 to 1; the loops */
     if (!live) return;
     for (const b in keys) { const on = mask >> b & 1; if (on && !(was >> b & 1)) { if (b > 7) rocked = performance.now(); if ((b == 6 || b == 7) && mask >> FUNC & 1 && !(mask & 15)) step(+b); } cls(keys[b], 'down', !!on); }
     was = mask; pos.forEach((v, f) => { if (v !== phys[f]) { phys[f] = v; cap(f); } });
     if (!last?.real) seen = s[149];          /* what happened before we came is not news */
-    s.real = true; take(s, -1);
+    s.real = true; take(s, -1, m);
   },
   end() {
     if (!live) return; live = null; body.classList.remove('live'); for (const b in keys) cls(keys[b], 'down', false);
-    frames = []; heard = null; const m = mine; patch = { p: m.p, g: m.g, r: m.r, s: m.s }; phys = m.f; [0, 1, 2, 3].forEach(cap); mark = null;
+    frames = []; heard = null; const m = mine; patch = { p: m.p, g: m.g, r: m.r, s: m.s, m: m.m }; phys = m.f; [0, 1, 2, 3].forEach(cap); mark = null;
     if (page) { page.on(['load', { ...patch, f: phys }]); last = page.snap(); seen = last[149]; lastPatch = ''; }
     if (send) { send(['load', { ...patch, f: phys }]); ctx?.resume().catch(() => {}); }
     options();
   },
-  mine: () => live ? mine : { p: [...patch.p], g: [...patch.g], r: [...patch.r], s: patch.s && [...patch.s], f: [...phys] },
+  mine: () => live ? mine : { p: [...patch.p], g: [...patch.g], r: [...patch.r], s: patch.s && [...patch.s], m: patch.m, f: [...phys] },
   songs: () => songs,
   keep(list) { list.forEach((v, n) => { if (v) { songs[n] = { ...v, t: Date.now() }; upload(n); } }); keepSongs(); if (send) send(['songs', songs]); },
   ruleShown(r) { document.querySelectorAll('[data-r]').forEach(e => e.setAttribute('aria-pressed', +e.dataset.r === r)); }

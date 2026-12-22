@@ -34,7 +34,7 @@ struct wire_state {
 	int8_t more[5];			/* core_more() 0 to 4 */
 	uint8_t saves;			/* 5 */
 	uint16_t events;		/* 6 */
-	uint8_t recnew;			/* 15 */
+	uint8_t recnew;			/* 15; and 16 * the length of a loop that is recorded now, see take_length() */
 	uint16_t down;
 	uint16_t pos[4];
 	uint8_t load, peak;
@@ -46,7 +46,7 @@ BUILD_ASSERT(sizeof(struct wire_state) == 53);
 
 static const struct device *const cdc = DEVICE_DT_GET(DT_NODELABEL(cdc_acm_uart0));
 
-RING_BUF_DECLARE(rx_rb, 512);
+RING_BUF_DECLARE(rx_rb, 2048);		/* a song with all its loops is 560 bytes, and the page sends it at once */
 RING_BUF_DECLARE(tx_rb, 2048);
 static struct k_spinlock tx_lock, rx_lock;
 static bool tx_idle = true;		/* nothing on the way: the next frame starts it (tx_lock) */
@@ -66,8 +66,14 @@ static struct {				/* what the page already has */
 	uint16_t own[4], seed[4];
 	int8_t notes[256];
 	uint8_t saves;
+	int32_t moved;
 	bool all;
 } known;
+static uint8_t songs_left;		/* songs that still go to the page, one bit for each */
+static int16_t moves_in[MOVES_WORDS];	/* loops from the page, for the next song */
+static uint8_t moves_for = 0xff, moves_got;
+#define PART	66			/* numbers in one frame */
+#define NOW	4			/* not a song, but the present settings */
 static uint8_t seq, peak;
 static uint32_t rx_bad;
 
@@ -177,6 +183,14 @@ static void send_hello(void)
 	(void)send(f, 2 + (size_t)MIN(n, (int)sizeof(f) - 4));
 }
 
+/* 0 = no recording; 1 = one beat, 2 = half a bar, 3 to 10 = 1 to 8 bars, if the button goes up now */
+static uint8_t take_length(int32_t take)
+{
+	int steps = (int)(take >> 3);
+
+	return take == 0 ? 0 : steps < 6 ? 1 : steps < 12 ? 2 : (uint8_t)MIN(3 + (steps - 8) / 16, 10);
+}
+
 static void send_state(void)
 {
 	struct wire_state w = { .type = 'S', .seq = seq++ };
@@ -202,7 +216,7 @@ static void send_state(void)
 	}
 	w.saves = (uint8_t)snap.more[5];
 	w.events = (uint16_t)snap.more[6];
-	w.recnew = (uint8_t)snap.more[15];
+	w.recnew = (uint8_t)(snap.more[15] | take_length(snap.more[20]) << 4);
 	w.down = snap.down;
 	w.load = (uint8_t)MIN(st.load, 255u);
 	w.peak = peak;
@@ -266,15 +280,45 @@ static void send_notes(void)
 	}
 }
 
-static void send_songs(void)
+/* 16 lengths, 4 counts, and the changes: only the parts with something in them */
+static bool send_moves(uint8_t which, const int16_t m[MOVES_WORDS])
 {
-	for (int s = 0; s < 4; s++) {
-		uint8_t f[3 + SONG_WORDS * 2 + 1] = { 'G', (uint8_t)s };
-		int16_t song[SONG_WORDS];
+	uint8_t f[4 + PART * 2 + 1] = { 'M', which };
+	int any = 0, n = 20 + m[16] + m[17] + m[18] + m[19];
 
+	for (int i = 0; i < 16; i++) {
+		any |= m[i];
+	}
+	f[3] = any ? (uint8_t)DIV_ROUND_UP(CLAMP(n, 1, MOVES_WORDS), PART) : 0;
+	if (!any) {
+		return which < NOW || send(f, 4);
+	}
+	for (; f[2] < f[3]; f[2]++) {
+		memcpy(f + 4, m + PART * f[2], PART * 2);
+		if (!send(f, 4 + PART * 2)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/* One song each time, so that the buffer does not get full */
+static void send_song(void)
+{
+	static int16_t song[SONG_WORDS];
+	uint8_t f[3 + SONG_BASE * 2 + 1] = { 'G' };
+
+	for (uint8_t s = 0; s < 4; s++) {
+		if (!(songs_left & BIT(s))) {
+			continue;
+		}
+		f[1] = s;
 		f[2] = synth_song_read(s, song) ? 1 : 0;
-		memcpy(f + 3, song, sizeof(song));
-		(void)send(f, 3 + sizeof(song));
+		memcpy(f + 3, song, SONG_BASE * 2);
+		if ((!f[2] || send_moves(s, song + SONG_BASE)) && send(f, 3 + SONG_BASE * 2)) {
+			songs_left &= (uint8_t)~BIT(s);
+		}
+		return;
 	}
 }
 
@@ -321,10 +365,27 @@ static void send_text(void)
 	(void)send(f, 1 + (size_t)MIN(n, (int)sizeof(f) - 4));
 }
 
+/* A song from the page, with the loops that came just before it */
+static void take_song(const uint8_t *numbers, uint8_t which)
+{
+	int16_t *song = synth_song_buffer();
+	bool loops = moves_for == which && moves_got == 0xff;
+
+	moves_for = 0xff;
+	if (!song) {
+		return;
+	}
+	memcpy(song, numbers, SONG_BASE * 2);
+	if (loops) {
+		memcpy(song + SONG_BASE, moves_in, sizeof(moves_in));
+	} else {
+		memset(song + SONG_BASE, 0, sizeof(moves_in));
+	}
+	synth_post(which < NOW ? M_SONG : M_LIVE, which, 0);
+}
+
 static void take(const uint8_t *f, size_t n)
 {
-	int16_t *song;
-
 	switch (f[0]) {
 	case 'h':
 		atomic_set(&fresh, 1);
@@ -337,22 +398,30 @@ static void take(const uint8_t *f, size_t n)
 			control_post(CTRL_RULE, f[1] != 0);
 		}
 		break;
+	case 'm':
+		if (n != 4 + PART * 2 || f[1] > NOW || f[3] < 1 || f[3] > MOVES_WORDS / PART || f[2] >= f[3]) {
+			break;
+		}
+		if (f[2] == 0) {
+			moves_for = f[1];
+			moves_got = 0;
+			memset(moves_in, 0, sizeof(moves_in));
+		}
+		if (moves_for != f[1] || moves_got != f[2]) {	/* a part is missing: no loops */
+			moves_for = 0xff;
+			break;
+		}
+		memcpy(moves_in + PART * f[2], f + 4, PART * 2);
+		moves_got = f[2] + 1 == f[3] ? 0xff : f[2] + 1;
+		break;
 	case 'w':
-		if (n == 2 + SONG_WORDS * 2 && f[1] < 4) {
-			song = synth_song_buffer();
-			if (song) {
-				memcpy(song, f + 2, SONG_WORDS * 2);
-				synth_post(M_SONG, f[1], 0);
-			}
+		if (n == 2 + SONG_BASE * 2 && f[1] < NOW) {
+			take_song(f + 2, f[1]);
 		}
 		break;
 	case 'l':
-		if (n == 1 + SONG_WORDS * 2) {
-			song = synth_song_buffer();
-			if (song) {
-				memcpy(song, f + 1, SONG_WORDS * 2);
-				synth_post(M_LIVE, 0, 0);
-			}
+		if (n == 1 + SONG_BASE * 2) {
+			take_song(f + 1, NOW);
 		}
 		break;
 	case 'B':
@@ -432,9 +501,16 @@ static void link_thread(void *a, void *b, void *c)
 		}
 		if (known.all || known.saves != (uint8_t)snap.more[5]) {
 			known.saves = (uint8_t)snap.more[5];
-			send_songs();
+			songs_left = 0x0f;
 		}
+		send_song();
 		send_settings();
+		if (known.all) {
+			known.moved = ~snap.more[21];
+		}
+		if (known.moved != snap.more[21] && send_moves(NOW, snap.moves)) {
+			known.moved = snap.more[21];
+		}
 		send_notes();
 		known.all = false;
 		send_state();

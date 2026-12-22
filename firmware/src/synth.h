@@ -27,11 +27,16 @@ struct synth_view {		/* for the lights and the control loop */
 	uint8_t volume;
 };
 
+#define SONG_BASE	65	/* one song without its loops, in numbers of 16 bits: see core_io() in core.c */
+#define MOVES_WORDS	198	/* its loops */
+#define SONG_WORDS	(SONG_BASE + MOVES_WORDS)
+
 struct synth_snap {		/* everything, for the live view */
 	int32_t state[24];
-	int32_t more[16];
+	int32_t more[22];
 	int16_t p[48], g[7];
 	int8_t notes[256];
+	int16_t moves[MOVES_WORDS];
 	uint16_t down;		/* the buttons that are down */
 };
 
@@ -57,7 +62,6 @@ void synth_view(struct synth_view *out);
 /* Waits for the sound thread, @ms at most. False = no answer. */
 bool synth_snap(struct synth_snap *out, int ms);
 
-#define SONG_WORDS 65		/* one song: 65 numbers of 16 bits, see core_io() in core.c */
 int16_t *synth_song_buffer(void);	/* fill it, then post M_SONG or M_LIVE, then wait for synth_song_free() */
 bool synth_song_free(void);
 bool synth_song_read(int n, int16_t out[SONG_WORDS]);

@@ -2,7 +2,7 @@
 
 A synth firmware for the Teenage Engineering SP-1. The SP-1 is a stem player, but Stemless needs no stems: the SP-1 makes all sound itself.
 
-Each of the four channels has a root note, a chord type, a rhythm, a sound and an arpeggio.
+Each of the four channels has a root note, a chord type, a rhythm, a sound and an arpeggio. What you do with the faders can become a loop, so a song can have chord changes and melodies.
 
 **[Play it in your browser](https://samyost.github.io/stemless/)**, without an SP-1. The same page loads the firmware into an SP-1 and shows live what you do on it.
 
@@ -37,11 +37,19 @@ After the start, the side lights show the battery for one second. The levels are
 | | Hold nothing | Hold a track button | Hold Function |
 |---|---|---|---|
 | Faders 1 to 4 | Levels | Root note, chord type, rhythm, tone | Tempo, swing, echo, space |
-| Track buttons | Tap: on or off | | Next sound |
+| Track buttons | Tap: on or off. Two fast pushes, and the second one stays down: record a loop | | Next sound |
 | Rocker | Two fast pushes: new arpeggio types | Arpeggio up or down; again: next type | Key up or down |
 | Minus, plus | Volume | Octave | Undo, redo |
 | Function | Tap: the four songs, and tap a rhythm | Chord, arpeggio, random | |
 | Play | Start or stop | | Channels together, or in turn |
+
+### Loops
+
+1. Push a track button two times, fast, and keep it down. Its light blinks.
+2. Do something with the faders: root note, chord type, rhythm or tone. The volume buttons change the octave.
+3. Let go. The channel repeats what you did, in time with the beat.
+
+A loop has one beat, half a bar, or 1 to 8 bars. The nearest length counts. Quick moves go to the beat, and slow slides stay as they were. Each fader has its own loop. To end a loop, hold the button as usual and move that fader, or use undo. Songs keep their loops.
 
 The guide on the page has all details.
 
@@ -68,7 +76,7 @@ firmware/build.sh         # needs Zephyr 4.3.1 and its SDK 0.17.4; see the top o
 | Address | Use |
 |---|---|
 | `0x00000` to `0x1FFFF` | The updater of the SP-1. Never written. |
-| `0x20000` to `0xFCFFF` | This firmware (about 110 KB). |
+| `0x20000` to `0xFCFFF` | This firmware (about 120 KB). |
 | `0xFD000` to `0xFEFFF` | The songs and the last settings. They stay there when you load a new version. |
 | `0xFF000` to `0xFFFFF` | Belongs to the updater. Never written. |
 
