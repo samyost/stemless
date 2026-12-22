@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+
+mainmenu "Stemless"
+
+# Codec register writes are a few bytes: fail fast instead of after 500 ms
+configdefault I2C_NRFX_TRANSFER_TIMEOUT
+	default 20
+
+source "Kconfig.zephyr"

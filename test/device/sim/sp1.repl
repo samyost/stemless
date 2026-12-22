@@ -1,0 +1,55 @@
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    -> cpu@0
+    systickFrequency: 64000000
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+flash: Memory.MappedMemory @ sysbus 0x0
+    size: 0xFD000
+nvmc: SP1.Nvmc @ sysbus 0x4001E000
+songs: SP1.SongPages @ sysbus 0xFD000
+lastpage: SP1.LastPage @ sysbus 0xFF000
+ram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x40000
+info: SP1.Info @ sysbus 0x10000000
+dwt: Miscellaneous.DWT @ sysbus 0xE0001000
+    frequency: 64000000
+gpio: SP1.Gpio @ sysbus 0x50000000
+panel: SP1.Panel @ sysbus 0x60000000
+power: SP1.PowerClock @ sysbus 0x40000000
+    IRQ -> nvic@0
+codecs: SP1.Codecs @ sysbus 0x40003000
+    IRQ -> nvic@3
+gpiote: SP1.Quiet @ sysbus 0x40006000
+saadc: SP1.Saadc @ sysbus 0x40007000
+    IRQ -> nvic@7
+rtc0: Timers.NRF52840_RTC @ sysbus 0x4000B000
+    numberOfEvents: 3
+    -> nvic@11
+temp: SP1.Quiet @ sysbus 0x4000C000
+wdt: SP1.Wdt @ sysbus 0x40010000
+    IRQ -> nvic@16
+rtc1: SP1.Rtc @ sysbus 0x40011000
+    IRQ -> nvic@17
+egu0: SP1.Quiet @ sysbus 0x40014000
+pwm0: SP1.Pwm @ sysbus 0x4001C000
+    id: 0
+    IRQ -> nvic@28
+ppi: SP1.Quiet @ sysbus 0x4001F000
+pwm1: SP1.Pwm @ sysbus 0x40021000
+    id: 1
+    IRQ -> nvic@33
+pwm2: SP1.Pwm @ sysbus 0x40022000
+    id: 2
+    IRQ -> nvic@34
+i2s: SP1.I2s @ sysbus 0x40025000
+    IRQ -> nvic@37
+fpu: SP1.Quiet @ sysbus 0x40026000
+usbd: SP1.Usbd @ sysbus 0x40027000
+    IRQ -> nvic@39
+nfct: SP1.Quiet @ sysbus 0x40005000
+boot: SP1.Bootloader @ sysbus 0x60001000
+pwm3: SP1.Pwm @ sysbus 0x4002D000
+    id: 3
+    IRQ -> nvic@45
+hidden: SP1.Quiet @ sysbus 0x4006E000

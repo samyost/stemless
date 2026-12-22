@@ -1,0 +1,11 @@
+using sysbus
+include @ALLCS
+mach create "sp1"
+machine LoadPlatformDescription @SIM/sp1.repl
+emulation SetGlobalAdvanceImmediately true
+cpu PerformanceInMips 48
+sysbus LoadBinary @BIN 0x20000
+macro reset
+"""
+    boot Start
+"""

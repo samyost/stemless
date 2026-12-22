@@ -1,0 +1,303 @@
+/* Only on the website: load the firmware into a real SP-1, show the SP-1 on the display, and keep its songs.
+   The version on claude.ai does not have this file, because a page there cannot use USB. */
+(() => {
+'use strict';
+const FW = { file: 'stemless-sp1.bin', version: '0.5.1', size: 111616, sha: '7a8bb010ff09f2bf62202cb9ca67b1ddf2e303b9349abacd7a46a59c783cd720' };   /* site.sh writes these */
+const UPDATER = { vendorId: 0x2367, productId: 0x1701 }, PLAYER = { vendorId: 0x1209, productId: 0x0004 };
+const page = window.stemless, sleep = ms => new Promise(r => setTimeout(r, ms)), le32 = v => [v & 255, v >>> 8 & 255, v >>> 16 & 255, v >>> 24];
+
+/* ---------- the cable: a serial port on a computer, or the same bytes with WebUSB on Android ---------- */
+const android = /Android/.test(navigator.userAgent), can = !android && 'serial' in navigator ? 'serial' : android && 'usb' in navigator ? 'usb' : '';
+class Serial {
+  constructor(port) { this.port = port; }
+  is(port) { return this.port === port; }
+  async open() {
+    await this.port.open({ baudRate: 115200, bufferSize: 16384 });
+    try { await this.port.setSignals({ dataTerminalReady: true, requestToSend: true }); } catch (e) {}
+    this.on = true; this.loop = this.read();
+  }
+  async read() {
+    while (this.on && this.port.readable) {
+      const r = this.reader = this.port.readable.getReader();
+      try { for (;;) { const { value, done } = await r.read(); if (done) break; if (value) this.data?.(value); } }
+      catch (e) { if (!this.port.readable) break; }      /* an error that is not the end, for example a full buffer: go on */
+      finally { r.releaseLock(); }
+    }
+    if (this.on) { this.on = false; this.lost?.(); }
+  }
+  async send(b) { const w = this.port.writable.getWriter(); try { await w.write(b); } finally { w.releaseLock(); } }
+  async close() { this.on = false; try { await this.reader?.cancel(); } catch (e) {} try { await this.loop; } catch (e) {} try { await this.port.close(); } catch (e) {} }
+}
+class Usb {
+  constructor(dev) { this.dev = dev; }
+  is(dev) { return this.dev === dev; }
+  async open() {
+    const d = this.dev; await d.open(); if (!d.configuration) await d.selectConfiguration(1);
+    for (const f of d.configuration.interfaces) for (const a of f.alternates) { if (a.interfaceClass === 2) this.ctl = f.interfaceNumber; if (a.interfaceClass === 10) { this.io = f.interfaceNumber; for (const e of a.endpoints) if (e.type === 'bulk') this[e.direction] = e.endpointNumber; } }
+    if (this.io === undefined || !this.in || !this.out) throw new Error('no serial port in this device');
+    if (this.ctl !== undefined) await d.claimInterface(this.ctl);
+    await d.claimInterface(this.io);
+    const say = (request, value, data) => d.controlTransferOut({ requestType: 'class', recipient: 'interface', request, value, index: this.ctl ?? this.io }, data);
+    await say(0x20, 0, new Uint8Array([0, 0xC2, 1, 0, 0, 0, 8])); await say(0x22, 3);
+    this.on = true; this.loop = this.read();
+  }
+  async read() {
+    while (this.on) { try { const r = await this.dev.transferIn(this.in, 512); if (r.status === 'stall') await this.dev.clearHalt('in', this.in); else if (r.data?.byteLength) this.data?.(new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength)); } catch (e) { break; } }
+    if (this.on) { this.on = false; this.lost?.(); }
+  }
+  async send(b) { const r = await this.dev.transferOut(this.out, b); if (r.status !== 'ok') throw new Error('USB: ' + r.status); }
+  async close() { this.on = false; try { await this.dev.close(); } catch (e) {} }
+}
+const wrap = x => can === 'serial' ? new Serial(x) : new Usb(x), open = l => l.open().catch(e => { e.opening = true; throw e; });
+const choose = async id => wrap(can === 'serial' ? await navigator.serial.requestPort({ filters: [{ usbVendorId: id.vendorId, usbProductId: id.productId }] }) : await navigator.usb.requestDevice({ filters: [id] }));
+
+/* ---------- COBS: no zero inside a frame, and a zero at its end ---------- */
+function pack(d) { const o = [0]; let at = 0; for (const b of d) if (b) o.push(b); else { o[at] = o.length - at; at = o.length; o.push(0); } o[at] = o.length - at; o.push(0); return o; }
+function unpack(d) { const o = []; for (let i = 0; i < d.length;) { const n = d[i]; for (let k = 1; k < n && i + k < d.length; k++) o.push(d[i + k]); i += n; if (n < 255 && i < d.length) o.push(0); } return o; }
+
+/* ---------- the updater that is built into each SP-1. The same steps as solderless.engineering, rome and flash_firmware.py ----------
+   It takes the firmware in packets of 240 bytes, page by page, from address 0x20000. It cannot write over itself. */
+const T8 = Uint8Array.from(atob('6tSWqBIsblB/QQM9h7n7xaWb2eddYyEfMA5Mcsj2tIp0Sgg2jLLwzuHfnaMZJ2VbOwVHecP9v4GukNLsVmgqFLONz/FLdTcJJhhaZN7gopz8woC+BDp4RmlXFSuRr+3TLRNRb9XrqZe4hsT6QH48AmJcHiCapObY98mLtQ8xc01YZiQaoJ7c4s3zsY81C0l3FylrVe/Rk62CvP7AekQGOMb4uoQ+AEJ8U20vEauV1+mJt/XLcU8NMxwiYF7k2pimAT99Q/nHhbuUqujWbFIQLk5wMgy2iMr02+WnmSMdX2GfoePdZ1kbJQo0dkjyzI6w0O6skigWVGpFezkHvYPB/w=='), c => c.charCodeAt(0));
+const sum = d => d.reduce((c, b) => T8[c ^ b], 0);
+class Stop extends Error { constructor(m, end) { super(m); this.end = end; } }    /* end: nothing to add */
+async function load(link, fw, tell) {
+  let seq = 1, got = [], wake = () => {}, gone = false;
+  link.data = b => { got.push(...b); wake(); }; link.lost = () => { gone = true; wake(); };
+  const packet = (cmd, pay) => { const d = [0x51, seq++ & 255, cmd, pay.length, ...pay]; d.push(sum(d)); return new Uint8Array(pack(d)); };
+  const send = async (cmd, pay = []) => { if (gone) throw new Stop('The connection ended. '); await link.send(packet(cmd, pay)); };
+  const ask = async (cmd, pay, ms) => {
+    got = []; await send(cmd, pay); const end = performance.now() + ms;
+    for (;;) {
+      const i = got.indexOf(0); if (i >= 0) { const d = unpack(got.slice(0, i)), n = d[3]; return d.length < 5 || d.length < 5 + n || d[4 + n] !== sum(d.slice(0, 4 + n)) ? {} : { cmd: d[2], pay: d.slice(4, 4 + n) }; }
+      const left = end - performance.now(); if (left <= 0 || gone) return null; await Promise.race([new Promise(r => { wake = r; }), sleep(left)]);
+    }
+  };
+  tell(0, 'The page looks for the updater.');
+  const r = await ask(0x52, [], 3000);
+  if (!r) throw new Stop('The SP-1 does not answer. ');
+  if (r.cmd !== 0x53) throw new Stop('The SP-1 gives an answer that this page does not know. ');
+  if (r.pay.join('') === '10510') throw new Stop('The SP-1 is on, but it is not in its updater. ');
+  tell(.02, 'The SP-1 makes space.');
+  const f = await ask(0x46, [], 5000); if (f?.cmd !== 0x47) throw new Stop('The SP-1 did not make space for the firmware. ');
+  const pages = Math.ceil(fw.length / 4096); let count = 0;
+  for (let p = 0; p < pages; p++) for (let at = p * 4096, end = Math.min(fw.length, at + 4096); at < end; at += 240) {
+    await send(0x45, [...le32(++count), ...le32(0x20000 + at), ...fw.subarray(at, Math.min(end, at + 240))]);
+    tell(.05 + .87 * at / fw.length, `The page writes the firmware: ${Math.round(at / fw.length * 100)}%. Do not take out the cable.`);
+    await sleep(p && at === p * 4096 ? 100 : 5);
+  }
+  await sleep(150); tell(.94, 'The SP-1 checks the firmware.');
+  const h = await ask(0x48, le32(0x20 + pages - 1), 5000); if (h?.cmd !== 0x49) throw new Stop('The SP-1 did not accept the firmware. ');
+  const n = h.pay.length >= 4 ? h.pay.slice(0, 4) : le32(count);
+  const g = await ask(0x48, n, 5000); if (g?.cmd !== 0x49) throw new Stop('The SP-1 did not accept the firmware. ');
+  try { await ask(0x50, [], 3000); } catch (e) {}        /* restart; most of the time there is no answer */
+}
+function look(fw) {                          /* is this a firmware for the SP-1? */
+  if (fw.length < 1024 || fw.length > 0xDF000) throw new Stop('This file does not have the size of an SP-1 firmware. ');
+  const v = new DataView(fw.buffer, fw.byteOffset), sp = v.getUint32(0, true), pc = v.getUint32(4, true);
+  if (sp < 0x20000000 || sp > 0x20040000 || !(pc & 1) || pc < 0x20000 || pc >= 0x20000 + fw.length) throw new Stop('This file is not an SP-1 firmware. ');
+  return fw;
+}
+
+/* ---------- the live link: see firmware/src/link.h ---------- */
+const crc = d => { let c = 0; for (const b of d) { c ^= b; for (let i = 0; i < 8; i++) c = c & 128 ? (c << 1 ^ 7) & 255 : c << 1; } return c; };
+class Player {
+  constructor(link) { this.link = link; this.s = new Int32Array(159); this.notes = new Int8Array(256); this.songs = [null, null, null, null]; this.rest = []; this.text = []; }
+  async start() {
+    await open(this.link);
+    const hello = new Promise((ok, no) => { this.hello = ok; setTimeout(() => no(new Stop('It does not answer as an SP-1 with Stemless. ')), 3000); });
+    hello.catch(() => {}); this.link.data = b => this.take(b); await this.send('h'); this.name = await hello; return this;
+  }
+  send(type, d = []) { const f = [type.charCodeAt(0), ...d]; f.push(crc(f)); return this.link.send(new Uint8Array([0, ...pack(f)])); }   /* the first zero ends a broken frame */
+  take(b) {
+    for (const x of b) { if (x) { if (this.rest.length < 1024) this.rest.push(x); continue; } const f = unpack(this.rest); this.rest = []; if (f.length > 1 && f.pop() === crc(f)) this.frame(String.fromCharCode(f[0]), new Uint8Array(f)); }
+  }
+  frame(type, f) {
+    const v = new DataView(f.buffer), s = this.s, u = i => v.getUint16(i, true), i16 = i => v.getInt16(i, true), many = (at, n, g) => Array.from({ length: n }, (_, i) => g(at + 2 * i));
+    if (type === 'H' && f[1] === 1) this.hello(new TextDecoder().decode(f.subarray(2)));
+    else if (type === 'P' && f.length === 127) { many(1, 48, i16).forEach((x, i) => { s[24 + i] = x; }); many(97, 7, i16).forEach((x, i) => { s[72 + i] = x; }); many(111, 8, u).forEach((x, i) => { s[150 + i] = x; }); this.set = true; }
+    else if (type === 'N') for (let i = 1; i + 4 < f.length; i += 5) this.notes.set(new Int8Array(f.buffer, i + 1, 4), (f[i] & 63) * 4);
+    else if (type === 'G' && f.length === 133) { const a = many(3, 65, i16); this.songs[f[1] & 3] = f[2] ? { p: a.slice(0, 48), g: a.slice(48, 55), s: a.slice(57, 61).map(x => x & 65535), r: a.slice(61, 65).map(x => x & 65535) } : null; this.changed?.(); }
+    else if (type === 'T') this.text.push(new TextDecoder().decode(f.subarray(1)));
+    else if (type === 'S' && f.length === 53 && this.set) {
+      for (let i = 0; i < 13; i++) s[i] = v.getInt8(2 + i);
+      s[13] = u(15); s[14] = v.getInt8(17); s[15] = f[18]; for (let i = 0; i < 8; i++) s[16 + i] = f[19 + i];
+      for (let i = 0; i < 5; i++) s[143 + i] = v.getInt8(27 + i);
+      s[148] = f[32]; s[149] = u(33); s[158] = f[35];
+      const o = new Int32Array(s); new Int8Array(o.buffer).set(this.notes, 79 * 4);
+      this.now = { load: f[46], peak: f[47], mv: u(48), flags: f[50], gaps: u(51) };
+      this.state?.(o, u(36), many(38, 4, u).map(x => x / 1023));
+    }
+  }
+}
+const words = q => { const a = [...q.p, ...q.g, -1, 0, ...(q.s || [1, 2, 3, 4]), ...(q.r || [0, 0, 0, 0])], b = new Uint8Array(130), v = new DataView(b.buffer); a.forEach((x, i) => v.setUint16(2 * i, x & 65535, true)); return b; };
+
+/* ---------- what the person sees ---------- */
+const css = document.createElement('style'); css.textContent = `
+#sp1{color-scheme:light;background:var(--c2);color:var(--dark);border-radius:14px;padding:14px 16px 4px;margin:4px 0 20px}
+#sp1 h2{margin:0 0 6px}#sp1 h3{font-size:17px;line-height:1.2;font-weight:700;margin:0}
+#sp1 p,#sp1 li{max-width:60ch}#sp1 ol{margin:0 0 12px;padding-inline-start:1.4em}#sp1 li{margin-bottom:4px}
+#sp1 :focus-visible{outline-color:var(--dark)}
+#sp1 .do{min-height:44px;padding:8px 18px;border-radius:12px;background:var(--dark);color:#fff;font-weight:650;font-size:16px;margin:0 8px 12px 0;text-align:start}
+#sp1 .do:disabled{opacity:.38;cursor:default}
+#sp1 .less{background:none;box-shadow:inset 0 0 0 2px var(--dark);color:var(--dark)}
+#sp1 details{border-top:2px solid color-mix(in srgb,var(--dark) 25%,transparent)}
+#sp1 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;list-style:none}
+#sp1 summary::-webkit-details-marker{display:none}
+#sp1 summary::before{content:"";width:0;height:0;border:6px solid transparent;border-inline-start:9px solid var(--dark);border-inline-end:0;transition:transform .15s}
+#sp1 details[open]>summary::before{transform:rotate(90deg)}
+#sp1 label{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px;max-width:60ch;cursor:pointer}#sp1 input[type=checkbox]{width:22px;height:22px;flex:none;margin:0;accent-color:var(--dark)}
+#sp1 .bar{height:14px;border-radius:7px;background:color-mix(in srgb,var(--dark) 18%,transparent);overflow:hidden;margin:0 0 8px;max-width:480px}
+#sp1 .bar i{display:block;height:100%;width:calc(var(--done,0)*100%);background:var(--dark)}
+#sp1 .warn{font-weight:650}
+#sp1 [role=status]{min-height:1.4em}
+#sp1 textarea{width:100%;height:110px;font:13px/1.3 monospace;margin-bottom:12px}
+.live #lock{display:none}.live #bar{grid-template-columns:1fr 1fr}
+@media (min-width:900px){.live #bar{grid-template-columns:1fr}}
+.live #dev button,.live .slot{cursor:default}`;
+document.head.append(css);
+const box = document.createElement('section'); box.id = 'sp1'; box.innerHTML = `
+<h2>Your SP-1</h2>
+<p id="uState" role="status"></p>
+<div id="uCan"><button type="button" class="do" id="uGo">Connect my SP-1</button></div>
+<details id="uLoad"><summary>Put the firmware on your SP-1</summary>
+  <p class="warn">After this, the original firmware of the SP-1 cannot come back.</p>
+  <p>This is an early version. It runs on a real SP-1, but only one person has tested it until now.</p>
+  <ol id="uSteps">
+    <li>Take the USB cable out of the SP-1.</li>
+    <li>Hold track 1 and track 4. Keep them down and connect the SP-1 to this computer with the USB cable.</li>
+    <li>Push the button below and choose the SP-1 from the list. Then let go of track 1 and track 4.</li>
+  </ol>
+  <label><input type="checkbox" id="uYes"><span>I know that the original firmware cannot come back.</span></label>
+  <button type="button" class="do" id="uFlash" disabled>Load version 0.5.1</button>
+  <div class="bar" id="uBar" hidden><i></i></div>
+  <p id="uSaid" role="status"></p>
+  <p id="uAlways">These steps always work, also when a firmware is broken. The updater is in a part of the memory that this page cannot change. <button type="button" id="uOther" style="text-decoration:underline">Load a different file</button> or <a id="uSave" href="${FW.file}" download="${FW.file}" style="color:inherit">download this one</a>.</p>
+  <input type="file" id="uFile" accept=".bin" hidden>
+</details>
+<details id="uSongs" hidden><summary>Songs and settings on the SP-1</summary>
+  <p id="uList"></p>
+  <button type="button" class="do" data-u="play">Play this page's settings on the SP-1</button>
+  <button type="button" class="do less" data-u="send">Put this page's songs on the SP-1</button>
+  <button type="button" class="do less" data-u="get">Copy its songs to this page</button>
+  <button type="button" class="do less" data-u="file">Save its songs to a file</button>
+  <button type="button" class="do less" data-u="open">Load songs from a file</button>
+  <div id="uSure" hidden><p class="warn"></p><button type="button" class="do" data-u="yes">Replace</button><button type="button" class="do less" data-u="no">Cancel</button></div>
+  <p id="uDid" role="status"></p>
+  <input type="file" id="uBack" accept=".json,application/json" hidden>
+</details>
+<details id="uHelp" hidden><summary>If something is not correct</summary>
+  <p>No sound? Push the four faders up. The levels are where the faders are.</p>
+  <p>For all other faults: copy the fault text and paste it in <a href="https://github.com/samyost/stemless/issues" style="color:inherit">a report on GitHub</a>.</p>
+  <button type="button" class="do" data-u="fault">Copy the fault text</button>
+  <button type="button" class="do less" data-u="boot">Restart the SP-1 in its updater</button>
+  <p id="uTold" role="status"></p>
+</details>`.replace(/SP-1(?!\.)/g, 'SP-\u20601');
+document.querySelector('#guide header').after(box);
+const $ = id => document.getElementById(id), put = (id, t) => { t = t.replace(/SP-1/g, 'SP-\u20601'); if ($(id).textContent !== t) $(id).textContent = t; };   /* no new line inside SP-1 */
+const NOT = 'Not connected.', nousb = 'This browser cannot use the USB cable. Open this page in Chrome or Edge on a computer.';
+let sp1 = null, busy = false, mv = 0, sure = null, told = 0;
+
+function battery(m) { const c = [[3300, 0], [3500, 5], [3620, 10], [3700, 20], [3740, 30], [3780, 40], [3820, 50], [3880, 60], [3950, 70], [4000, 80], [4100, 90], [4180, 100]]; if (m <= 3300) return 0; const i = c.findIndex(x => m < x[0]); return i < 0 ? 100 : Math.round(c[i - 1][1] + (m - c[i - 1][0]) * (c[i][1] - c[i - 1][1]) / (c[i][0] - c[i - 1][0])); }
+const KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'], list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
+const places = q => q.map((v, n) => v ? n + 1 : 0).filter(Boolean);
+function songsShown() { if (!sp1) return; const n = places(sp1.songs); put('uList', n.length ? `The SP-1 has ${n.length > 1 ? 'songs' : 'song'} ${list(n)}.` : 'The SP-1 has no songs yet.'); }
+
+async function connect(link, quiet) {
+  if (busy || sp1) return; busy = true; $('uGo').disabled = true; put('uState', 'The page connects.');
+  const me = new Player(link);
+  try {
+    await me.start(); sp1 = me; const info = { info: 'Your SP-1', rule: r => me.send('r', [r]), play: q => { me.send('l', words(q)); } };
+    page.begin(info);
+    me.changed = songsShown; me.state = (s, mask, pos) => {
+      page.show(s, mask, pos); const n = me.now; mv = mv ? mv + (n.mv - mv) * .05 : n.mv;
+      const t = `Load ${n.load}%, battery ${battery(mv)}%`; if (performance.now() - told > 500) { told = performance.now(); info.info = t; page.ruleShown(n.flags >> 5 & 1); put('uState', state(n)); }
+    };
+    link.lost = () => over('The SP-1 is gone. This page plays by itself again.');
+    songsShown(); for (const i of ['uSongs', 'uHelp']) $(i).hidden = false; $('uLoad').hidden = true; $('uGo').textContent = 'Disconnect'; await me.send('h');
+    if (matchMedia('(max-width:899px)').matches) $('close').click();
+  } catch (e) { await link.close(); put('uState', quiet ? NOT : why(e, 'live')); }
+  busy = false; $('uGo').disabled = false;
+}
+function state(n) {
+  const v = sp1.name.split(' ')[1]?.replace(',', '') || '?';
+  return `Connected, version ${v}. The display shows your SP-1.` + (n.flags & 16 ? '' : ' A sound chip does not answer: copy the fault text below.') + (n.flags & 64 ? ' It is at its limit, so some chords have fewer notes.' : '') + (v !== FW.version ? ` This page has version ${FW.version}: restart the SP-1 in its updater to load it.` : '') + (n.flags & 4 ? ' It plays on headphones.' : '');
+}
+async function over(text) {
+  if (!sp1) return; const l = sp1.link; sp1 = null; mv = 0; ask(null); page.end(); for (const i of ['uSongs', 'uHelp']) { $(i).hidden = true; $(i).open = false; } $('uLoad').hidden = false; $('uGo').textContent = 'Connect my SP-1'; put('uState', text); await l.close();
+}
+function why(e, what) {
+  if (e.name === 'NotFoundError') return what === 'live' ? 'You did not choose an SP-1. If the list is empty: is the SP-1 on, and does it have this firmware?' : 'You did not choose an SP-1. If the list is empty, do step 1 and step 2 again.';
+  if (e.end) return e.message;
+  if (e.opening) return 'The page cannot open the SP-1. Close other programs and pages that use it, take the cable out and in, and try again.';
+  return (e instanceof Stop ? e.message : e.name === 'NetworkError' ? 'The connection ended. ' : `Fault: ${e.message}. `) + (what === 'live' ? 'Take the cable out and in, and try again.' : 'Nothing is broken. Do step 1 and step 2 again.');
+}
+$('uGo').onclick = async () => {
+  if (sp1) return over(NOT);
+  try { await connect(await choose(PLAYER)); } catch (e) { put('uState', why(e, 'live')); }
+};
+/* an SP-1 that the person has chosen before connects by itself */
+async function known() { if (!can || sp1 || busy) return; try { for (const x of await navigator[can][can === 'serial' ? 'getPorts' : 'getDevices']()) { const i = can === 'serial' ? x.getInfo() : { usbVendorId: x.vendorId, usbProductId: x.productId }; if (i.usbVendorId === PLAYER.vendorId && i.usbProductId === PLAYER.productId && x.connected !== false) { await connect(wrap(x), true); if (sp1) return; } } } catch (e) {} }
+
+/* ---------- load the firmware ---------- */
+let other = null;
+$('uYes').onchange = () => { $('uFlash').disabled = !$('uYes').checked || busy; };
+$('uOther').onclick = () => $('uFile').click();
+if (window.FIRMWARE) bytes().then(b => { $("uSave").href = URL.createObjectURL(new Blob([b])); });
+$('uFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { other = look(new Uint8Array(await f.arrayBuffer())); $('uFlash').textContent = `Load ${f.name}`; put('uSaid', `${f.name} is ready. Do the steps, then push the button.`); } catch (x) { put('uSaid', x.message); } };
+async function bytes() {                     /* inside the page, or a file beside it */
+  if (window.FIRMWARE) return Uint8Array.from(atob(window.FIRMWARE), c => c.charCodeAt(0));
+  const r = await fetch(FW.file, { cache: 'no-cache' }).catch(() => null); if (!r?.ok) throw new Stop('The page cannot read the firmware file. Are you online?', 1); return new Uint8Array(await r.arrayBuffer());
+}
+async function file() {
+  if (other) return other;
+  const b = await bytes(), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('');
+  if (h !== FW.sha) throw new Stop('The firmware file did not arrive correctly. Load this page again.', 1); return look(b);
+}
+$('uFlash').onclick = async () => {
+  if (busy) return; busy = true; $('uFlash').disabled = $('uGo').disabled = true; const stay = e => { e.preventDefault(); e.returnValue = ''; }; let link;
+  const tell = (part, t) => { $('uBar').firstElementChild.style.setProperty('--done', part.toFixed(3)); put('uSaid', t); };
+  try {
+    link = await choose(UPDATER);            /* first: a browser opens its list only directly after a push */
+    const fw = await file(); $('uBar').hidden = false; addEventListener('beforeunload', stay); tell(0, 'The page opens the SP-1.');
+    await open(link); await load(link, fw, tell); tell(1, other ? 'Done. The SP-1 starts the new firmware. If it stays dark, push Function.' : 'Done. The SP-1 turns on by itself. If it stays dark, hold Function for one second. Then push Connect my SP-1.');
+  } catch (e) { $('uBar').hidden = true; put('uSaid', why(e, 'load')); }
+  removeEventListener('beforeunload', stay); await link?.close(); busy = false; $('uGo').disabled = false; $('uFlash').disabled = !$('uYes').checked;
+};
+
+/* ---------- songs, settings, faults ---------- */
+function ask(q, text) { sure = q; $('uSure').hidden = !q; if (q) { put('uDid', ''); $('uSure').firstElementChild.textContent = text.replace(/SP-1/g, 'SP-\u20601'); $('uSure').querySelector('button').focus(); } }
+async function write(q) { for (let n = 0; n < 4; n++) if (q[n]) { await sp1.send('w', [n, ...words(q[n])]); await sleep(120); } await sp1.send('h'); }
+function toSp1(q, from) {
+  const all = places(q); if (!all.length) return put('uDid', `${from} has no songs.`);
+  const hit = all.filter(n => sp1.songs[n - 1]); const go = async () => { await write(q); put('uDid', `${all.length > 1 ? 'Songs' : 'Song'} ${list(all)} ${all.length > 1 ? 'are' : 'is'} now on the SP-1.`); };
+  if (hit.length) ask(go, `This replaces ${hit.length > 1 ? 'songs' : 'song'} ${list(hit)} on the SP-1.`); else go();
+}
+const isSong = v => v && [['p', 48], ['g', 7], ['s', 4], ['r', 4]].every(([k, n]) => Array.isArray(v[k]) && v[k].length === n && v[k].every(Number.isFinite));
+const DO = {
+  play() { sp1.send('l', words(page.mine())); put('uDid', 'The SP-1 plays the settings of this page. To take it back: hold Function and tap minus.'); },
+  send() { toSp1(page.songs().map(v => isSong(v) ? v : null), 'This page'); },
+  get() {
+    const all = places(sp1.songs); if (!all.length) return put('uDid', 'The SP-1 has no songs.'); const songs = sp1.songs.map(v => v && { ...v }), hit = all.filter(n => page.songs()[n - 1]);
+    const go = () => { page.keep(songs); put('uDid', `${all.length > 1 ? 'Songs' : 'Song'} ${list(all)} ${all.length > 1 ? 'are' : 'is'} now also on this page.`); };
+    if (hit.length) ask(go, `This replaces ${hit.length > 1 ? 'songs' : 'song'} ${list(hit)} on this page.`); else go();
+  },
+  file() {
+    if (!places(sp1.songs).length) return put('uDid', 'The SP-1 has no songs.');
+    const d = new Date(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ what: 'Stemless SP-1 songs', songs: sp1.songs }, null, 1)], { type: 'application/json' }));
+    a.download = `sp1-songs-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9e3); put('uDid', `Saved as ${a.download}.`);
+  },
+  open() { $('uBack').click(); },
+  yes() { const q = sure; ask(null); q?.(); }, no() { ask(null); put('uDid', ''); },
+  async fault() {
+    sp1.text = []; await sp1.send('d'); await sleep(400); const t = [`Stemless, fault text`, sp1.name, ...sp1.text, `page ${FW.version}, ${navigator.userAgent}`].join('\n');
+    try { await navigator.clipboard.writeText(t); put('uTold', 'Copied. Paste it in your report.'); }
+    catch (e) { let a = $('uText'); if (!a) { a = document.createElement('textarea'); a.id = 'uText'; a.setAttribute('aria-label', 'Fault text to copy'); $('uTold').after(a); } a.value = t; a.select(); put('uTold', 'Copy the text below.'); }
+  },
+  async boot() { await sp1.send('B', [...'oot!'].map(c => c.charCodeAt(0))); await sleep(300); await over('The SP-1 is now in its updater.'); $('uLoad').open = true; put('uSaid', 'The SP-1 is in its updater now. You can go directly to step 3.'); }
+};
+box.addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (b && (sp1 || b.dataset.u === 'no')) { if (!['yes', 'no'].includes(b.dataset.u)) { ask(null); put('uDid', ''); } Promise.resolve(DO[b.dataset.u]()).catch(x => put('uState', why(x, 'live'))); } });
+$('uBack').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !sp1) return; try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.songs) || !d.songs.slice(0, 4).some(isSong)) throw 0; toSp1([0, 1, 2, 3].map(n => isSong(d.songs[n]) ? d.songs[n] : null), 'This file'); } catch (x) { put('uDid', 'This is not a file with SP-1 songs.'); } };
+
+if (can) { put('uState', 'Is this firmware on your SP-1? Connect it with a USB cable and turn it on. The display then shows what you do on the SP-1.'); navigator[can].addEventListener?.('connect', () => setTimeout(known, 600)); known(); }
+else { put('uState', nousb); const a = $('uSave'); a.textContent = 'Or download the firmware file'; $('uState').after(a); a.style.display = 'inline-block'; a.style.marginBottom = '12px'; $('uCan').hidden = $('uLoad').hidden = true; }
+})();

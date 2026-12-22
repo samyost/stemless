@@ -1,0 +1,493 @@
+/*
+ * SPDX-License-Identifier: MIT
+ */
+
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <zephyr/drivers/uart.h>
+#include <zephyr/kernel.h>
+#include <zephyr/spinlock.h>
+#include <zephyr/sys/atomic.h>
+#include <zephyr/sys/byteorder.h>
+#include <zephyr/sys/ring_buffer.h>
+
+#include "codec.h"
+#include "control.h"
+#include "inputs.h"
+#include "link.h"
+#include "safety.h"
+#include "synth.h"
+
+#define PERIOD_MS	25		/* 40 states each second */
+#define FRAME_MAX	200		/* the longest frame before COBS */
+#define HOST_QUIET_MS	3000
+
+struct wire_state {
+	uint8_t type, seq;
+	int8_t state[13];		/* core_state() 0 to 12 */
+	uint16_t undo;			/* 13: steps back, and forward * 256 */
+	int8_t turn;			/* 14 */
+	uint8_t active;			/* 15 */
+	uint8_t led[8];			/* 16 to 23 */
+	int8_t more[5];			/* core_more() 0 to 4 */
+	uint8_t saves;			/* 5 */
+	uint16_t events;		/* 6 */
+	uint8_t recnew;			/* 15 */
+	uint16_t down;
+	uint16_t pos[4];
+	uint8_t load, peak;
+	uint16_t batt_mv;
+	uint8_t flags;
+	uint16_t gaps;
+} __packed;
+BUILD_ASSERT(sizeof(struct wire_state) == 53);
+
+static const struct device *const cdc = DEVICE_DT_GET(DT_NODELABEL(cdc_acm_uart0));
+
+RING_BUF_DECLARE(rx_rb, 512);
+RING_BUF_DECLARE(tx_rb, 2048);
+static struct k_spinlock tx_lock, rx_lock;
+static bool tx_idle = true;		/* nothing on the way: the next frame starts it (tx_lock) */
+static atomic_t dtr;
+static atomic_t fresh;			/* the page has just come: send everything */
+static atomic_t want_text;
+
+K_THREAD_STACK_DEFINE(link_stack, 2048);
+static struct k_thread link_thread_data;
+
+static struct k_spinlock info_lock;
+static struct link_info info;
+
+static struct synth_snap snap;
+static struct {				/* what the page already has */
+	int16_t p[48], g[7];
+	uint16_t own[4], seed[4];
+	int8_t notes[256];
+	uint8_t saves;
+	bool all;
+} known;
+static uint8_t seq, peak;
+static uint32_t rx_bad;
+
+static uint8_t crc8(const uint8_t *d, size_t n)
+{
+	uint8_t c = 0;
+
+	while (n--) {
+		c ^= *d++;
+		for (int i = 0; i < 8; i++) {
+			c = (uint8_t)(c & 0x80 ? c << 1 ^ 0x07 : c << 1);
+		}
+	}
+	return c;
+}
+
+static void uart_isr(const struct device *dev, void *user_data)
+{
+	ARG_UNUSED(user_data);
+
+	while (uart_irq_update(dev) && uart_irq_is_pending(dev)) {
+		if (uart_irq_rx_ready(dev)) {
+			uint8_t buf[64];
+			int n = uart_fifo_read(dev, buf, sizeof(buf));
+
+			if (n > 0) {
+				k_spinlock_key_t key = k_spin_lock(&rx_lock);
+
+				(void)ring_buf_put(&rx_rb, buf, (uint32_t)n);
+				k_spin_unlock(&rx_lock, key);
+			}
+		}
+
+		if (uart_irq_tx_ready(dev)) {
+			uint8_t *data;
+			int sent;
+			k_spinlock_key_t key = k_spin_lock(&tx_lock);
+			uint32_t n = ring_buf_get_claim(&tx_rb, &data, 64);
+
+			if (n == 0) {
+				/* Under the lock: a frame that comes now sees
+				 * tx_idle and starts the next round
+				 */
+				(void)ring_buf_get_finish(&tx_rb, 0);
+				uart_irq_tx_disable(dev);
+				tx_idle = true;
+				k_spin_unlock(&tx_lock, key);
+				continue;
+			}
+			k_spin_unlock(&tx_lock, key);
+
+			sent = uart_fifo_fill(dev, data, (int)n);
+			key = k_spin_lock(&tx_lock);
+			(void)ring_buf_get_finish(&tx_rb, sent > 0 ? (uint32_t)sent : 0u);
+			k_spin_unlock(&tx_lock, key);
+		}
+	}
+}
+
+/* One frame, or nothing: when the page does not read, old frames wait and new
+ * ones are dropped. Returns false for a dropped frame.
+ */
+static bool send(uint8_t *f, size_t n)
+{
+	static uint8_t c[FRAME_MAX + 8];
+	size_t o = 1, at = 0;
+	k_spinlock_key_t key;
+	bool ok, kick;
+
+	if (!atomic_get(&dtr) || n + 1 > FRAME_MAX) {
+		return false;
+	}
+	f[n] = crc8(f, n);
+	n++;
+	for (size_t i = 0; i < n; i++) {	/* COBS; a frame has less than 254 bytes */
+		if (f[i]) {
+			c[o++] = f[i];
+		} else {
+			c[at] = (uint8_t)(o - at);
+			at = o++;
+		}
+	}
+	c[at] = (uint8_t)(o - at);
+	c[o++] = 0;
+
+	key = k_spin_lock(&tx_lock);
+	ok = ring_buf_space_get(&tx_rb) >= o;
+	if (ok) {
+		(void)ring_buf_put(&tx_rb, c, (uint32_t)o);
+	}
+	kick = ok && tx_idle;
+	if (kick) {
+		tx_idle = false;
+	}
+	k_spin_unlock(&tx_lock, key);
+	if (kick) {
+		uart_irq_tx_enable(cdc);
+	}
+	return ok;
+}
+
+static void send_hello(void)
+{
+	uint8_t f[80] = { 'H', 1 };
+	int n = snprintf((char *)f + 2, sizeof(f) - 3, "%s %s, %s", SL_NAME, SL_VERSION, __DATE__);
+
+	(void)send(f, 2 + (size_t)MIN(n, (int)sizeof(f) - 4));
+}
+
+static void send_state(void)
+{
+	struct wire_state w = { .type = 'S', .seq = seq++ };
+	uint8_t f[sizeof(w) + 1];
+	struct synth_stats st;
+	k_spinlock_key_t key;
+
+	synth_stats(&st, true);
+	/* The peak of the last second or so, falling slowly */
+	peak = (uint8_t)MAX(MIN(st.peak, 255u), peak > 0 ? peak - (seq % 8 == 0) : 0);
+
+	for (int i = 0; i < 13; i++) {
+		w.state[i] = (int8_t)snap.state[i];
+	}
+	w.undo = (uint16_t)snap.state[13];
+	w.turn = (int8_t)snap.state[14];
+	w.active = (uint8_t)snap.state[15];
+	for (int i = 0; i < 8; i++) {
+		w.led[i] = (uint8_t)snap.state[16 + i];
+	}
+	for (int i = 0; i < 5; i++) {
+		w.more[i] = (int8_t)snap.more[i];
+	}
+	w.saves = (uint8_t)snap.more[5];
+	w.events = (uint16_t)snap.more[6];
+	w.recnew = (uint8_t)snap.more[15];
+	w.down = snap.down;
+	w.load = (uint8_t)MIN(st.load, 255u);
+	w.peak = peak;
+	w.gaps = (uint16_t)MIN(st.gaps + st.stalls, 65535u);
+	key = k_spin_lock(&info_lock);
+	memcpy(w.pos, info.pos, sizeof(w.pos));
+	w.batt_mv = info.batt_mv;
+	w.flags = info.flags | (st.ease > 1 ? LINK_EASE : 0);
+	k_spin_unlock(&info_lock, key);
+
+	memcpy(f, &w, sizeof(w));
+	(void)send(f, sizeof(w));
+}
+
+static void send_settings(void)
+{
+	uint8_t f[1 + 126 + 1] = { 'P' };
+	uint16_t own[4], seed[4];
+
+	for (int c = 0; c < 4; c++) {
+		own[c] = (uint16_t)snap.more[7 + c];
+		seed[c] = (uint16_t)snap.more[11 + c];
+	}
+	if (!known.all && !memcmp(known.p, snap.p, sizeof(known.p)) &&
+	    !memcmp(known.g, snap.g, sizeof(known.g)) && !memcmp(known.own, own, sizeof(own)) &&
+	    !memcmp(known.seed, seed, sizeof(seed))) {
+		return;
+	}
+	memcpy(f + 1, snap.p, 96);
+	memcpy(f + 97, snap.g, 14);
+	memcpy(f + 111, own, 8);
+	memcpy(f + 119, seed, 8);
+	if (send(f, 127)) {
+		memcpy(known.p, snap.p, sizeof(known.p));
+		memcpy(known.g, snap.g, sizeof(known.g));
+		memcpy(known.own, own, sizeof(own));
+		memcpy(known.seed, seed, sizeof(seed));
+	}
+}
+
+static void send_notes(void)
+{
+	uint8_t f[1 + 5 * 24 + 1] = { 'N' };
+	uint8_t id[24];
+	int n = 0;
+
+	for (int i = 0; i < 64; i++) {
+		if (known.all || memcmp(&known.notes[i * 4], &snap.notes[i * 4], 4)) {
+			f[1 + 5 * n] = (uint8_t)i;
+			memcpy(f + 2 + 5 * n, &snap.notes[i * 4], 4);
+			id[n++] = (uint8_t)i;
+		}
+		if (n == 24 || (i == 63 && n)) {
+			if (send(f, 1 + 5 * (size_t)n)) {
+				for (int k = 0; k < n; k++) {
+					memcpy(&known.notes[id[k] * 4], &snap.notes[id[k] * 4], 4);
+				}
+			}
+			n = 0;
+		}
+	}
+}
+
+static void send_songs(void)
+{
+	for (int s = 0; s < 4; s++) {
+		uint8_t f[3 + SONG_WORDS * 2 + 1] = { 'G', (uint8_t)s };
+		int16_t song[SONG_WORDS];
+
+		f[2] = synth_song_read(s, song) ? 1 : 0;
+		memcpy(f + 3, song, sizeof(song));
+		(void)send(f, 3 + sizeof(song));
+	}
+}
+
+static void send_text(void)
+{
+	struct codec_status cs;
+	struct synth_stats st;
+	struct inputs_stats in;
+	struct safety_fault ft;
+	struct link_info i;
+	uint8_t f[FRAME_MAX];
+	k_spinlock_key_t key = k_spin_lock(&info_lock);
+	int n;
+
+	i = info;
+	k_spin_unlock(&info_lock, key);
+	codec_get_status(&cs);
+	synth_stats(&st, false);
+	inputs_get_stats(&in);
+	safety_last_fault(&ft);
+
+	f[0] = 'T';
+	n = snprintf((char *)f + 1, sizeof(f) - 3,
+		     "%s %s, up %u s, reset %08x, fault %u/%u at %08x, culprit %02x",
+		     SL_NAME, SL_VERSION, (unsigned int)(k_uptime_get() / 1000), (unsigned int)safety_reset_reason(),
+		     ft.valid, (unsigned int)ft.reason, (unsigned int)ft.pc, ft.culprit);
+	(void)send(f, 1 + (size_t)MIN(n, (int)sizeof(f) - 4));
+
+	f[0] = 'T';
+	n = snprintf((char *)f + 1, sizeof(f) - 3,
+		     "phones chip %s step %u tries %u osc %02x jack %02x, speaker chip %s step %u, i2c errors %u",
+		     cs.cs42_ok ? "ok" : "BAD", cs.cs42_step, cs.cs42_tries, cs.osc_stat, cs.jack,
+		     cs.tas_ok ? "ok" : "BAD", cs.tas_step, (unsigned int)cs.i2c_errors);
+	(void)send(f, 1 + (size_t)MIN(n, (int)sizeof(f) - 4));
+
+	f[0] = 'T';
+	n = snprintf((char *)f + 1, sizeof(f) - 3,
+		     "blocks %u, gaps %u, stalls %u, start errors %u (%d), load %u%%, ease %d; adc %u ok, %u bad; ladders %u %u, unit %d; frames bad %u",
+		     (unsigned int)st.blocks, (unsigned int)st.gaps, (unsigned int)st.stalls,
+		     (unsigned int)st.start_errors, st.last_error, (unsigned int)st.load, st.ease,
+		     (unsigned int)in.scans,
+		     (unsigned int)(in.no_start + in.timeouts + in.short_scans), i.raw1, i.raw2,
+		     (int)(i.unit * 1000.0f), (unsigned int)rx_bad);
+	(void)send(f, 1 + (size_t)MIN(n, (int)sizeof(f) - 4));
+}
+
+static void take(const uint8_t *f, size_t n)
+{
+	int16_t *song;
+
+	switch (f[0]) {
+	case 'h':
+		atomic_set(&fresh, 1);
+		break;
+	case 'd':
+		atomic_set(&want_text, 1);
+		break;
+	case 'r':
+		if (n == 2) {
+			control_post(CTRL_RULE, f[1] != 0);
+		}
+		break;
+	case 'w':
+		if (n == 2 + SONG_WORDS * 2 && f[1] < 4) {
+			song = synth_song_buffer();
+			if (song) {
+				memcpy(song, f + 2, SONG_WORDS * 2);
+				synth_post(M_SONG, f[1], 0);
+			}
+		}
+		break;
+	case 'l':
+		if (n == 1 + SONG_WORDS * 2) {
+			song = synth_song_buffer();
+			if (song) {
+				memcpy(song, f + 1, SONG_WORDS * 2);
+				synth_post(M_LIVE, 0, 0);
+			}
+		}
+		break;
+	case 'B':
+		if (n == 5 && !memcmp(f + 1, "oot!", 4)) {
+			control_post(CTRL_BOOTLOADER, 0);
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+static void receive(void)
+{
+	static uint8_t f[FRAME_MAX];
+	static size_t n;
+	static uint8_t code, left;	/* COBS: this block, and its bytes that are still to come */
+	static bool bad;
+	uint8_t b;
+
+	for (;;) {
+		k_spinlock_key_t key = k_spin_lock(&rx_lock);
+		uint32_t got = ring_buf_get(&rx_rb, &b, 1);
+
+		k_spin_unlock(&rx_lock, key);
+		if (!got) {
+			return;
+		}
+		if (b == 0) {			/* the end of a frame */
+			if (!bad && left == 0 && n >= 2 && crc8(f, n - 1) == f[n - 1]) {
+				take(f, n - 1);
+			} else if (n) {
+				rx_bad++;
+			}
+			n = 0;
+			code = left = 0;
+			bad = false;
+			continue;
+		}
+		if (left == 0) {
+			if (code && code < 255 && n < sizeof(f)) {
+				f[n++] = 0;
+			}
+			code = b;
+			left = (uint8_t)(b - 1);
+		} else if (n < sizeof(f)) {
+			f[n++] = b;
+			left--;
+		} else {
+			bad = true;		/* too long: skip to the next zero */
+			left = 1;
+		}
+	}
+}
+
+static void link_thread(void *a, void *b, void *c)
+{
+	ARG_UNUSED(a);
+	ARG_UNUSED(b);
+	ARG_UNUSED(c);
+
+	for (;;) {
+		k_msleep(PERIOD_MS);
+		receive();
+		if (!atomic_get(&dtr)) {
+			continue;
+		}
+		if (atomic_cas(&fresh, 1, 0)) {
+			send_hello();
+			known.all = true;
+		}
+		if (atomic_cas(&want_text, 1, 0)) {
+			send_text();
+		}
+		if (!synth_snap(&snap, 20)) {
+			continue;
+		}
+		if (known.all || known.saves != (uint8_t)snap.more[5]) {
+			known.saves = (uint8_t)snap.more[5];
+			send_songs();
+		}
+		send_settings();
+		send_notes();
+		known.all = false;
+		send_state();
+	}
+}
+
+int link_init(void)
+{
+	if (!device_is_ready(cdc)) {
+		return -ENODEV;
+	}
+	(void)uart_irq_callback_user_data_set(cdc, uart_isr, NULL);
+	uart_irq_rx_enable(cdc);
+
+	k_thread_create(&link_thread_data, link_stack, K_THREAD_STACK_SIZEOF(link_stack),
+			link_thread, NULL, NULL, NULL, K_PRIO_PREEMPT(12), 0, K_NO_WAIT);
+	k_thread_name_set(&link_thread_data, "link");
+	return 0;
+}
+
+void link_update(const struct link_info *i)
+{
+	k_spinlock_key_t key = k_spin_lock(&info_lock);
+
+	info = *i;
+	k_spin_unlock(&info_lock, key);
+}
+
+void link_line_state(void)
+{
+	uint32_t v = 0;
+
+	if (uart_line_ctrl_get(cdc, UART_LINE_CTRL_DTR, &v) != 0) {
+		return;
+	}
+	if (v && !atomic_get(&dtr)) {
+		k_spinlock_key_t key = k_spin_lock(&tx_lock);
+
+		/* Opened: forget what was left for the last page */
+		ring_buf_reset(&tx_rb);
+		tx_idle = true;
+		k_spin_unlock(&tx_lock, key);
+		atomic_set(&fresh, 1);
+	}
+	atomic_set(&dtr, v ? 1 : 0);
+}
+
+void link_closed(void)
+{
+	atomic_set(&dtr, 0);
+}
+
+bool link_open(void)
+{
+	return atomic_get(&dtr) != 0;
+}

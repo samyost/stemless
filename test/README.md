@@ -1,0 +1,15 @@
+# Tests
+
+| What | How to run it | What it needs |
+|---|---|---|
+| The core: controls, undo, songs, permanent memory, sound levels | `python3 rules.py`, `undo.py`, `songs.py`, `store.py`, `levels.py` | `../build.sh` first, numpy, scipy |
+| The page | `python3 touch.py`, `undopage.py`, `songpage.py` | Playwright with Chromium |
+| The button reader with 160,000 random movements | `gcc -O2 -DDEV=.03 -DNOISE=5 -I../firmware/src device/buttons_test.c ../firmware/src/buttons.c -lm` | gcc |
+| The firmware file on a simulated SP-1 | `device/sim/run2.sh` (all, two at a time), or `python3 device/sim/device.py usb` | Renode 1.16.1, a built firmware |
+| Its sound against the core in the browser, sample by sample | `python3 device/sim/third.py` | the same |
+| The firmware loader of the website, byte by byte against `flash_firmware.py` | `python3 site/flash_test.py` (add `one` for the one-file page) | Playwright, copies of two other projects (see `site/boot.py`) |
+| The website with the simulated SP-1 | `python3 site/live_test.py` (add `one`, or `android` for WebUSB) | Playwright, Renode |
+
+`device/sim/sp1.cs`, `usb.cs` and `boot.cs` are the simulated SP-1: the parts of the nRF52840 that the firmware uses, the two sound chips, the buttons and faders with their real voltages, the battery, a computer at the other end of the cable, and what the bootloader leaves behind. They complain when the firmware does something that a real chip does not allow, for example a write outside its own memory, or sleep while a part of the board still has power.
+
+A simulation is not the real thing. It cannot show how the SP-1 sounds, if a part of the board works in a different way than its documents say, or how long the battery lasts.

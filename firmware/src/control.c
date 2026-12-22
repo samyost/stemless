@@ -1,0 +1,517 @@
+/*
+ * SPDX-License-Identifier: MIT
+ */
+
+#include <string.h>
+
+#include <zephyr/kernel.h>
+#include <zephyr/sys/reboot.h>
+#include <nrf.h>
+
+#include "board_io.h"
+#include "buttons.h"
+#include "codec.h"
+#include "control.h"
+#include "fader.h"
+#include "inputs.h"
+#include "leds.h"
+#include "link.h"
+#include "safety.h"
+#include "store.h"
+#include "synth.h"
+#include "usb.h"
+
+#define TICK_MS		2
+#define START_HOLD_MS	1000		/* Function, to turn on */
+#define OFF_SHOW_MS	1200		/* Function alone: the side lights start to go out ... */
+#define OFF_HOLD_MS	3000		/* ... and the SP-1 turns off */
+#define FORCE_OFF_MS	30000		/* Function, whatever else happens: always off */
+#define UPDATER_SHOW_MS	500		/* track 1 + track 4: the track lights fill ... */
+#define UPDATER_HOLD_MS	3000		/* ... and the updater starts */
+#define IDLE_OFF_MS	(10 * 60 * 1000)	/* no touch, no sound, no computer */
+#define SETTLE_TICKS	10		/* after a button: 20 ms until the faders count again */
+#define SCAN_LOST_MS	40		/* no readings: the buttons count as released ... */
+#define SCAN_FAIL_MS	1000		/* ... and then restart */
+#define JACK_MS		50
+#define PHONES_VOLUME	9		/* the first volume for headphones, 0..16 */
+#define BATT_SHOW_MS	1200		/* the battery on the side lights, after the start */
+/* The battery: raw * 3600 mV / 4095 * 2.005 (divider measured by Wakes) */
+#define BATT_MV(raw)	((uint32_t)(raw) * 7218u / 4095u)
+#define BATT_EMPTY_MV	3200u		/* below, for 20 s on battery: save and turn off */
+#define BATT_REAL_MV	2400u		/* below: not a real reading */
+
+struct cmd {
+	uint8_t type;
+	int8_t arg;
+};
+K_MSGQ_DEFINE(ctrl_q, sizeof(struct cmd), 8, 4);
+
+static struct buttons btn;
+static struct fader faders[4];
+static struct raw_inputs raw;
+static uint16_t pos[4], sent[4], mark[4];
+static uint32_t down;			/* the buttons as the synth knows them */
+static uint8_t settle = SETTLE_TICKS;
+static bool fn_wait;			/* Function is still held from the start: not yet for the synth */
+static uint32_t now, last_scan, last_touch;
+static uint32_t batt_mv;
+static bool rule;
+
+static bool phones, phones_known, speaker;
+static uint8_t volume[2] = { 13, PHONES_VOLUME };	/* one for the speaker, one for headphones */
+
+void control_post(enum ctrl_cmd type, int arg)
+{
+	struct cmd c = { .type = (uint8_t)type, .arg = (int8_t)arg };
+
+	(void)k_msgq_put(&ctrl_q, &c, K_NO_WAIT);
+}
+
+/* ---------- power ---------- */
+
+/* 0..100 % of a resting lithium cell, coarse: it only drives four lights */
+static uint32_t batt_percent(uint32_t mv)
+{
+	static const uint16_t curve[][2] = {
+		{ 3300, 0 }, { 3500, 5 }, { 3620, 10 }, { 3700, 20 }, { 3740, 30 }, { 3780, 40 },
+		{ 3820, 50 }, { 3880, 60 }, { 3950, 70 }, { 4000, 80 }, { 4100, 90 }, { 4180, 100 },
+	};
+
+	if (mv <= curve[0][0]) {
+		return 0;
+	}
+	for (size_t i = 1; i < ARRAY_SIZE(curve); i++) {
+		if (mv < curve[i][0]) {
+			return curve[i - 1][1] + (mv - curve[i - 1][0]) * (uint32_t)(curve[i][1] - curve[i - 1][1]) /
+							 (uint32_t)(curve[i][0] - curve[i - 1][0]);
+		}
+	}
+	return 100;
+}
+
+static void batt_take(void)
+{
+	uint32_t mv = BATT_MV(raw.battery);
+
+	batt_mv = batt_mv ? (batt_mv * 31u + mv) / 32u : mv;
+}
+
+bool control_hold_to_start(void)
+{
+	(void)leds_init();
+	for (uint32_t t = 0; t < START_HOLD_MS; t += 10) {
+		uint8_t l[LEDS_COUNT] = { 0 };
+
+		safety_wdt_feed();
+		if (!board_fn_pressed()) {
+			leds_all(0);
+			return false;
+		}
+		/* A short push shows nothing; then the track lights fill */
+		for (uint32_t i = 0; i < 4 && t >= 200; i++) {
+			uint32_t at = 200 + i * 200;
+
+			l[i] = (uint8_t)(t <= at ? 0 : MIN((t - at) * 255u / 200u, 255u));
+		}
+		leds_set(l);
+		k_msleep(10);
+	}
+	return true;
+}
+
+static void wait_fn_release(void)
+{
+	while (board_fn_pressed()) {
+		safety_wdt_feed();
+		k_msleep(20);
+	}
+	k_msleep(60);
+}
+
+FUNC_NORETURN void control_rest(void)
+{
+	(void)leds_init();
+	leds_all(0);
+	wait_fn_release();
+	(void)inputs_init();
+	batt_mv = 0;
+
+	/* With USB power, sleep would have no way to wake up. So stay awake */
+	for (uint32_t t = 0; board_usb_power(); t += 20) {
+		uint8_t l[LEDS_COUNT] = { 0 };
+		bool charging = board_charging();
+		uint32_t wave = (t / 20) % 100;		/* two seconds */
+
+		safety_wdt_feed();
+		if (inputs_scan(&raw) == 0) {
+			batt_take();
+		}
+		wave = wave < 50 ? wave : 100 - wave;
+		leds_side_bar(l, charging ? MAX(batt_percent(batt_mv), 12u) : 100u,
+			      (uint8_t)(charging ? 40u + wave : 60u));
+		leds_set(l);
+
+		if (board_fn_pressed() && control_hold_to_start()) {
+			leds_all(0);
+			sys_reboot(SYS_REBOOT_WARM);	/* a clean start */
+		}
+		k_msleep(20);
+	}
+
+	leds_all(0);
+	inputs_shutdown();
+	wait_fn_release();
+	board_prepare_system_off();
+	safety_system_off();
+}
+
+/* The sound fades out, then the sound chips go off, then the settings are saved */
+static void quiet(void)
+{
+	safety_wdt_feed();
+	synth_stop();
+	safety_wdt_feed();
+	codec_power_down();
+	safety_wdt_feed();
+	store_last();
+}
+
+static FUNC_NORETURN void power_off(void)
+{
+	leds_all(0);
+	quiet();
+	usb_shutdown();
+	inputs_shutdown();
+	control_rest();
+}
+
+static FUNC_NORETURN void updater(void)
+{
+	static const uint8_t four[LEDS_COUNT] = { 255, 255, 255, 255, 0, 0, 0, 0 };
+
+	leds_set(four);
+	quiet();
+	usb_shutdown();
+	safety_enter_bootloader();
+}
+
+/* ---------- buttons and faders ---------- */
+
+static void buttons_out(uint32_t mask)
+{
+	uint32_t diff = mask ^ down;
+
+	/* Releases first: the synth must not see two of one group at once */
+	for (int up = 1; up >= 0; up--) {
+		for (int b = 0; b < B_COUNT; b++) {
+			if ((diff & BIT_OF(b)) && up == ((mask & BIT_OF(b)) == 0)) {
+				synth_post(M_BUTTON, b, !up);
+			}
+		}
+	}
+	if (diff) {
+		last_touch = now;
+	}
+	down = mask;
+}
+
+static void read_inputs(void)
+{
+	int err = inputs_scan(&raw);
+	uint32_t mask;
+
+	if (err) {
+		/* Still busy, or a failed scan that the driver starts again */
+		if (now - last_scan > SCAN_LOST_MS) {
+			settle = SETTLE_TICKS;
+			buttons_out(raw.fn && !fn_wait ? BIT_OF(B_FUNC) : 0u);
+		}
+		if (now - last_scan > SCAN_FAIL_MS) {
+			struct safety_fault f;
+
+			safety_last_fault(&f);
+			if (f.culprit != SAFETY_CULPRIT_INPUTS) {
+				quiet();
+				safety_reset(SAFETY_CULPRIT_INPUTS);
+			}
+		}
+		return;
+	}
+	last_scan = now;
+	batt_take();
+
+	mask = buttons_scan(&btn, raw.ladder1, raw.ladder2, raw.fn);
+	if (fn_wait) {
+		/* The pin too: the reader needs some readings to see the push */
+		fn_wait = raw.fn || (mask & BIT_OF(B_FUNC)) != 0;
+		mask &= ~BIT_OF(B_FUNC);
+	}
+
+	/* A button lowers the supply of the faders. The reader knows by how much */
+	for (int i = 0; i < 4; i++) {
+		pos[i] = fader_update(&faders[i], (int)((float)raw.fader[i] * btn.sag), 0.25f);
+	}
+	if (mask != down || buttons_moving(&btn)) {
+		settle = SETTLE_TICKS;
+	}
+	if (mask != down) {
+		buttons_out(mask);
+	}
+	if (settle) {
+		if (--settle == 0) {
+			/* What changed in the last 20 ms was the button, not a hand */
+			for (int i = 0; i < 4; i++) {
+				synth_post(M_ANCHOR, i, pos[i]);
+				sent[i] = pos[i];
+			}
+		}
+		return;
+	}
+	for (int i = 0; i < 4; i++) {
+		if (pos[i] != sent[i]) {
+			synth_post(M_FADER, i, pos[i]);
+			sent[i] = pos[i];
+		}
+	}
+}
+
+/* ---------- held buttons with a meaning of their own ---------- */
+
+static bool faders_moved(void)
+{
+	for (int i = 0; i < 4; i++) {
+		if ((pos[i] > mark[i] ? pos[i] - mark[i] : mark[i] - pos[i]) > 24) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* Returns true when it has drawn on the lights */
+static bool gestures(uint8_t l[LEDS_COUNT])
+{
+	static uint32_t fn_t, both_t, touch_seen;
+	static bool fn_on, alone, both_on;
+	bool drawn = false;
+
+	/* Track 1 + track 4: the updater. The first check, and nothing can stop it */
+	if ((down & (B_TRACKS | BIT_OF(B_PLAY))) == (BIT_OF(B_T1) | BIT_OF(B_T4))) {
+		if (!both_on) {
+			both_on = true;
+			both_t = now;
+		}
+		if (now - both_t >= UPDATER_HOLD_MS) {
+			updater();
+		}
+		if (now - both_t >= UPDATER_SHOW_MS) {
+			uint32_t part = (now - both_t - UPDATER_SHOW_MS) * 255u / (UPDATER_HOLD_MS - UPDATER_SHOW_MS);
+
+			memset(l, 0, LEDS_COUNT);
+			memset(l, (int)part, 4);
+			drawn = true;
+		}
+	} else {
+		both_on = false;
+	}
+
+	/* Function alone: off. With any other control it is a shift key */
+	if (down & BIT_OF(B_FUNC)) {
+		if (!fn_on) {
+			fn_on = true;
+			alone = true;
+			fn_t = now;
+			memcpy(mark, pos, sizeof(mark));
+		}
+		if (down & ~BIT_OF(B_FUNC) || (!settle && faders_moved())) {
+			alone = false;
+		}
+		if ((alone && now - fn_t >= OFF_HOLD_MS) || now - fn_t >= FORCE_OFF_MS) {
+			power_off();
+		}
+		if (alone && now - fn_t >= OFF_SHOW_MS) {
+			memset(l, 0, LEDS_COUNT);
+			leds_side_bar(l, 100u - (now - fn_t - OFF_SHOW_MS) * 100u / (OFF_HOLD_MS - OFF_SHOW_MS), 255);
+			drawn = true;
+		}
+	} else {
+		fn_on = false;
+	}
+
+	/* Nobody is here: off, but never while it plays or a computer is there */
+	if (faders_moved()) {
+		last_touch = now;
+	}
+	if (last_touch != touch_seen) {
+		touch_seen = last_touch;
+		memcpy(mark, pos, sizeof(mark));
+	}
+	return drawn;
+}
+
+/* ---------- headphones and speaker ---------- */
+
+static void outputs(void)
+{
+	static uint32_t next, retry;
+	static bool seen;
+	static uint8_t same;
+	struct synth_view v;
+	bool p, want;
+
+	if ((int32_t)(now - next) >= 0) {
+		next = now + JACK_MS;
+		if (codec_headphones_read(&p) == 0) {
+			same = p == seen ? MIN(same + 1, 3) : 1;
+			seen = p;
+			if (same >= 3 && (p != phones || !phones_known)) {
+				/* Each output has its own volume */
+				synth_view(&v);
+				if (phones_known) {
+					volume[phones] = v.volume;
+					synth_post(M_VOLUME, 0, volume[p]);
+				}
+				phones = p;
+				phones_known = true;
+			}
+		} else {
+			next = now + 1000;
+		}
+	}
+
+	/* Off until the jack is known. Without the headphone chip: speaker only */
+	want = phones_known ? !phones : !codec_jack_usable();
+	if (want != speaker && (int32_t)(now - retry) >= 0) {
+		if (codec_speaker_enable(want)) {
+			speaker = want;
+		} else {
+			retry = now + 100;
+		}
+	}
+}
+
+static void jack_at_start(void)
+{
+	int reads = 0, yes = 0;
+
+	for (int i = 0; i < 5; i++) {
+		bool p;
+
+		if (codec_headphones_read(&p) == 0) {
+			reads++;
+			yes += p;
+		}
+		k_msleep(2);
+	}
+	if (reads) {
+		phones = 2 * yes >= reads;	/* in doubt: headphones, so the speaker stays off */
+		phones_known = true;
+	}
+}
+
+/* ---------- the loop ---------- */
+
+FUNC_NORETURN void control_run(void)
+{
+	struct k_timer tick;
+	uint32_t n = 0, started, empty = 0;
+	int err;
+
+	/* Where are the faders? The filters need some readings */
+	for (int i = 0; i < 4; i++) {
+		fader_init(&faders[i]);
+	}
+	buttons_init(&btn);
+	for (int i = 0; i < 24; i++) {
+		if (inputs_scan(&raw) == 0) {
+			for (int f = 0; f < 4; f++) {
+				pos[f] = fader_update(&faders[f], raw.fader[f], 0.25f);
+			}
+			batt_take();
+		}
+		k_msleep(TICK_MS);
+	}
+	memcpy(sent, pos, sizeof(sent));
+	memcpy(mark, pos, sizeof(mark));
+	fn_wait = board_fn_pressed();
+
+	synth_init(pos, k_cycle_get_32() ^ (uint32_t)raw.battery << 16);
+	safety_wdt_feed();
+
+	err = codec_init();		/* the clock for the sound comes from here */
+	safety_wdt_feed();
+	if (codec_jack_usable()) {
+		jack_at_start();
+	}
+	volume[0] = (uint8_t)synth_volume();
+	if (synth_start(phones ? MIN(volume[0], PHONES_VOLUME) : -1) == 0) {
+		safety_expect(SAFETY_HB_AUDIO, true);
+	}
+	k_msleep(10);
+	codec_headphones_mute(false);
+	store_start();
+	safety_wdt_feed();
+
+	k_timer_init(&tick, NULL, NULL);
+	k_timer_start(&tick, K_MSEC(TICK_MS), K_MSEC(TICK_MS));
+	started = last_scan = last_touch = k_uptime_get_32();
+
+	for (;;) {
+		struct cmd c;
+
+		k_timer_status_sync(&tick);
+		now = k_uptime_get_32();
+
+		read_inputs();
+		outputs();
+
+		if (++n % 4 == 0) {			/* 125 times each second */
+			struct synth_view v;
+			uint8_t l[LEDS_COUNT];
+
+			synth_view(&v);
+			memcpy(l, v.led, sizeof(l));
+			if (err) {
+				/* A sound chip does not answer: the side lights blink */
+				leds_side_bar(l, 100, now & 256 ? 160 : 0);
+			} else if (now - started < BATT_SHOW_MS && !v.playing) {
+				leds_side_bar(l, MAX(batt_percent(batt_mv), 12u), 200);
+			}
+			(void)gestures(l);
+			leds_set(l);
+			if (v.playing) {
+				last_touch = now;
+			}
+		}
+
+		if (n % 8 == 0) {
+			struct link_info i = { .batt_mv = (uint16_t)batt_mv, .raw1 = (uint16_t)raw.ladder1,
+					       .raw2 = (uint16_t)raw.ladder2, .unit = btn.unit };
+
+			memcpy(i.pos, pos, sizeof(i.pos));
+			i.flags = (board_usb_power() ? LINK_POWER : 0) | (board_charging() ? LINK_CHARGING : 0) |
+				  (phones ? LINK_PHONES : 0) | (speaker ? LINK_SPEAKER : 0) |
+				  (err ? 0 : LINK_SOUND) | (rule ? LINK_RULE : 0);
+			link_update(&i);
+		}
+
+		while (k_msgq_get(&ctrl_q, &c, K_NO_WAIT) == 0) {
+			if (c.type == CTRL_BOOTLOADER) {
+				updater();
+			} else if (c.type == CTRL_RULE) {
+				rule = c.arg != 0;
+				synth_post(M_RULE, 0, rule);
+			}
+		}
+
+		if (n % 500 == 0) {			/* once each second */
+			bool usb = board_usb_power();
+
+			usb_watch();
+			empty = !usb && batt_mv < BATT_EMPTY_MV && batt_mv > BATT_REAL_MV ? empty + 1 : 0;
+			if (empty > 20 || (now - last_touch > IDLE_OFF_MS && !usb_configured())) {
+				power_off();
+			}
+		}
+		safety_supervise(now);
+	}
+}

@@ -1,0 +1,81 @@
+# Stemless
+
+A synth firmware for the Teenage Engineering SP-1. The SP-1 is a stem player, but Stemless needs no stems: the SP-1 makes all sound itself.
+
+Each of the four channels has a root note, a chord type, a rhythm, a sound and an arpeggio.
+
+**[Play it in your browser](https://samyost.github.io/stemless/)**, without an SP-1. The same page loads the firmware into an SP-1 and shows live what you do on it.
+
+![The page: a display, four faders, the buttons, and the panel for a real SP-1](docs/picture.png)
+
+> **Status:** an early version. It runs on a real SP-1, but only one person has tested it until now (December 2026). It also passes the tests on a simulated SP-1 chip in `test/device`.
+>
+> **The original firmware of the SP-1 cannot come back after you load this one.**
+
+## Load it
+
+1. Open [the page](https://samyost.github.io/stemless/) in Chrome or Edge on a computer. Without internet, the file `stemless-sp1.html` does the same.
+2. Take the USB cable out of the SP-1. Hold track 1 and track 4, and connect the cable to the computer.
+3. Open **Put the firmware on your SP-1**, set the check mark, push the button, and choose the SP-1 from the list. It takes about ten seconds.
+
+The updater is in a part of the memory that neither this firmware nor the page can change. So step 2 always works, also when a firmware is broken. [Solderless](https://solderless.engineering) can load the file `stemless-sp1.bin` too.
+
+## Power
+
+| Do this | Result |
+|---|---|
+| Hold Function for 1 s | On. A short push does nothing, so it stays off in a pocket. |
+| Hold Function alone for 3 s | It saves the settings and turns off. The side lights go out one by one. |
+| Hold Function for 30 s | Off, whatever happens. |
+| Hold track 1 and track 4 for 3 s | The updater starts. |
+| Do nothing for 10 minutes | It turns off, but not while it plays or while a computer is connected. |
+
+After the start, the side lights show the battery for one second. The levels are where the faders are: if you hear nothing, push the faders up. If the side lights blink, a sound chip does not answer.
+
+## Controls
+
+| | Hold nothing | Hold a track button | Hold Function |
+|---|---|---|---|
+| Faders 1 to 4 | Levels | Root note, chord type, rhythm, tone | Tempo, swing, echo, space |
+| Track buttons | Tap: on or off | | Next sound |
+| Rocker | Two fast pushes: new arpeggio types | Arpeggio up or down; again: next type | Key up or down |
+| Minus, plus | Volume | Octave | Undo, redo |
+| Function | Tap: the four songs, and tap a rhythm | Chord, arpeggio, random | |
+| Play | Start or stop | | Channels together, or in turn |
+
+The guide on the page has all details.
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `core/core.c` | The synth, the sequencer, the controls and the song memory. One C file without other libraries. The browser runs the same file as WebAssembly. |
+| `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/link.h` describes the USB protocol. |
+| `web/` | The page. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
+| `docs/` | The finished website. `site.sh` makes it, and `stemless-sp1.html`, which is the same in one file. |
+| `test/` | Tests of the core, of the page, and of the firmware file on a simulated SP-1 (`test/device/sim`, with Renode 1.16.1). |
+
+## Build it
+
+```sh
+./build.sh                # core -> WebAssembly (clang) and a library for the tests (gcc)
+firmware/build.sh         # needs Zephyr 4.3.1 and its SDK 0.17.4; see the top of the script
+./site.sh                 # makes docs/ and stemless-sp1.html
+```
+
+## Memory of the SP-1
+
+| Address | Use |
+|---|---|
+| `0x00000` to `0x1FFFF` | The updater of the SP-1. Never written. |
+| `0x20000` to `0xFCFFF` | This firmware (about 110 KB). |
+| `0xFD000` to `0xFEFFF` | The songs and the last settings. They stay there when you load a new version. |
+| `0xFF000` to `0xFFFFF` | Belongs to the updater. Never written. |
+
+## Thanks
+
+This is a private project. Teenage Engineering did not make it and does not support it. SP-1 is a name of theirs.
+
+Stemless stands on the work of others who opened up the SP-1: Tim Knapen (SP-1-dev), chillingartist (SP-Mix), chattock (sp1-tape-looper), Adara Barami (Wakes), Benjamin Reece (feldd), the makers of rome, and TKT (Solderless). See `NOTICE.md`.
+
+The USB numbers 1209:0004 are test numbers of [pid.codes](https://pid.codes). Another test device can have the same numbers.

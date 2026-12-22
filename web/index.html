@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stemless SP-1 emulator</title>
+<meta name="claude:search" content="Stemless: a playable emulator of a chord synth firmware for the Teenage Engineering SP-1 stem player. Four channels each hold a root note, a chord type, a rhythm and an arpeggio. You play it with four faders, four track buttons, a rocker and a Function button, on four flat colour bands. It keeps four songs, and you can tap your own rhythms. Also: groovebox, arpeggiator, chord sequencer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..850&display=swap">
+<style>
+/* four channel colours lead; all other parts are ink on the ground colour */
+:root{color-scheme:light;--ground:#fff;--ink:#17141c;--soft:#ebe8ea;--key:#17141c;--keydown:#5d5667;--c0:#ff5b3d;--c1:#58a6ff;--c2:#ffc72e;--c3:#ff9fd0;--cf:#c9c3cc;--dark:#17141c}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--ground:#141216;--ink:#f6f3f7;--soft:#2a262e;--key:#3d3744;--keydown:#6d6578;--cf:#8f8896}}
+:root[data-theme=dark]{color-scheme:dark;--ground:#141216;--ink:#f6f3f7;--soft:#2a262e;--key:#3d3744;--keydown:#6d6578;--cf:#8f8896}
+*{box-sizing:border-box;min-width:0;min-height:0}
+html,body{height:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.4 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#rig{height:100%;min-height:540px;display:flex;flex-direction:column}
+</style>
+</head>
+<body>
+<main id="rig">
+
+<style>
+#show{--c:var(--c0);background:var(--c);color:var(--dark);padding:12px 16px 10px;display:flex;flex-direction:column;transition:background-color .15s}
+#show .row{display:flex;justify-content:space-between;gap:12px;font-size:15px;font-weight:600}
+#show .chord{display:flex;align-items:flex-start;line-height:1.02;font-weight:800;margin-top:4px;white-space:nowrap}
+#root{font-size:clamp(56px,17vw,84px);letter-spacing:-.03em}
+#qual{font-size:clamp(30px,9vw,46px);letter-spacing:-.02em;margin:.12em 0 0 .08em}
+#sub{font-size:15px;font-weight:500;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#roll{display:block;width:100%;height:clamp(54px,10vh,96px);margin-top:8px}
+.blind #show{background:var(--soft);color:var(--ink);transition:none}
+.blind #show>:not(#dark){display:none}
+#dark{margin:0;padding:10px 0;font-size:19px;font-weight:600;line-height:1.25;max-width:26em}
+body:not(.blind) #dark{display:none}
+#tip{margin:0;background:var(--ink);color:var(--ground);display:flex;align-items:center;gap:12px;padding:6px 8px 6px 16px;font-size:15px;line-height:1.3;min-height:48px}
+#tip span{flex:1}
+#tip button{flex:none;min-height:36px;padding:0 10px;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+</style>
+<section id="show" aria-label="Display. The SP-1 does not have one.">
+  <div class="row"><span id="who">Channel 1, Bass</span><span id="load"></span></div>
+  <div class="chord"><span id="root">A</span><span id="qual"></span></div>
+  <div id="sub">One note, Tresillo</div>
+  <canvas id="roll" aria-hidden="true"></canvas>
+  <p id="dark">Blind test. The SP-1 has no screen, so play by ear and by the lights.</p>
+</section>
+<p id="tip" hidden><span></span><button type="button">Skip tips</button></p>
+
+<style>
+#dev{flex:1;display:grid;grid-template:48px minmax(0,1fr)/52px minmax(0,1fr) 56px;gap:6px 10px;padding:8px 12px 10px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#dev button,#dev .slot{touch-action:none;-webkit-tap-highlight-color:transparent}
+.lab{display:flex;flex-direction:column;height:36px;justify-content:flex-end;font-size:13px;line-height:1.15;font-stretch:82%;white-space:nowrap}
+.lab small{font-size:13px;opacity:.72}
+.lab b{font-size:15px;font-weight:700}
+.key{background:var(--key);color:#fff;border-radius:12px;display:grid;place-items:center;font-size:15px;font-weight:700}
+.key svg{width:20px;height:20px;fill:currentColor}
+.down{background:var(--keydown);transform:translateY(2px)}
+.idle{opacity:.34}
+.vol{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:16px}
+.vol .key{width:64px;height:44px;border-radius:22px}
+.vol .lab{height:auto;width:78px;text-align:center}
+.edge{display:flex;flex-direction:column;gap:6px}
+.rock{flex:1;display:grid;grid-template-rows:1fr 1fr;gap:3px}
+.rock .key:first-child{border-radius:14px 14px 4px 4px}.rock .key:last-child{border-radius:4px 4px 14px 14px}
+.edge.right{align-items:stretch}
+.edge.right>.key{height:58px}
+.leds{flex:1;display:flex;flex-direction:column-reverse;justify-content:space-evenly;align-items:center}
+.leds i,.led{width:18px;height:18px;border-radius:50%;background:var(--dark);display:block;position:relative;flex:none;border:2px solid var(--dark)}
+.leds i{border-color:var(--key);background:var(--key)}
+.leds i::after,.led::after{content:"";position:absolute;inset:0;border-radius:50%;background:#fff;opacity:var(--v,0)}
+#lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.lane{display:flex;flex-direction:column;gap:6px}
+.band{flex:1;display:flex;flex-direction:column;align-items:center;background:var(--c);border-radius:14px;overflow:hidden;transition:background-color .12s}
+.slot{flex:1;align-self:stretch;position:relative;background:color-mix(in srgb,var(--c) 34%,var(--ground));transition:background-color .12s;cursor:grab;margin-bottom:-1px;--h:28px}
+.slot:focus-visible{outline-offset:-3px}
+.fill{position:absolute;left:0;right:0;bottom:0;height:calc(var(--p)*(100% - var(--h)) + var(--h)/2);background:var(--c);transition:background-color .12s}
+.cap{position:absolute;left:5px;right:5px;height:var(--h);bottom:calc(var(--p)*(100% - var(--h)));background:var(--dark);border-radius:8px}
+.cap::after{content:"";position:absolute;left:18%;right:18%;top:calc(50% - 1.5px);height:3px;border-radius:2px;background:#fff}
+.mark{position:absolute;left:0;right:0;height:3px;background:repeating-linear-gradient(90deg,var(--dark) 0 7px,#fff 7px 14px);bottom:calc(var(--q)*(100% - var(--h)) + var(--h)/2 - 1px)}
+.led{margin:9px 0 8px}
+.trk{width:calc(100% - 10px);height:58px;margin-bottom:5px;border-radius:10px;background:var(--dark);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.trk b{font-size:21px;font-weight:750}
+.trk small{font-size:13px;font-stretch:80%;opacity:.86;white-space:nowrap}
+.trk.down{background:#fff;color:var(--dark)}
+.off .band{background:color-mix(in srgb,var(--c) 42%,var(--ground))}.off .fill{background:color-mix(in srgb,var(--c) 42%,var(--ground))}.off .slot{background:color-mix(in srgb,var(--c) 16%,var(--ground))}
+.blind #dev .lab,.blind .mark{visibility:hidden}.blind .trk small{display:none}
+.blind #dev .idle{opacity:1}
+</style>
+<section id="dev" aria-label="Controls of the SP-1">
+  <div class="vol">
+    <button type="button" class="key" data-b="6" aria-label="Volume button, minus"><svg viewBox="0 0 20 20"><path d="M3 8.5h14v3H3z"/></svg></button>
+    <span class="lab" id="lv"><small>Volume</small><b>13</b></span>
+    <button type="button" class="key" data-b="7" aria-label="Volume button, plus"><svg viewBox="0 0 20 20"><path d="M3 8.5h5.5V3h3v5.5H17v3h-5.5V17h-3v-5.5H3z"/></svg></button>
+  </div>
+  <div class="edge">
+    <span class="lab" id="lr"><small>Push 2x</small><b>Shuffle</b></span>
+    <div class="rock">
+      <button type="button" class="key" data-b="9" aria-label="Rocker, up"><svg viewBox="0 0 20 20"><path d="M10 4l8 11H2z"/></svg></button>
+      <button type="button" class="key" data-b="8" aria-label="Rocker, down"><svg viewBox="0 0 20 20"><path d="M10 16L2 5h16z"/></svg></button>
+    </div>
+  </div>
+  <div id="lanes"></div>
+  <div class="edge right">
+    <span class="lab" id="lp"><small></small><b>Play</b></span>
+    <button type="button" class="key" data-b="4" aria-label="Play button"><svg viewBox="0 0 20 20"><path id="pi" d="M4 2l14 8-14 8z"/></svg></button>
+    <div class="leds" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <span class="lab" id="lf"><small>Tap: songs</small><b>Hold: all</b></span>
+    <button type="button" class="key" data-b="5" aria-label="Function button">Func</button>
+  </div>
+</section>
+
+<style>
+#bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 12px 10px}
+#bar button,.pick button,.act{min-height:44px;border-radius:12px;background:var(--soft);font-size:15px;font-weight:600}
+#bar button[aria-pressed=true],.pick button[aria-pressed=true]{background:var(--ink);color:var(--ground)}
+</style>
+<div id="bar">
+  <button type="button" id="blind" aria-pressed="false">Blind test</button>
+  <button type="button" id="lock" aria-pressed="false">Lock hold</button>
+  <button type="button" id="open" aria-expanded="false" aria-controls="guide">Guide</button>
+</div>
+</main>
+
+<style>
+#guide{position:fixed;inset:0;z-index:5;background:var(--ground);overflow-y:auto;visibility:hidden;transform:translateY(24px);opacity:0;transition:opacity .15s,transform .15s,visibility .15s;padding:0 16px 32px}
+#guide.open{visibility:visible;transform:none;opacity:1}
+#guide header{position:sticky;top:0;background:var(--ground);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 8px;z-index:1}
+h1{font-size:26px;line-height:1.08;font-weight:800;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:20px;line-height:1.15;font-weight:750;margin:28px 0 8px}
+#guide p{margin:0 0 10px;max-width:62ch}
+#guide table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.25}
+#guide th,#guide td{text-align:start;vertical-align:top;padding:8px 8px 8px 0;border-top:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
+#guide thead th{border-top:0;font-weight:700}
+#guide tbody th{font-weight:650;white-space:nowrap}
+#close{min-height:44px;padding:0 18px;flex:none}
+.pick{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pick button{padding:8px 10px}
+#starts{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.act{padding:0 18px}
+#said{font-size:15px;margin-inline-start:10px}
+@media (min-width:900px){
+  body{display:grid;grid-template:minmax(540px,100%)/minmax(400px,600px) minmax(340px,1fr)}
+  #guide{position:static;visibility:visible;transform:none;opacity:1;padding:8px clamp(24px,4vw,56px) 40px;height:100%}
+  #close,#open{display:none}#bar{grid-template-columns:1fr 1fr}
+}
+@media (max-height:660px) and (max-width:599px),(min-height:540px) and (max-height:660px),(max-height:660px) and (min-width:900px){
+  body:not(.blind) #show{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:18px;padding:8px 16px 8px}
+  #show .row,#sub{grid-column:1/-1}#show .chord{grid-area:2/1}#roll{grid-area:2/2;height:52px;margin:0;align-self:end}
+  #root{font-size:50px}#qual{font-size:28px}
+  .edge.right>.key,.trk{height:52px}.leds i{width:15px;height:15px}.led{margin:7px 0 6px;width:16px;height:16px}
+  #dev{padding-block:6px 8px;grid-template-rows:44px minmax(0,1fr)}
+}
+@media (max-height:539px) and (min-width:600px) and (max-width:899px){
+  #rig{min-height:330px;display:grid;grid-template:minmax(0,1fr) auto auto/minmax(0,5fr) minmax(0,7fr)}
+  #dev{grid-column:2;grid-row:1/4}#roll{flex:1;height:auto;min-height:0}#bar{padding-top:8px}
+}
+</style>
+<aside id="guide" aria-label="Guide">
+  <header><h1>Stemless, test version 5</h1><button type="button" class="act" id="close">Close</button></header>
+  <p>Stemless makes the SP-1 a synth. It has four channels, and each one has a root note, a chord, a rhythm and an arpeggio. There are no recordings: the SP-1 makes all sound itself. Here you can play it without an SP-1.</p>
+  <p>Hold nothing and you play. Hold a track button and you edit that channel. Hold Function and you change the full song.</p>
+  <h2>What each control does</h2>
+  <table>
+    <thead><tr><th></th><th>Hold nothing</th><th>Hold a track</th><th>Hold Function</th></tr></thead>
+    <tbody>
+      <tr><th>Fader 1</th><td>Level 1</td><td>Root note</td><td>Tempo</td></tr>
+      <tr><th>Fader 2</th><td>Level 2</td><td>Chord type</td><td>Swing</td></tr>
+      <tr><th>Fader 3</th><td>Level 3</td><td>Rhythm. At the top: your own</td><td>Echo</td></tr>
+      <tr><th>Fader 4</th><td>Level 4</td><td>Tone</td><td>Space (reverb)</td></tr>
+      <tr><th>Track</th><td>Tap: on or off. When stopped: hold to hear it</td><td></td><td>Next sound</td></tr>
+      <tr><th>Rocker</th><td>Push two times, fast: all arpeggios get a new type and go that way. One push does nothing</td><td>Arpeggio goes up or down. Same way again: next type</td><td>Key up or down</td></tr>
+      <tr><th>Volume</th><td>Volume</td><td>Octave</td><td>Minus: undo. Plus: redo</td></tr>
+      <tr><th>Function</th><td>Tap: the four songs, and tap a rhythm</td><td>Chord, arpeggio, random</td><td></td></tr>
+      <tr><th>Play</th><td>Start or stop</td><td></td><td>Channels together, or in turn</td></tr>
+    </tbody>
+  </table>
+  <h2>Four songs</h2>
+  <p>Tap Function. The four track buttons are now four songs. Tap one to go to it. If the sound plays, the new song starts at the next bar.</p>
+  <p>To save, hold one until the four side lights are full. A place that already has a song needs a longer hold, because the new song replaces it. A song keeps everything except the volume.</p>
+  <p>On the SP-1, the songs go into its permanent memory and stay there without power. The same code runs here on a copy of that memory. <span id="where">This page also keeps your songs, for all your devices.</span></p>
+  <h2>Your own rhythm</h2>
+  <p>Tap Function, then push Play. Now tap a rhythm on a track button, in time with the sound. Each tap goes to the nearest 16th step. If it is wrong, tap it again: the new taps replace the old ones. Push Play or tap Function when you are done.</p>
+  <p>Do you want your rhythm back later? Hold the track button and move fader 3 to the top.</p>
+  <h2>Undo</h2>
+  <p>Hold Function and tap minus to take back your last change. Tap again to go back more, up to 32 changes. Plus goes forward again. One push of a button is one change, and one movement of a fader is one change.</p>
+  <p>Undo is for edits: all that you change while you hold a track button or Function, a shuffle, a tapped rhythm, a change of song, and a new start from the list below. It does not touch levels, on and off, volume or Play, because those are how you play. It also does not take back a save.</p>
+  <h2>Hold a button and move a fader</h2>
+  <p id="how">Use two thumbs. For one hand, set Lock hold to on: a track button or Function then stays down until you push it again. To get the songs with Lock hold on, push Function two times.</p>
+  <h2>Start from</h2>
+  <div class="pick" id="starts"></div>
+  <h2>Two fader rules</h2>
+  <p>You edit with a fader, then you release the track button. The fader is now in the wrong place for the level. Choose what happens then.</p>
+  <div class="pick" id="rule">
+    <button type="button" data-r="0" aria-pressed="true">Jump: the level goes to the fader</button>
+    <button type="button" data-r="1" aria-pressed="false">Catch: the fader must pass the old level</button>
+  </div>
+  <h2>Send your settings to the chat</h2>
+  <p>Copy them when you like a sound. Paste them in the chat, and they can become the new start.</p>
+  <p><button type="button" class="act" id="copy">Copy settings</button><span id="said" role="status"></span></p>
+  <h2>What is real here</h2>
+  <p>The synth and the control rules are C code, and the firmware for the SP-1 has the same code. That firmware runs on a real SP-1. The processor load on this page is an estimate. The panel has the same controls in the same places, but it is not a picture of the SP-1. This is a private project. Teenage Engineering did not make it.</p>
+  <p>The layout does not use two track buttons at once, or Play with a track button. The SP-1 cannot read those combinations well.</p>
+  <h2>If the sound is not correct</h2>
+  <p>No sound: turn off silent mode. No bass: a phone speaker cannot play low notes, so use headphones. Late sound: Bluetooth headphones add a delay, so use a cable or the speaker to judge the timing.</p>
+</aside>
+
+<script src="core-wasm.js"></script>
+<script src="engine.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), body = document.body, dev = $('dev');
+const NOTE = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+const CHORD = ['', '5', 'sus2', 'sus4', 'maj', 'min', 'maj7', 'min7', '7', 'maj9', 'min9', 'dim7'];
+const CHORDL = ['One note', 'Fifth', 'sus2', 'sus4', 'Major', 'Minor', 'maj7', 'min7', '7th', 'maj9', 'min9', 'dim7'];
+const RHYTHM = ['Bar', 'Half', 'Dotted', 'Offbeat', 'Quarter', 'Clave', 'Tresillo', 'Samba', 'Eighth', 'Shuffle', 'Gallop', '16th', 'Own'];
+const HITS = [0x0001, 0x0101, 0x1041, 0x4444, 0x1111, 0x1449, 0x4949, 0x54A9, 0x5555, 0x6D6D, 0xDDDD, 0xFFFF];
+const SOUND = ['Bass', 'Pluck', 'Keys', 'Glass', 'Organ', 'Strings', 'Brass', 'Chip'];
+const SHAPE = ['straight', 'bounce', 'skip', 'pedal', 'spread'], RTYPE = ['dice', 'loop', 'walk'], MODE = ['Chord', 'Arp', 'Random'];
+const ROOT = 0, OCT = 1, CH = 2, RHY = 3, TONE = 4, SND = 5, MOD = 6, DIR = 7, SHP = 8, RT = 9, MUTE = 10, VOL = 11;
+const T1 = 0, PLAY = 4, FUNC = 5;
+/* each channel: root, octave, chord, rhythm, tone, sound, mode, direction, arpeggio type, random type, off, level; then tempo, swing, echo, space, key, volume, in turn */
+const STARTS = [
+  ['Night walk', [[9, 2, 0, 6, 520, 0, 0, 1, 0, 0, 0, 800], [9, 3, 10, 0, 480, 5, 0, 1, 0, 0, 0, 620], [0, 4, 6, 11, 430, 1, 1, 1, 0, 0, 0, 640], [4, 5, 7, 5, 500, 3, 2, 1, 0, 2, 0, 560]], [100, 160, 420, 450, 0, 13, 0]],
+  ['Four chords in turn', [[0, 4, 6, 5, 520, 2, 0, 1, 0, 0, 0, 760], [9, 3, 7, 5, 520, 2, 0, 1, 0, 0, 0, 760], [5, 3, 6, 5, 520, 2, 0, 1, 0, 0, 0, 760], [7, 3, 8, 5, 520, 2, 0, 1, 0, 0, 0, 760]], [92, 120, 260, 460, 0, 14, 1]],
+  ['Slow choir', [[2, 2, 0, 1, 560, 0, 0, 1, 0, 0, 0, 780], [5, 3, 6, 0, 460, 4, 0, 1, 0, 0, 0, 620], [9, 4, 5, 1, 380, 5, 0, 1, 0, 0, 0, 600], [5, 5, 6, 7, 460, 3, 2, -1, 0, 0, 0, 540]], [70, 0, 380, 720, 0, 14, 0]],
+  ['Arcade', [[9, 2, 1, 8, 520, 0, 1, 1, 1, 0, 0, 800], [9, 4, 5, 11, 420, 7, 1, 1, 0, 0, 0, 560], [9, 3, 5, 3, 500, 6, 0, 1, 0, 0, 0, 640], [4, 5, 7, 11, 380, 1, 2, 1, 0, 1, 0, 540]], [140, 0, 260, 200, 0, 13, 0]],
+  ['Empty', [[0, 4, 0, 4, 500, 2, 0, 1, 0, 0, 0, 750], [0, 4, 0, 4, 500, 2, 0, 1, 0, 0, 1, 750], [0, 4, 0, 4, 500, 2, 0, 1, 0, 0, 1, 750], [0, 4, 0, 4, 500, 2, 0, 1, 0, 0, 1, 750]], [100, 0, 200, 300, 0, 13, 0]]
+];
+const patchOf = i => ({ p: STARTS[i][1].flat(), g: [...STARTS[i][2]], r: [0, 0, 0, 0], f: STARTS[i][1].map(c => c[VOL] / 1000) });
+
+$('lanes').innerHTML = [0, 1, 2, 3].map(i => `<div class="lane"><span class="lab"><small></small><b></b></span><div class="band"><div class="slot" id="fader${i + 1}" data-f="${i}" role="slider" tabindex="0" aria-label="Fader ${i + 1}" aria-valuemin="0" aria-valuemax="100"><i class="fill"></i><i class="mark"></i><i class="cap"></i></div><i class="led" aria-hidden="true"></i><button type="button" class="trk" data-b="${i}" aria-label="Track ${i + 1}"><b>${i + 1}</b><small></small></button></div></div>`).join('');
+$('starts').innerHTML = STARTS.map((s, i) => `<button type="button" data-s="${i}">${s[0]}</button>`).join('');
+const lanes = [...document.querySelectorAll('.lane')].map(e => ({ e, name: e.querySelector('.lab small'), val: e.querySelector('.lab b'), slot: e.querySelector('.slot'), mark: e.querySelector('.mark'), led: e.querySelector('.led'), word: e.querySelector('.trk small') }));
+const side = [...document.querySelectorAll('.leds i')], keys = {}; document.querySelectorAll('[data-b]').forEach(e => keys[e.dataset.b] = e);
+const pair = id => { const e = $(id); return [e.querySelector('small'), e.querySelector('b')]; };
+const lv = pair('lv'), lr = pair('lr'), lp = pair('lp'), lf = pair('lf');
+const fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
+const put = (e, t) => { t = String(t); if (e._t !== t) { e._t = t; e.textContent = t; } };
+const cls = (e, c, on) => { if (e['_' + c] !== on) { e['_' + c] = on; e.classList.toggle(c, on); } };
+const css = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; e.style.setProperty(k, v); } };
+
+/* ---------- settings that stay in this browser. The keys have the first name of this project, so that old settings stay ---------- */
+let patch = patchOf(0), opt = { blind: false, lock: false, rule: 0, done: [] }, phys = [...patch.f], saved = '';
+const good = d => d && d.p?.length === 48 && d.g?.length === 7 && d.f?.length === 4 && [...d.p, ...d.g, ...d.f].every(Number.isFinite);
+const keep = () => { const t = JSON.stringify({ ...(live ? mine : { ...patch, f: phys }), o: opt }); if (t !== saved) { saved = t; try { localStorage.setItem('four-chord-1', t); } catch (e) {} } };
+
+/* ---------- the four songs: kept in this browser at once, and with the page when that is possible ---------- */
+let songs = [null, null, null, null], db = null, savedAt = -1e9; const sent = [0, 0, 0, 0], busy = [];
+const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
+const isSong = v => v && nums(v.p, 48) && nums(v.g, 7) && nums(v.s, 4) && nums(v.r, 4) && Number.isFinite(v.t);
+const bare = v => JSON.stringify([v.p, v.g, v.s, v.r]);
+function keepSongs() { try { localStorage.setItem('four-chord-songs', JSON.stringify(songs)); } catch (e) {} }
+function saveSongs(list) { list.forEach((v, n) => { if (v && (!songs[n] || bare(v) !== bare(songs[n]))) { songs[n] = { ...v, t: Date.now() }; upload(n); } }); keepSongs(); }
+async function upload(n) {                   /* one write at a time for each song, and always the newest */
+  if (!db || busy[n]) return; busy[n] = true;
+  try { while (songs[n] && sent[n] !== songs[n].t) { const v = songs[n]; await db.doc('songs/' + (n + 1)).set({ n: n + 1, t: v.t, p: v.p, g: v.g, s: v.s, r: v.r }); sent[n] = v.t; } }
+  catch (e) { note(`Song ${n + 1} is saved only in this browser`); }
+  busy[n] = false;
+}
+async function remote() {
+  try { db = await window.claude?.use?.('db') || null; } catch (e) { db = null; }
+  if (!db) { put($('where'), 'This page keeps your songs only in this browser.'); return; }
+  let first = true;
+  db.collection('songs').onSnapshot(q => {
+    let more = false; const far = [0, 0, 0, 0];
+    q.docs.forEach(d => { const v = d.data(), n = v ? v.n - 1 : -1; if (!isSong(v) || !(n in far)) return; far[n] = v.t; if (!songs[n] || v.t > songs[n].t) { songs[n] = { t: v.t, p: [...v.p], g: [...v.g], s: [...v.s], r: [...v.r] }; sent[n] = v.t; more = true; } });
+    if (more) { keepSongs(); if (send) send(['songs', songs]); }
+    if (first && !q.metadata.fromCache) { first = false; songs.forEach((v, n) => { if (v && v.t > far[n]) upload(n); }); }   /* songs that were saved while the page could not reach the store */
+  }, () => { db = null; put($('where'), 'This page keeps your songs only in this browser now.'); });
+}
+
+/* ---------- sound ---------- */
+const wasm = Uint8Array.from(atob(CORE_WASM), c => c.charCodeAt(0)).buffer;
+let ctx, node, send, queue = [], page, frames = [], last, sketch, live = null;   /* live: a real SP-1 is on the display (only on the website, usb.js) */
+const tell = e => { if (!live) send ? send(e) : (queue.push(e), sound()); };
+const take = (s, t) => { last = s; frames.push({ s, t }); if (frames.length > 90) frames.splice(0, 60); };
+async function sound() {
+  if (live) return;
+  if (ctx) { if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  if (!AC) { say('This browser cannot make sound.'); return; }
+  try { ctx = new AC({ sampleRate: 48000, latencyHint: 'interactive' }); } catch (e) { ctx = new AC(); }
+  ctx.resume().catch(() => {});
+  try {
+    if (!ctx.audioWorklet) throw new Error('no worklet');
+    try { await ctx.audioWorklet.addModule('engine.js'); }
+    catch (e) { const src = $('engine')?.textContent || await (await fetch('engine.js')).text(); await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); }
+    node = new AudioWorkletNode(ctx, 'stemless', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
+    node.port.onmessage = e => { if (live) return; take(e.data.s, e.data.t); if (e.data.songs) saveSongs(e.data.songs); };
+    send = e => node.port.postMessage(e);
+  } catch (e) {                              /* an older way, on the page itself */
+    const c = wrapCore((await WebAssembly.instantiate(wasm, {})).instance.exports, ctx.sampleRate); node = ctx.createScriptProcessor(512, 0, 2);
+    node.onaudioprocess = v => { c.render(512); v.outputBuffer.getChannelData(0).set(c.L.subarray(0, 512)); v.outputBuffer.getChannelData(1).set(c.R.subarray(0, 512)); const d = c.post(); if (live) return; take(d.s, ctx.currentTime); if (d.songs) saveSongs(d.songs); };
+    send = m => c.on(m);
+  }
+  send(['load', { ...patch, f: phys }]); send(['songs', songs]); send(['catch', opt.rule]); queue.forEach(send); queue = []; node.connect(ctx.destination);
+}
+for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => { if (ctx && ctx.state !== 'running') sound(); }, true);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { liftAll(); keep(); ctx?.suspend().catch(() => {}); } else if (ctx && !live) ctx.resume().catch(() => {}); });
+
+/* ---------- buttons and faders ---------- */
+const down = {}, latched = {};
+let rocked = -1e9, usedFn = false;           /* when the rocker was last pushed; Function was used while it was locked */
+function press(b) { if (live) return hands(); if (down[b]) return; down[b] = 1; if (b !== FUNC && latched[FUNC]) usedFn = true; if (b > 7) rocked = performance.now(); if ((b === 6 || b === 7) && down[FUNC] && !(down[0] || down[1] || down[2] || down[3])) step(b); cls(keys[b], 'down', true); tell(['b', b, 1]); sound(); }
+function lift(b) { if (!down[b]) return; delete down[b]; delete latched[b]; cls(keys[b], 'down', false); tell(['b', b, 0]); }
+function liftAll() { for (const b in down) lift(+b); }
+function hit(b) {                            /* with Lock hold, a track button or Function stays down */
+  if (live) return hands();
+  const quick = last && (last[143] || last[144]);   /* in the songs, or while you tap a rhythm, a push is only a push */
+  if (!opt.lock || quick || (b > 3 && b !== FUNC)) return press(b);
+  if (latched[b]) { lift(b); if (b === FUNC && !usedFn) tell(['menu']); return; }
+  if (b === FUNC && Object.keys(latched).some(k => k < 4)) { press(b); return; }
+  if (b < 4 && latched[FUNC]) { press(b); return; }
+  for (const k in latched) lift(+k);
+  press(b); latched[b] = 1; if (b === FUNC) usedFn = false;
+}
+for (const b in keys) {
+  const e = keys[b], n = +b, up = () => { if (!latched[n]) lift(n); };
+  e.addEventListener('pointerdown', v => { if (v.button > 0) return; v.preventDefault(); try { e.setPointerCapture(v.pointerId); } catch (x) {} hit(n); });
+  e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); e.addEventListener('lostpointercapture', up);
+  e.addEventListener('keydown', v => { if ((v.key === 'Enter' || v.key === ' ') && !v.repeat) { v.preventDefault(); v.stopPropagation(); hit(n); } });
+  e.addEventListener('keyup', v => { if (v.key === 'Enter' || v.key === ' ') { v.preventDefault(); v.stopPropagation(); up(); } });
+}
+function slide(f, v) { if (live) return hands(); v = Math.min(1, Math.max(0, v)); if (v === phys[f]) return; if (latched[FUNC]) usedFn = true; phys[f] = v; cap(f); tell(['f', f, v]); }
+function cap(f) { css(lanes[f].slot, '--p', phys[f].toFixed(4)); lanes[f].slot.setAttribute('aria-valuenow', Math.round(phys[f] * 100)); }
+lanes.forEach((l, f) => {
+  const g = {}, e = l.slot;
+  e.addEventListener('pointerdown', v => { if (v.button > 0) return; v.preventDefault(); try { e.setPointerCapture(v.pointerId); } catch (x) {} g[v.pointerId] = [v.clientY, phys[f]]; sound(); });
+  e.addEventListener('pointermove', v => { const a = g[v.pointerId]; if (a) slide(f, a[1] + (a[0] - v.clientY) / (e.clientHeight - 28)); });
+  for (const n of ['pointerup', 'pointercancel']) e.addEventListener(n, v => delete g[v.pointerId]);
+  e.addEventListener('wheel', v => { v.preventDefault(); slide(f, phys[f] - v.deltaY / 900); }, { passive: false });
+  e.addEventListener('keydown', v => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 4, PageDown: -4 }[v.key]; if (d) { v.preventDefault(); v.stopPropagation(); slide(f, phys[f] + d / 24); } });
+});
+dev.addEventListener('contextmenu', e => e.preventDefault());
+const KEY = { 1: 0, 2: 1, 3: 2, 4: 3, ' ': 4, f: 5, '-': 6, _: 6, '=': 7, '+': 7, ArrowDown: 8, ArrowUp: 9 }, typed = {};
+addEventListener('keydown', e => {
+  const b = KEY[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (b === undefined || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target !== body && !dev.contains(e.target)) return;
+  e.preventDefault(); typed[e.code] = b; press(b);
+});
+addEventListener('keyup', e => { const b = typed[e.code]; if (b !== undefined) { delete typed[e.code]; lift(b); } });
+addEventListener('blur', () => { for (const b in down) if (!latched[b]) lift(+b); });
+
+/* ---------- what the page shows ---------- */
+const colour = c => `var(--c${c})`, sign = n => n > 0 ? '+' + n : String(n);
+const unit = v => Math.round(v / 10);
+function preview() {                         /* one bar, not heard, to draw the notes while the sound is stopped */
+  if (!page) return;
+  const p = [...patch.p], g = [...patch.g]; for (let c = 0; c < 4; c++) p[c * 12 + MUTE] = 0; g[0] = 180; g[6] = 0;
+  page.on(['load', { p, g, f: phys, r: patch.r, s: patch.s }]);
+  page.on(['b', PLAY, 1]); page.on(['b', PLAY, 0]);
+  for (let i = Math.floor(48000 * 240 / g[0] / 512) - 1; i > 0; i--) page.render(512);
+  sketch = page.snap(); page.on(['b', PLAY, 1]); page.on(['b', PLAY, 0]);
+}
+const roll = $('roll'), rc = roll.getContext('2d'); let rw = 0, rh = 0, drawn = '';
+function size() { const d = Math.min(3, devicePixelRatio || 1); rw = roll.clientWidth; rh = roll.clientHeight; roll.width = rw * d; roll.height = rh * d; rc.setTransform(d, 0, 0, d, 0, 0); drawn = ''; }
+function notes(s, live, sel, step) {
+  const H = new Int8Array(s.buffer, 79 * 4 + sel * 64, 64), hits = patch.p[sel * 12 + RHY] < 12 ? HITS[patch.p[sel * 12 + RHY]] : patch.r[sel] || HITS[4], key = sel + ',' + step + ',' + live + ',' + hits + ',' + rw + ',' + H.join('');
+  if (key === drawn || !rw) return; drawn = key;
+  const w = rw / 16, base = rh - 9, r = Math.min(6, w * .3); rc.clearRect(0, 0, rw, rh); rc.fillStyle = '#17141c';
+  for (let i = 0; i < 16; i++) {
+    const x = i * w + w / 2;
+    if (live && i === step) { rc.globalAlpha = .14; rc.fillRect(i * w, 0, w, rh); }
+    rc.globalAlpha = i % 4 ? .28 : .6; rc.fillRect(x - w * .36, rh - 3, w * .72, 3);
+    if (hits >> i & 1) { rc.globalAlpha = 1; rc.fillRect(x - w * .36, rh - 3, w * .72, 3); }
+    for (let k = 0; k < 4; k++) { const n = H[i * 4 + k]; if (n < 0) continue; rc.globalAlpha = !live || i <= step ? 1 : .3; rc.beginPath(); rc.arc(x, base - r - n / 24 * (base - 2 * r - 1), r, 0, 7); rc.fill(); }
+  }
+  rc.globalAlpha = 1;
+}
+let loadS = 0, lastPatch = '';
+function paint(s, heard) {
+  const P = c => patch.p.slice(c * 12, c * 12 + 12), play = s[0], held = s[3], fn = s[4], G = patch.g;
+  const sel = play && G[6] && held < 0 && heard[14] >= 0 ? heard[14] : s[2], q = P(sel);   /* in turn: the display follows the channel that plays */
+  const used = s[145], cur = s[146], next = s[147];
+  const layer = held >= 0 ? 1 : fn ? 2 : s[143] ? 3 : s[144] ? 4 : 0, h = held >= 0 ? P(held) : null;   /* 0 play, 1 edit a channel, 2 the full song, 3 the four songs, 4 tap a rhythm */
+  if (paint.layer !== layer) { paint.layer = layer; if (layer > 2) newsT = -1e9; }   /* an old message must not hide the hint */
+  /* display */
+  css($('show'), '--c', layer === 2 || layer === 3 ? 'var(--cf)' : colour(sel));
+  put($('who'), layer === 2 ? 'All channels' : layer === 3 ? 'Tap one to go to it' : `Channel ${sel + 1}, ${SOUND[q[SND]]}`);
+  put($('root'), layer === 2 ? G[0] : layer === 3 ? 'Songs' : layer === 4 ? 'Rhythm' : NOTE[(q[ROOT] + G[4] + 120) % 12]); put($('qual'), layer === 2 ? 'BPM' : layer > 2 ? '' : CHORD[q[CH]]);
+  const dir = q[DIR] > 0 ? 'up' : 'down';
+  put($('sub'), layer !== 1 && tick - newsT < 2600 ? news : layer === 2 ? `Key ${sign(G[4])}, channels ${G[6] ? 'in turn' : 'together'}` : layer === 3 ? 'Hold one to save there. Play: tap a rhythm' : layer === 4 ? 'Tap the track buttons in time. Play: done' : (q[MOD] === 0 ? (q[CH] ? 'Full chord' : 'One note') : q[MOD] === 1 ? `Arpeggio ${dir}, ${SHAPE[q[SHP]]}` : `Random ${RTYPE[q[RT]]}, leans ${dir}`) + `. Rhythm: ${RHYTHM[q[RHY]]}`);
+  const cyc = 286 + 49.6 * s[15] + 21.4 * s[6] + 34.6 * s[7];   /* cycles for one sample, from a model of the processor */
+  loadS += (cyc / 13.333 - loadS) * .06; put($('load'), live ? live.info : play || held >= 0 ? `SP-1 load ${Math.round(loadS)}%` : '');
+  if (!opt.blind) { const live = play || held >= 0; const src = live ? heard : sketch || heard; notes(src, live, sel, heard[1]); }
+  /* labels on the controls: name, then value */
+  const fader = layer === 1 ? [['Root', NOTE[(h[ROOT] + G[4] + 120) % 12]], ['Chord', CHORDL[h[CH]]], ['Rhythm', RHYTHM[h[RHY]]], ['Tone', unit(h[TONE])]]
+    : layer === 2 ? [['Tempo', G[0]], ['Swing', unit(G[1])], ['Echo', unit(G[2])], ['Space', unit(G[3])]]
+    : layer === 3 ? [0, 1, 2, 3].map(c => [`Song ${c + 1}`, next === c ? 'Next' : !(used >> c & 1) ? 'Empty' : cur === c ? 'Now' : 'Saved'])
+    : layer === 4 ? [0, 1, 2, 3].map(c => [SOUND[P(c)[SND]], RHYTHM[P(c)[RHY]]])
+    : [0, 1, 2, 3].map(c => [SOUND[P(c)[SND]], NOTE[(P(c)[ROOT] + G[4] + 120) % 12] + CHORD[P(c)[CH]]]);
+  const stored = layer === 1 ? [(h[ROOT] + .5) / 12, (h[CH] + .5) / 12, (h[RHY] + .5) / (patch.r[held] ? 13 : 12), h[TONE] / 1000] : layer === 2 ? [(G[0] - 60) / 120, G[1] / 1000, G[2] / 1000, G[3] / 1000] : [0, 1, 2, 3].map(c => P(c)[VOL] / 1000);
+  lanes.forEach((l, c) => {
+    put(l.name, fader[c][0]); put(l.val, fader[c][1]); const say = fader[c].join(' '); if (l.say !== say) l.slot.setAttribute('aria-valuetext', l.say = say);
+    css(l.e, '--c', opt.blind || !layer || layer > 2 ? colour(c) : layer === 1 ? colour(held) : 'var(--cf)');
+    cls(l.e, 'off', !opt.blind && (layer === 3 ? !(used >> c & 1) : (!layer || layer === 4) && !!P(c)[MUTE]));
+    const far = Math.abs(stored[c] - phys[c]) > (layer === 1 && c < 3 ? .055 : .03); css(l.mark, 'display', far ? 'block' : 'none'); if (far) css(l.mark, '--q', stored[c].toFixed(3));
+    css(l.led, '--v', (heard[16 + c] / 255) ** .6 > .02 ? ((heard[16 + c] / 255) ** .6).toFixed(2) : '0');
+    put(l.word, layer === 2 ? SOUND[P(c)[SND]] : layer === 1 ? (c === held ? 'Edit' : '') : layer === 3 ? (used >> c & 1 ? 'Go' : 'Hold') : layer === 4 ? 'Tap' : play ? (P(c)[MUTE] ? 'Off' : 'On') : 'Hear');
+    cls(keys[c], 'idle', layer === 1 && c !== held);
+  });
+  side.forEach((e, i) => css(e, '--v', ((heard[20 + i] / 255) ** .6).toFixed(2)));
+  put(lv[0], layer === 1 ? 'Octave' : layer === 2 ? 'Undo / redo' : 'Volume'); put(lv[1], layer === 1 ? h[OCT] : layer === 2 ? `${s[13] & 255} / ${s[13] >> 8}` : G[5]);
+  const still = (!layer || layer > 2) && !kinds.some(Boolean); cls(keys[8], 'idle', still); cls(keys[9], 'idle', still);   /* no arpeggio to shuffle */
+  put(lr[0], layer === 1 ? 'Arp' : layer === 2 ? 'Key' : 'Push 2x');
+  put(lr[1], layer === 1 ? (h[MOD] ? (h[DIR] > 0 ? 'Up' : 'Down') : 'Off') : layer === 2 ? sign(G[4]) : 'Shuffle');
+  put(lp[0], layer === 2 ? 'Order' : layer === 3 ? 'Tap in' : ''); put(lp[1], layer === 1 ? '' : layer === 2 ? (G[6] ? 'In turn' : 'Together') : layer === 3 ? 'Rhythm' : layer === 4 ? 'Done' : play ? 'Stop' : 'Play');
+  const again = layer === 2 && latched[FUNC] && !usedFn;
+  put(lf[0], layer === 1 ? 'Mode' : layer > 2 ? '' : again ? 'Again:' : 'Tap: songs'); put(lf[1], layer === 1 ? MODE[h[MOD]] : layer === 3 ? 'Close' : layer === 4 ? 'Done' : again ? 'Songs' : 'Hold: all');
+  cls(keys[4], 'idle', layer === 1); cls(keys[6], 'idle', layer === 2 && !(s[13] & 255)); cls(keys[7], 'idle', layer === 2 && !(s[13] >> 8));
+  const icon = layer === 3 ? 'M2.5 8h3.4v4H2.5zM8.3 4.5h3.4v11H8.3zM14.1 8h3.4v4h-3.4z' : layer === 4 ? 'M2.5 10.3L5 7.8l3 3 7-7.3 2.5 2.4L8 15.8z' : play && layer !== 2 ? 'M3 3h14v14H3z' : 'M4 2l14 8-14 8z'; if (paint.icon !== icon) $('pi').setAttribute('d', paint.icon = icon);
+  tips(s);
+}
+
+/* ---------- tips: each one goes away when you do it ---------- */
+const kb = () => fine && !live, hold = c => kb() ? `Hold the ${c + 1} key` : `Hold track ${c + 1}`, fnk = () => kb() ? 'Hold the F key' : 'Hold Function';
+const any = (was, k) => [0, 1, 2, 3].some(c => patch.p[c * 12 + k] !== was.p[c * 12 + k]);
+const tapFn = () => kb() ? 'Tap the F key' : opt.lock && !live ? 'Push Function two times' : 'Tap Function';
+const TIPS = [                               /* name, text, done when, possible when */
+  ['play', () => kb() ? 'Push Play, or the Space bar.' : 'Push Play.', () => last && last[0]],
+  ['chord', () => `${hold(1)} and move fader 2. The chord type changes.`, was => any(was, CH)],
+  ['dir', () => `${hold(2)} and push the rocker down${kb() ? ' (arrow key)' : ''}. The arpeggio goes down.`, was => any(was, DIR)],
+  ['type', () => `${hold(2)} and push the rocker down again${kb() ? ' (arrow key)' : ''}. You get the next arpeggio type.`, was => any(was, SHP) || any(was, RT)],
+  ['mode', () => `${hold(2)} and tap Function${kb() ? ' (F)' : ''}. You get random, then a full chord.`, was => any(was, MOD)],
+  ['shuffle', () => `Hold nothing and push the rocker two times, fast${kb() ? ' (arrow key)' : ''}. All arpeggios get a new type.`, was => shuf > was.t, () => kinds.some(Boolean)],
+  ['undo', () => `${fnk()} and tap ${kb() ? 'the minus key' : 'minus'}. This takes back your last change.`, was => undone > was.t, () => last && last[13] & 255],
+  ['save', () => `${tapFn()}. Then hold ${kb() ? 'the 1 key' : 'track 1'} until the side lights are full. Your song is saved.`, was => savedAt > was.t],
+  ['tap', () => `${tapFn()}, then push Play. Now tap a rhythm on a track button.`, was => patch.r.some((v, c) => v !== was.r[c])],
+  ['turn', () => `${fnk()} and tap Play${kb() ? ' (Space)' : ''}. The channels play in turn.`, was => patch.g[6] !== was.g[6]],
+  ['blind', 'Now try Blind test. The SP-1 has no screen.', () => opt.blind]
+];
+const OLD = ['play', 'chord', 'dir', 'type', 'mode', 'turn', 'blind'];   /* the order in test version 1, to read saved progress */
+let mark = null;
+function tips() {
+  const t = TIPS.find(t => !opt.done.includes(t[0]) && (!t[3] || t[3]())), e = $('tip');
+  if (e.hidden !== !t) { e.hidden = !t; size(); }
+  if (!t) return;
+  put(e.firstElementChild, typeof t[1] === 'function' ? t[1]() : t[1]); if (!mark || mark.id !== t[0]) mark = { id: t[0], t: tick, p: [...patch.p], g: [...patch.g], r: [...patch.r] };
+  if (t[2](mark)) { opt.done.push(t[0]); mark = null; }
+}
+$('tip').querySelector('button').onclick = () => { opt.done = TIPS.map(t => t[0]); keep(); };
+
+/* ---------- a shuffle, an undo or a redo: say for a moment what changed ---------- */
+let tick = 0, shuf = -1e9, undone = -1e9, news = '', newsT = -1e9, kinds = ['', '', '', ''], asked = null;
+const note = t => { news = t; newsT = tick; };
+const WHAT = { [ROOT]: 'root note', [OCT]: 'octave', [CH]: 'chord type', [RHY]: 'rhythm', [TONE]: 'tone', [SND]: 'sound', [MOD]: 'arpeggio', [DIR]: 'arpeggio', [SHP]: 'arpeggio', [RT]: 'arpeggio' };
+const SONG = ['tempo', 'swing', 'echo', 'space', 'key', '', 'order'];
+function diff(a, b) {
+  const m = {}; a.p.forEach((v, i) => { const w = WHAT[i % 12]; if (w && v !== b.p[i]) (m[w] = m[w] || new Set()).add((i / 12 | 0) + 1); });
+  a.r.forEach((v, c) => { if (v !== b.r[c] && (a.p[c * 12 + RHY] > 11 || b.p[c * 12 + RHY] > 11)) (m.rhythm = m.rhythm || new Set()).add(c + 1); });
+  return [...Object.entries(m).map(([w, c]) => `${w}, channel${c.size > 1 ? 's' : ''} ${[...c].join(' and ')}`), ...SONG.filter((w, i) => w && a.g[i] !== b.g[i])];
+}
+function step(b) {                           /* Function and minus or plus */
+  const w = b === 6 ? 'Undo' : 'Redo', n = !last ? 0 : b === 6 ? last[13] & 255 : last[13] >> 8;
+  if (n) asked = { w, t: performance.now(), p: [...patch.p], g: [...patch.g], r: [...patch.r] }; else note(`Nothing to ${w.toLowerCase()}`);
+}
+let seen = 0;                                /* what the synth reports: saved, a new song, a song for the next bar, an empty place */
+function changes() {
+  if (last[149] !== seen) {
+    seen = last[149]; const n = (seen & 15) + 1;
+    note([, `Saved as song ${n}`, `Song ${n}`, `Song ${n} starts at the next bar`, `Song ${n} is empty. Hold ${n} to save here`, `Song ${n} was not saved. Try again`][seen >> 4 & 15] || ''); if ((seen >> 4 & 15) === 1) savedAt = tick;
+  }
+  if (asked) { const d = diff(asked, patch); if (d.length) { note(`${asked.w}: ${d.length > 2 ? 'all settings' : d.join(', ')}`); if (asked.w === 'Undo') undone = tick; asked = null; } else if (tick - asked.t > 600) asked = null; }
+  const k = [0, 1, 2, 3].map(c => { const q = patch.p.slice(c * 12, c * 12 + 12); return q[MOD] === 0 ? '' : q[MOD] === 1 ? SHAPE[q[SHP]] : RTYPE[q[RT]]; });
+  if (tick - rocked < 500 && last[3] < 0 && !last[4] && k.join() !== kinds.join()) { shuf = tick; note('New types: ' + k.map((n, c) => n && `${c + 1} ${n}`).filter(Boolean).join(', ')); }
+  kinds = k;
+}
+
+/* ---------- the loop ---------- */
+let heard, stamp = 0, late = 0;
+function loop(now) {
+  requestAnimationFrame(loop); tick = now;
+  if (last) {
+    const t = ctx && !live ? ctx.currentTime - Math.min(.4, ctx.outputLatency || ctx.baseLatency || 0) : 1e9;
+    while (frames.length && frames[0].t <= t) heard = frames.shift().s;
+    if (send || live) { patch.p = [...last.subarray(24, 72)]; patch.g = [...last.subarray(72, 79)]; patch.r = [...last.subarray(150, 154)]; patch.s = [...last.subarray(154, 158)]; }
+    changes();
+    if (!last[0] && last[3] < 0) { const k = patch.p.filter((v, i) => [CH, RHY, MOD, DIR, SHP, RT].includes(i % 12)).concat(patch.r).join(); if (k !== lastPatch) { lastPatch = k; preview(); } }
+    paint(last, heard || last);
+  }
+  if (now - stamp > 1000) {
+    stamp = now; if (!live) keep();
+    if (send && !live) { const l = Math.min(.35, (ctx.outputLatency || ctx.baseLatency || .01) + .02); if (Math.abs(l - late) > .004) send(['late', late = l]); }   /* you tap to the sound that you hear, so the synth must know how late that is */
+  }
+}
+
+/* ---------- guide, starts, options ---------- */
+function say(t) { put($('said'), t); }
+function load(p) { liftAll(); patch = { p: [...p.p], g: [...p.g], r: [...p.r] }; phys = [...p.f]; [0, 1, 2, 3].forEach(cap); mark = null; if (send) send(['load', { ...patch, f: phys }, 1]); else if (page) { page.on(['load', { ...patch, f: phys }]); last = page.snap(); lastPatch = ''; } keep(); }
+function options() {
+  body.classList.toggle('blind', opt.blind); $('blind').setAttribute('aria-pressed', opt.blind); $('lock').setAttribute('aria-pressed', opt.lock);
+  document.querySelectorAll('[data-r]').forEach(e => e.setAttribute('aria-pressed', +e.dataset.r === opt.rule)); if (!opt.blind) size();
+}
+const guide = open => { $('guide').classList.toggle('open', open); $('open').setAttribute('aria-expanded', open); (open ? $('close') : $('open')).focus(); };
+$('open').onclick = () => { liftAll(); guide(true); }; $('close').onclick = () => guide(false);
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('guide').classList.contains('open')) guide(false); });
+$('blind').onclick = () => { opt.blind = !opt.blind; options(); keep(); };
+$('lock').onclick = () => { if (live) return; opt.lock = !opt.lock; if (!opt.lock) liftAll(); options(); keep(); };
+$('rule').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; if (live) return live.rule(+b.dataset.r); opt.rule = +b.dataset.r; if (send) send(['catch', opt.rule]); options(); keep(); };
+$('starts').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; if (live) live.play(patchOf(+b.dataset.s)); else load(patchOf(+b.dataset.s)); guide(false); };
+$('copy').onclick = async () => {
+  const P = c => patch.p.slice(c * 12, c * 12 + 12), G = patch.g, beat = c => P(c)[RHY] < 12 ? RHYTHM[P(c)[RHY]] : 'own ' + [...Array(16)].map((_, i) => patch.r[c] >> i & 1 ? 'x' : '.').join('');
+  const text = ['Stemless SP-1 settings', ...[0, 1, 2, 3].map(c => { const q = P(c); return `${c + 1}: ${SOUND[q[SND]]}, ${NOTE[q[ROOT]]}${q[OCT]} ${CHORDL[q[CH]]}, ${beat(c)}, ${q[MOD] === 0 ? 'chord' : q[MOD] === 1 ? 'arp ' + SHAPE[q[SHP]] : 'random ' + RTYPE[q[RT]]} ${q[DIR] > 0 ? 'up' : 'down'}, tone ${unit(q[TONE])}, level ${unit(q[VOL])}${q[MUTE] ? ', off' : ''}`; }),
+    `${G[0]} BPM, swing ${unit(G[1])}, echo ${unit(G[2])}, space ${unit(G[3])}, key ${sign(G[4])}, ${G[6] ? 'in turn' : 'together'}, fader rule ${opt.rule ? 'catch' : 'jump'}`, JSON.stringify({ p: patch.p, g: patch.g, r: patch.r, s: patch.s })].join('\n');
+  try { await navigator.clipboard.writeText(text); say('Copied.'); }
+  catch (e) { const a = document.createElement('textarea'); a.value = text; a.id = 'copytext'; a.setAttribute('aria-label', 'Settings to copy'); a.style.cssText = 'width:100%;height:150px;font:14px monospace'; if (!$('copytext')) $('copy').parentNode.after(a); $('copytext').value = text; $('copytext').select(); say('Copy the text below.'); }
+};
+if (fine) $('how').textContent = 'On a computer, hold a key and drag a fader. Keys: 1 to 4 are the track buttons, F is Function, Space is Play, the arrow keys are the rocker, minus and plus are the volume buttons. Or set Lock hold to on: a track button or Function then stays down until you push it again. To get the songs with Lock hold on, push Function two times.';
+const watch = new ResizeObserver(size); watch.observe(roll);
+
+/* ---------- start ---------- */
+for (const w = document.createTreeWalker($('guide'), 4); w.nextNode();) if (w.currentNode.data.includes('SP-1')) w.currentNode.data = w.currentNode.data.replace(/SP-1/g, 'SP-\u20601');   /* no new line inside SP-1 */
+function begin(d) {
+  let s = good(d) ? d : null; if (!s) try { const v = JSON.parse(localStorage.getItem('four-chord-1')); if (good(v)) s = v; } catch (e) {}
+  if (s) { patch = { p: s.p, g: s.g, r: nums(s.r, 4) ? s.r : [0, 0, 0, 0], s: nums(s.s, 4) ? s.s : undefined }; phys = s.f; if (s.o) opt = { ...opt, ...s.o }; if (!Array.isArray(opt.done) || !s.o?.done) opt.done = OLD.slice(0, s.o?.tip || 0); delete opt.tip; }
+  let k = d?.k; if (!k) try { k = JSON.parse(localStorage.getItem('four-chord-songs')); } catch (e) {}
+  if (Array.isArray(k)) songs = songs.map((v, n) => isSong(k[n]) ? k[n] : null);
+  remote();
+  [0, 1, 2, 3].forEach(cap); options();
+  WebAssembly.instantiate(wasm, {}).then(r => { page = wrapCore(r.instance.exports, 48000); page.on(['load', { ...patch, f: phys }]); if (!last) last = page.snap(); }).catch(() => say('This browser cannot start the synth.'));
+  requestAnimationFrame(loop);
+}
+/* ---------- a real SP-1 on the display: usb.js calls these, only on the website ---------- */
+let mine = null, was = 0, handsT = -1e9;     /* the page's own settings, for later; the buttons that were down */
+function hands() { if (tick - handsT > 4000) { handsT = tick; note('This is your real SP-1. Use its own buttons'); } }
+window.stemless = {
+  begin(l) {                                 /* l: info for the display, rule() and play() */
+    if (!live) { liftAll(); keep(); mine = { p: [...patch.p], g: [...patch.g], r: [...patch.r], s: patch.s && [...patch.s], f: [...phys] }; }
+    live = l; frames = []; heard = null; was = 0; asked = null; mark = null; ctx?.suspend().catch(() => {}); body.classList.add('live');
+  },
+  show(s, mask, pos) {                       /* 159 numbers as from the core; one bit for each button; faders 0 to 1 */
+    if (!live) return;
+    for (const b in keys) { const on = mask >> b & 1; if (on && !(was >> b & 1)) { if (b > 7) rocked = performance.now(); if ((b == 6 || b == 7) && mask >> FUNC & 1 && !(mask & 15)) step(+b); } cls(keys[b], 'down', !!on); }
+    was = mask; pos.forEach((v, f) => { if (v !== phys[f]) { phys[f] = v; cap(f); } });
+    if (!last?.real) seen = s[149];          /* what happened before we came is not news */
+    s.real = true; take(s, -1);
+  },
+  end() {
+    if (!live) return; live = null; body.classList.remove('live'); for (const b in keys) cls(keys[b], 'down', false);
+    frames = []; heard = null; const m = mine; patch = { p: m.p, g: m.g, r: m.r, s: m.s }; phys = m.f; [0, 1, 2, 3].forEach(cap); mark = null;
+    if (page) { page.on(['load', { ...patch, f: phys }]); last = page.snap(); seen = last[149]; lastPatch = ''; }
+    if (send) { send(['load', { ...patch, f: phys }]); ctx?.resume().catch(() => {}); }
+    options();
+  },
+  mine: () => live ? mine : { p: [...patch.p], g: [...patch.g], r: [...patch.r], s: patch.s && [...patch.s], f: [...phys] },
+  songs: () => songs,
+  keep(list) { list.forEach((v, n) => { if (v) { songs[n] = { ...v, t: Date.now() }; upload(n); } }); keepSongs(); if (send) send(['songs', songs]); },
+  ruleShown(r) { document.querySelectorAll('[data-r]').forEach(e => e.setAttribute('aria-pressed', +e.dataset.r === r)); }
+};
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ ...patch, f: phys, o: opt, k: songs }));
+if (hot?.ready) hot.ready(begin); else begin(hot?.data);
+}
+</script>
+</body>
+</html>

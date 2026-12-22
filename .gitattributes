@@ -1,0 +1,5 @@
+*.bin binary
+*.png binary
+web/core-wasm.js -diff
+docs/core-wasm.js -diff
+stemless-sp1.html -diff

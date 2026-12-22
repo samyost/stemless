@@ -1,0 +1,5 @@
+#!/bin/sh
+# two test groups at a time, each result in /tmp/dev_NAME.txt
+cd "$(dirname "$0")"; rm -f /tmp/dev_*.txt
+printf '%s\n' ${*:-usb store_full buttons watchdog songs broken usb_power updater headphones battery faders power} | xargs -P 2 -I N sh -c 'python3 device.py N > /tmp/dev_N.txt 2>&1; echo "exit $?" >> /tmp/dev_N.txt'
+echo done > /tmp/dev_all.txt
