@@ -2,7 +2,7 @@
    The version on claude.ai does not have this file, because a page there cannot use USB. */
 (() => {
 'use strict';
-const FW = { file: 'stemless-sp1.bin', version: '0.6.0', size: 120360, sha: 'b76e9fa1fdee4eda94502c182c0485dd7bf602843acc6676735435e3f3eb5e3b' };   /* site.sh writes these */
+const FW = { file: 'stemless-sp1.bin', version: '0.7.0', size: 133888, sha: '25e33923c798ac635044e0d126a5e0b64dbec46c9adea82dfa59a2f795fdc984' };   /* site.sh writes these */
 const UPDATER = { vendorId: 0x2367, productId: 0x1701 }, PLAYER = { vendorId: 0x1209, productId: 0x0004 };
 const page = window.stemless, sleep = ms => new Promise(r => setTimeout(r, ms)), le32 = v => [v & 255, v >>> 8 & 255, v >>> 16 & 255, v >>> 24];
 
@@ -130,7 +130,7 @@ class Player {
       for (let i = 0; i < 13; i++) s[i] = v.getInt8(2 + i);
       s[13] = u(15); s[14] = v.getInt8(17); s[15] = f[18]; for (let i = 0; i < 8; i++) s[16 + i] = f[19 + i];
       for (let i = 0; i < 5; i++) s[143 + i] = v.getInt8(27 + i);
-      s[148] = f[32]; s[149] = u(33); s[158] = f[35] & 15; const t = f[35] >> 4; s[163] = t && s[3] >= 0 ? s[3] + 1 | (t === 1 ? 4 : t === 2 ? 8 : 16 * (t - 2)) << 3 : 0;
+      s[148] = f[32]; s[149] = u(33); s[158] = f[35] & 15; const t = f[35] >> 4; s[163] = t ? (s[3] >= 0 ? s[3] : s[2]) + 1 | (t === 1 ? 4 : t === 2 ? 8 : 16 * (t - 2)) << 3 : 0;
       const o = new Int32Array(s); new Int8Array(o.buffer).set(this.notes, 79 * 4);
       this.now = { load: f[46], peak: f[47], mv: u(48), flags: f[50], gaps: u(51) };
       const m = this.news ? this.moves : undefined; this.news = false; this.state?.(o, u(36), many(38, 4, u).map(x => x / 1023), m);
@@ -138,7 +138,11 @@ class Player {
   }
 }
 const words = q => { const a = [...q.p, ...q.g, -1, 0, ...(q.s || [1, 2, 3, 4]), ...(q.r || [0, 0, 0, 0])], b = new Uint8Array(130), v = new DataView(b.buffer); a.forEach((x, i) => v.setUint16(2 * i, x & 65535, true)); return b; };
-const noLoops = me => /^\S+ 0\.[0-5]\./.test(me.name || ''), OLD = 'This SP-1 has an old version that cannot repeat what you do. Load version ' + FW.version + ' first.';
+const before = (me, n) => { const m = /^\S+ 0\.(\d+)\./.exec(me.name || ''); return !!m && +m[1] < n; };
+const tooOld = (me, q) => {                  /* the loops came with version 0.6, and the drums with 0.7 */
+  const no = q?.p.some((x, i) => i % 12 === 5 && x === 8) && before(me, 7) ? 'does not have drums' : q?.m && before(me, 6) ? 'cannot repeat what you do' : '';
+  return no && `This SP-1 has an old version that ${no}. Load version ${FW.version} first.`;
+};
 async function sendSong(me, to, q) {         /* to: 0 to 3 = this song, 4 = play it now. First the loops, if it has some. Before version 0.6, the SP-1 does not know them */
   const m = Array.isArray(q.m) && q.m.length >= 20 && q.m.length <= 198 ? q.m : [], n = Math.ceil(m.length / 66);
   for (let k = 0; k < n; k++) { const b = new Uint8Array(132), v = new DataView(b.buffer); m.slice(66 * k, 66 * k + 66).forEach((x, i) => v.setUint16(2 * i, x & 65535, true)); await me.send('m', [to, k, n, ...b]); }
@@ -178,11 +182,11 @@ const box = document.createElement('section'); box.id = 'sp1'; box.innerHTML = `
   <p>This is an early version. It runs on a real SP-1, but only one person has tested it until now.</p>
   <ol id="uSteps">
     <li>Take the USB cable out of the SP-1.</li>
-    <li>Hold track 1 and track 4. Keep them down and connect the SP-1 to this computer with the USB cable.</li>
+    <li>Hold track 1 and track 4. Keep them down and connect the SP-1 to this ${android ? 'phone' : 'computer'} with the USB cable.</li>
     <li>Push the button below and choose the SP-1 from the list. Then let go of track 1 and track 4.</li>
   </ol>
   <label><input type="checkbox" id="uYes"><span>I know that the original firmware cannot come back.</span></label>
-  <button type="button" class="do" id="uFlash" disabled>Load version 0.6.0</button>
+  <button type="button" class="do" id="uFlash" disabled>Load version 0.7.0</button>
   <div class="bar" id="uBar" hidden><i></i></div>
   <p id="uSaid" role="status"></p>
   <p id="uAlways">These steps always work, also when a firmware is broken. The updater is in a part of the memory that this page cannot change. <button type="button" id="uOther" style="text-decoration:underline">Load a different file</button> or <a id="uSave" href="${FW.file}" download="${FW.file}" style="color:inherit">download this one</a>.</p>
@@ -208,7 +212,7 @@ const box = document.createElement('section'); box.id = 'sp1'; box.innerHTML = `
 </details>`.replace(/SP-1(?!\.)/g, 'SP-\u20601');
 document.querySelector('#guide header').after(box);
 const $ = id => document.getElementById(id), put = (id, t) => { t = t.replace(/SP-1/g, 'SP-\u20601'); if ($(id).textContent !== t) $(id).textContent = t; };   /* no new line inside SP-1 */
-const NOT = 'Not connected.', nousb = 'This browser cannot use the USB cable. Open this page in Chrome or Edge on a computer.';
+const NOT = 'Not connected.', nousb = 'This browser cannot use the USB cable. Open this page in Chrome or Edge on a computer, or in Chrome on an Android phone.';
 let sp1 = null, busy = false, mv = 0, sure = null, told = 0;
 
 function battery(m) { const c = [[3300, 0], [3500, 5], [3620, 10], [3700, 20], [3740, 30], [3780, 40], [3820, 50], [3880, 60], [3950, 70], [4000, 80], [4100, 90], [4180, 100]]; if (m <= 3300) return 0; const i = c.findIndex(x => m < x[0]); return i < 0 ? 100 : Math.round(c[i - 1][1] + (m - c[i - 1][0]) * (c[i][1] - c[i - 1][1]) / (c[i][0] - c[i - 1][0])); }
@@ -220,7 +224,7 @@ async function connect(link, quiet) {
   if (busy || sp1) return; busy = true; $('uGo').disabled = true; put('uState', 'The page connects.');
   const me = new Player(link);
   try {
-    await me.start(); sp1 = me; const info = { info: 'Your SP-1', rule: r => me.send('r', [r]), play: q => { sendSong(me, 4, q); return q.m && noLoops(me) ? 'This SP-1 cannot play the loops. Load the new version' : ''; } };
+    await me.start(); sp1 = me; const info = { info: 'Your SP-1', rule: r => me.send('r', [r]), play: q => { sendSong(me, 4, q); return tooOld(me, q) && 'This SP-1 has an old version. Load the new one first'; } };
     page.begin(info);
     me.changed = songsShown; me.state = (s, mask, pos, m) => {
       page.show(s, mask, pos, m); const n = me.now; mv = mv ? mv + (n.mv - mv) * .05 : n.mv;
@@ -283,12 +287,12 @@ function ask(q, text) { sure = q; $('uSure').hidden = !q; if (q) { put('uDid', '
 async function write(q) { for (let n = 0; n < 4; n++) if (q[n]) { await sendSong(sp1, n, q[n]); await sleep(120); } await sp1.send('h'); }
 function toSp1(q, from) {
   const all = places(q); if (!all.length) return put('uDid', `${from} has no songs.`);
-  const hit = all.filter(n => sp1.songs[n - 1]); const go = async () => { await write(q); put('uDid', `${all.length > 1 ? 'Songs' : 'Song'} ${list(all)} ${all.length > 1 ? 'are' : 'is'} now on the SP-1.` + (q.some(v => v?.m) && noLoops(sp1) ? ' ' + OLD : '')); };
+  const hit = all.filter(n => sp1.songs[n - 1]); const go = async () => { await write(q); put('uDid', `${all.length > 1 ? 'Songs' : 'Song'} ${list(all)} ${all.length > 1 ? 'are' : 'is'} now on the SP-1.` + (t => t && ' ' + t)(q.map(v => tooOld(sp1, v)).find(Boolean) || '')); };
   if (hit.length) ask(go, `This replaces ${hit.length > 1 ? 'songs' : 'song'} ${list(hit)} on the SP-1.`); else go();
 }
 const isSong = v => v && [['p', 48], ['g', 7], ['s', 4], ['r', 4]].every(([k, n]) => Array.isArray(v[k]) && v[k].length === n && v[k].every(Number.isFinite));
 const DO = {
-  play() { sendSong(sp1, 4, page.mine()); put('uDid', page.mine().m && noLoops(sp1) ? OLD : 'The SP-1 plays the settings of this page. To take it back: hold Function and tap minus.'); },
+  play() { sendSong(sp1, 4, page.mine()); put('uDid', tooOld(sp1, page.mine()) || 'The SP-1 plays the settings of this page. To take it back: hold Function and tap minus.'); },
   send() { toSp1(page.songs().map(v => isSong(v) ? v : null), 'This page'); },
   get() {
     const all = places(sp1.songs); if (!all.length) return put('uDid', 'The SP-1 has no songs.'); const songs = sp1.songs.map(v => v && { ...v }), hit = all.filter(n => page.songs()[n - 1]);

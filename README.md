@@ -2,7 +2,7 @@
 
 A synth firmware for the Teenage Engineering SP-1. The SP-1 is a stem player, but Stemless needs no stems: the SP-1 makes all sound itself.
 
-Each of the four channels has a root note, a chord type, a rhythm, a sound and an arpeggio. What you do with the faders can become a loop, so a song can have chord changes and melodies.
+Each of the four channels has a root note, a chord type, a rhythm, a sound and an arpeggio. What you do with the faders can become a loop, so a song can have chord changes and melodies. A channel can also be a drum kit: you tap a beat with the four track buttons, and it repeats.
 
 **[Play it in your browser](https://samyost.github.io/stemless/)**, without an SP-1. The same page loads the firmware into an SP-1 and shows live what you do on it.
 
@@ -14,7 +14,7 @@ Each of the four channels has a root note, a chord type, a rhythm, a sound and a
 
 ## Load it
 
-1. Open [the page](https://samyost.github.io/stemless/) in Chrome or Edge on a computer. Without internet, the file `stemless-sp1.html` does the same.
+1. Open [the page](https://samyost.github.io/stemless/) in Chrome or Edge on a computer. Without internet, the file `stemless-sp1.html` does the same. Chrome on an Android phone can do it too, but only a simulated phone has tested that until now.
 2. Take the USB cable out of the SP-1. Hold track 1 and track 4, and connect the cable to the computer.
 3. Open **Put the firmware on your SP-1**, set the check mark, push the button, and choose the SP-1 from the list. It takes about ten seconds.
 
@@ -40,7 +40,7 @@ After the start, the side lights show the battery for one second. The levels are
 | Track buttons | Tap: on or off. Two fast pushes, and the second one stays down: record a loop | | Next sound |
 | Rocker | Two fast pushes: new arpeggio types | Arpeggio up or down; again: next type | Key up or down |
 | Minus, plus | Volume | Octave | Undo, redo |
-| Function | Tap: the four songs, and tap a rhythm | Chord, arpeggio, random | |
+| Function | Tap: the four songs, a rhythm, drums, and recording | Chord, arpeggio, random | |
 | Play | Start or stop | | Channels together, or in turn |
 
 ### Loops
@@ -50,6 +50,20 @@ After the start, the side lights show the battery for one second. The levels are
 3. Let go. The channel repeats what you did, in time with the beat.
 
 A loop has one beat, half a bar, or 1 to 8 bars. The nearest length counts. Quick moves go to the beat, and slow slides stay as they were. Each fader has its own loop. To end a loop, hold the button as usual and move that fader, or use undo. Songs keep their loops.
+
+To record without a button to hold: tap the track, tap Function, and push the rocker down. Your first move of a fader starts the recording. Push Play, and it repeats.
+
+### Drums
+
+1. Tap the track that you want to use. The drums replace its sound.
+2. Tap Function, then push the rocker up. The four track buttons are now kick, snare, hat and clap.
+3. Tap a beat. If the sound is stopped, your first tap starts it.
+4. Push Play. The beat repeats, and each new tap adds a hit.
+5. Push Play again when you are done.
+
+The hits go to 16th steps. When you tap faster than that, they go to 32nds or triplets. Hold a drum, and it rolls until you let go: 8ths, 16ths, triplets or 32nds. Push the rocker while you hold it to change the speed.
+
+There are four kits (deep, punch, 80s, metal) and twelve ready beats. While you drum, the rocker up takes the next kit, and the rocker down starts a new beat. When you hold the track button, the faders are tuning, kit, beat and tone.
 
 The guide on the page has all details.
 
@@ -76,7 +90,7 @@ firmware/build.sh         # needs Zephyr 4.3.1 and its SDK 0.17.4; see the top o
 | Address | Use |
 |---|---|
 | `0x00000` to `0x1FFFF` | The updater of the SP-1. Never written. |
-| `0x20000` to `0xFCFFF` | This firmware (about 120 KB). |
+| `0x20000` to `0xFCFFF` | This firmware (about 130 KB). |
 | `0xFD000` to `0xFEFFF` | The songs and the last settings. They stay there when you load a new version. |
 | `0xFF000` to `0xFFFFF` | Belongs to the updater. Never written. |
 

@@ -30,7 +30,7 @@
 #include <stdint.h>
 
 #define SL_NAME		"Stemless"
-#define SL_VERSION	"0.6.0"
+#define SL_VERSION	"0.7.0"
 
 struct link_info {		/* from the control loop */
 	uint16_t pos[4];	/* faders, 0..1023 */

@@ -75,7 +75,8 @@ typedef struct {
   float cut, cutEnv, cutAtk, cutDec, res;     /* octaves from 1 kHz, octaves, s, s, 0..1 */
   float gate, cho, echo, level;               /* part of the step, chorus send, echo send */
 } Sound;
-#define NS 8
+#define NS 9
+#define DRUMS 8                              /* the last sound is four sounds */
 static const Sound SND[NS] = {
   /* Bass    */ { 0, W_SAW,   0, 0, 0, 0,          .003f, .60f, .55f, .08f,  -1.0f, 1.9f, .002f, .16f, .22f,  .86f, 0.f,  0.f,  1.05f },
   /* Pluck   */ { 0, W_SAW,   0, 0, 0, 0,          .0015f,.62f, 0.f,  .26f,  -1.0f, 3.1f, .001f, .13f, .28f,  .80f, 0.f,  .36f, 1.38f },
@@ -85,6 +86,37 @@ static const Sound SND[NS] = {
   /* Strings */ { 0, W_SAW,   0, 0, 0, 0,          .160f, .80f, .86f, .75f,   1.0f, .5f,  .120f, .70f, .05f, 1.02f, .95f, 0.f,  .39f },
   /* Brass   */ { 0, W_SAW,   0, 0, 0, 0,          .018f, .60f, .60f, .14f,  -.70f, 2.5f, .030f, .30f, .12f,  .84f, .30f, 0.f,  .76f },
   /* Chip    */ { 0, W_PULSE, 0, 0, 0, 0,          .001f, .30f, .30f, .05f,   2.6f, 0.f,  .001f, .20f, 0.f,   .70f, 0.f,  .28f, 1.15f },
+  /* Drums   */ { 0, W_SAW,   0, 0, 0, 0,          .001f, .30f, 0.f,  .08f,   3.75f,0.f,  .001f, .20f, 0.f,   .90f, 0.f,  .07f, 1.25f },
+};
+
+/* ---------- drums: kick, snare, hat and clap, made from sine waves and noise ---------- */
+enum { D_KICK, D_SNARE, D_HAT, D_CLAP };
+typedef struct {
+  float kFall, kFallT, kLen, kKnock, kKnockT, kLoud;     /* kick: it falls so many octaves in so many s; its length, s to -26 dB; overtones, and how fast most of them go away */
+  float sHz, sFall, sBody, sBodyT, sNoise, sNoiseT, sCut; /* snare: a tone that falls, and noise */
+  float hCut, hLen, hLoud;                               /* hat: high noise */
+  float cHz, cRes, cLen, cLoud;                          /* clap: noise with one main tone, four times very fast */
+} Kit;
+#define NK 4                                 /* a drum channel has no chords, so its fader 2 takes the kit: three positions for each */
+static const Kit KIT[NK] = {
+  /* Deep     */ { 1.5f, .026f, .60f, .17f, .0050f, .95f,   182.f, .35f, .42f, .085f,.80f, .15f, 1700.f,   7600.f, .055f, .70f,   1050.f, .55f, .20f, 1.0f },
+  /* Punch    */ { 2.0f, .034f, .34f, .24f, .0045f, .95f,   205.f, .60f, .42f, .095f,.84f, .20f, 2000.f,   7000.f, .080f, .68f,   1250.f, .55f, .24f, .98f },
+  /* 80s      */ { 2.5f, .055f, .38f, .22f, .0060f, .92f,   176.f, 1.2f, .42f, .13f, .80f, .34f, 1500.f,   6200.f, .070f, .68f,    980.f, .50f, .36f, 1.02f },
+  /* Metal    */ { 2.2f, .030f, .24f, .60f, .0100f, .80f,   330.f, .90f, .34f, .07f, .86f, .13f, 2800.f,   8600.f, .036f, .82f,   2300.f, .78f, .12f, .74f },
+};
+static const uint16_t BEATS[12][4] = {                                                 /* ready beats, few hits to many. Bit 0 = step 1 */
+  /* Bar     */ { 0x0001, 0x0000, 0x0000, 0x0000 },
+  /* Half    */ { 0x0101, 0x0000, 0x0000, 0x0000 },
+  /* Slow    */ { 0x0001, 0x0100, 0x1111, 0x0000 },
+  /* Offbeat */ { 0x1111, 0x0000, 0x4444, 0x0000 },
+  /* Four    */ { 0x1111, 0x1010, 0x0000, 0x0000 },
+  /* Club    */ { 0x1111, 0x1010, 0x4444, 0x0000 },
+  /* Motor   */ { 0x1111, 0x1010, 0x5555, 0x0000 },
+  /* Rock    */ { 0x0501, 0x1010, 0x5555, 0x0000 },
+  /* Broken  */ { 0x0441, 0x1010, 0x5555, 0x0000 },
+  /* Electro */ { 0x2449, 0x1010, 0x5D5D, 0x1000 },
+  /* Gallop  */ { 0x4949, 0x1010, 0xDDDD, 0x0000 },
+  /* 16th    */ { 0x1111, 0x9010, 0xFFFF, 0x1010 }
 };
 
 /* ---------- chords, rhythms ---------- */
@@ -106,6 +138,7 @@ typedef struct {
   uint8_t rr, tn, on, sideLv, pend, man, chordHit;
   uint8_t tone[8], order[16], olen; int8_t ap, last;
   uint32_t idle; uint16_t seed;
+  uint8_t drum; float len[8], nz[6];                     /* drums: how fast each part gets silent; the memory of three noise filters */
 } Chan;
 static Chan  C[CH];
 static int32_t P[CH][NP];                    /* what the user has set */
@@ -113,15 +146,17 @@ static int32_t G[NG];
 static int8_t  hist[CH][16][4] __attribute__((aligned(4)));              /* notes played at each step, semitones above the root (or above the lowest root of a loop), -1 = none */
 static struct { uint8_t down, used; uint32_t t, rep; } B[NB];
 static uint32_t now, stepPh, stepInc, swingThr, barTill, sweepT;
-static int  playing, step, fired, heldT = -1, func, sel, catchMode, barVal, barMax, nTab, nFm, turn, sweepD;
+static int  playing, step, fired, partly, heldT = -1, func, sel, catchMode, barVal, barMax, nTab, nFm, turn, sweepD;
 static float fpos[4] = { .8f, .8f, .8f, .8f }, anchor[4], master, echoS, spaceS;
 static uint8_t live[4];
 static uint8_t led[8];                       /* 0-3 track, 4-7 side (4 = lowest) */
 static uint16_t own[CH];                     /* tapped rhythms, one bit for each step, 0 = none */
 static uint32_t stepAbs, hitAt[CH], tapAt[CH];   /* steps since the start; the last step that sounded, and the last that was tapped */
-static int   rec, recNew, hs = -1;           /* tapping is on; the channels with no tap yet; the step for a tapped note */
+static int   recNew, hs = -1;                /* the channels with no tap yet; the step for a tapped note */
 static float tapLate;                        /* how late the player hears the sound, s (the host sets it) */
 static int   ease;                           /* the processor is late (the host sets it): 1 = old notes end sooner, 2 and 3 = a chord has one or two notes fewer */
+static int   rec;                            /* 0 = off, 1 = tap a rhythm, 2 = drum the first pass, 3 = add drums to a beat */
+static int   latch;                          /* the faders of one channel are recorded without a button: 1 = it waits for the first move, 2 = it records */
 static int   menu, used, song = -1, nextSong = -1, events;   /* the song buttons are open; the filled places; this song; the song for the next bar */
 static uint16_t rhythm(int c) { int r = P[c][P_RHYTHM]; return r < OWN ? RHY[r] : own[c] ? own[c] : RHY[4]; }
 
@@ -193,7 +228,20 @@ static void note_on(int c, int i, int semi, float vel, uint32_t gate) {
 static void release(int c) { for (int i = 0; i < NV; i++) if (C[c].v[i].stage) C[c].v[i].stage = 3; }
 static const float NGAIN[5] = { 0, 1.f, .78f, .64f, .56f };
 static int above(int c);
+static float padFlash[NV];                   /* the lights of the four drums */
+static void drum_hit(int c, int mask, float vel, int part) {   /* mask: one bit for each drum. part: 0 = on the step, 1 and 3 = one third and two thirds later, 2 = in the middle */
+  Chan *k = &C[c]; int8_t *h = hist[c][hs >= 0 ? hs : step];
+  if (hs < 0) h[0] = h[1] = h[2] = h[3] = -1;
+  for (int d = 0; d < NV; d++) if (mask >> d & 1) {
+    Voice *v = &k->v[d]; v->stage = 1; v->vel = d == D_HAT ? vel : .7f + .3f * vel; v->fenv = v->idx = 1.f; v->gate = 0; v->ph = 0;
+    h[d] = (int8_t)((h[d] < 0 ? 0 : h[d] & 15) | 1 << part); padFlash[d] = 1.f; k->sideLv = (uint8_t)d;   /* for the display: one bit for each part of the step */
+  }
+  if (mask) { k->flash = 1.f; k->sideFlash = 1.f; }
+  k->pend = 0; k->chordHit = 0;
+}
+static void hist_off(int c) { for (int s = 0; s < 16; s++) for (int v = 0; v < NV; v++) hist[c][s][v] = -1; }
 static void trig(int c, float vel, uint32_t gate) {
+  if (P[c][P_SOUND] == DRUMS) { drum_hit(c, 1 << D_KICK, vel, 0); return; }
   Chan *k = &C[c]; int8_t *h = hist[c][hs >= 0 ? hs : step]; const int up = above(c);
   h[0] = h[1] = h[2] = h[3] = -1;
   if (P[c][P_MODE] == M_CHORD) {
@@ -215,6 +263,7 @@ static int gated(int c) { for (int i = 0; i < NV; i++) if (C[c].v[i].stage == 1 
 static float loud(int c) { float m = 0; for (int i = 0; i < NV; i++) { float a = C[c].v[i].amp * C[c].v[i].vel; if (a > m) m = a; } return m; }
 static void edited(int c, int retrig) {      /* a change must be heard now, and in time */
   Chan *k = &C[c];
+  if (P[c][P_SOUND] == DRUMS) return;        /* the next hit has the change */
   if (P[c][P_MODE] == M_CHORD && gated(c) && !retrig) {
     int ch = P[c][P_CHORD], n = CHN[ch]; uint32_t g = 0; float vel = .5f;
     for (int i = 0; i < NV; i++) if (k->v[i].stage && k->v[i].stage < 3) { g = k->v[i].gate; vel = k->v[i].vel; }
@@ -241,34 +290,71 @@ static void next_turn(int first) {
 }
 static float accent(int s) { return !(s & 3) ? 1.f : (s & 1) ? .70f : .84f; }
 static void go_song(int n);
+static int beat(int c, int s, int part);
+static int      drumC;                       /* the channel that a person drums on */
+static int      drumGo, rollD;               /* the first pass has begun; the drums that roll now */
+static void     drum_clear(void);
+static struct { int at; uint8_t d; } just[8]; /* the last taps: the place (step * 4 + part) and the drum. The beat does not play them a second time */
+static uint32_t loopBase;                    /* the step where all loops begin: at Play, and at a new song */
+static int tapped(int c, int part) {         /* the drums that the person has just played himself */
+  int m = 0; if (rec > 1 && c == drumC) for (int i = 0; i < 8; i++) if (just[i].at == (int)(stepAbs - loopBase) * 4 + part) m |= 1 << just[i].d;
+  return m;
+}
+static int roll(int c, int part);
 static void fire(int s) {
   if (playing && s == 0 && nextSong >= 0) go_song(nextSong);
   if (playing && G[G_TURN] && s == 0) { if (turn < 0) next_turn(1); else next_turn(0); }
   for (int c = 0; c < CH; c++) {
     Chan *k = &C[c];
-    int hit = rhythm(c) >> s & 1, solo = !playing;
+    const int dr = P[c][P_SOUND] == DRUMS; int hit = dr ? beat(c, s, 0) | roll(c, 0) : rhythm(c) >> s & 1, solo = !playing;
+    const int mine = dr ? tapped(c, 0) : 0; hit &= ~mine;
     if (playing && hitAt[c] == stepAbs) { k->pend = 0; continue; }   /* the user has just tapped this step */
     if (solo ? !k->man : ((P[c][P_MUTE] || (G[G_TURN] && c != turn)) && !(k->pend && heldT == c))) { if (!k->man) k->pend = 0; if (!solo) hist[c][s][0] = hist[c][s][1] = hist[c][s][2] = hist[c][s][3] = -1; continue; }
-    if (hit || k->pend) { trig(c, accent(s), gate_for(c, s)); hitAt[c] = stepAbs; }
+    if (dr) { if (mine) hs = s; drum_hit(c, hit, accent(s), 0); hs = -1; hitAt[c] = stepAbs; }
+    else if (hit || k->pend) { trig(c, accent(s), gate_for(c, s)); hitAt[c] = stepAbs; }
     else hist[c][s][0] = hist[c][s][1] = hist[c][s][2] = hist[c][s][3] = -1;
+  }
+}
+static uint32_t part_ph(int part) { return part == 1 ? 0x55555555u : part == 2 ? 0x80000000u + swingThr / 2 : 0xAAAAAAAAu; }   /* swing also moves the 32nds; triplets stay */
+static void fire_part(int part) {            /* the hits of a tapped beat that are between two steps */
+  for (int c = 0; c < CH; c++) {
+    if (P[c][P_SOUND] != DRUMS || (!playing ? !C[c].man : P[c][P_MUTE] || (G[G_TURN] && c != turn))) continue;
+    int hit = (beat(c, step, part) | roll(c, part)) & ~tapped(c, part); if (hit) { hs = step; drum_hit(c, hit, part == 2 ? .62f : .76f, part); hs = -1; }
   }
 }
 
 /* ---------- loops: what a person did with a channel, again and again ----------
    Each channel has four lanes, one for each fader: pitch (octave and root note), chord type, rhythm, tone.
    A loop has 4 to 128 steps. All changes of a song are in one list: channel 1 first, and each channel in the order of time.
-   A value stays until the next change. Only the tone goes in a straight line from one change to the next. */
+   A value stays until the next change. Only the tone goes in a straight line from one change to the next.
+   The rhythm lane can hold a beat instead: then its values are BEAT + 16 * the part of the step + one bit for each drum, and they count for that moment only. */
 enum { L_PITCH, L_TYPE, L_RHY, L_TONE, NL };
 #define NEV 178                              /* changes in one song */
 typedef struct { int16_t len[CH][NL], n[CH]; uint16_t e[NEV]; } Moves;   /* len: steps, 0 = no loop. e: step * 512 + lane * 128 + value; for the tone, 1 is 8 of 1000 */
 static Moves    mv;
-static uint32_t loopBase;                    /* the step where all loops begin: at Play, and at a new song */
 static int      loopNew, moved;              /* the loops go to a new place now; counts the changes of mv */
 static int      take = -1, touched;          /* the channel that a person performs now, and the lanes that moved */
 static float    toneF[CH], toneD[CH]; static int toneN[CH];
 static float steps(float s) { return s * (float)G[G_BPM] * (1.f / 15.f); }                   /* seconds to steps */
-static int loop_has(int c, int l) { return mv.len[c][l] && !(c == take && touched >> l & 1); }   /* a loop moves this lane, and not a person */
+#define BEAT 64
 static uint16_t *loop_of(int c) { uint16_t *e = mv.e; for (int k = 0; k < c; k++) e += mv.n[k]; return e; }
+static int beat_own(int c) {                 /* does this channel have a beat that a person tapped? */
+  const uint16_t *e = loop_of(c); if (!mv.len[c][L_RHY]) return 0;
+  for (int i = 0; i < mv.n[c]; i++) if ((e[i] >> 7 & 3) == L_RHY) return (e[i] & 127) > BEAT;
+  return 0;
+}
+static int hits_at(int c, int p, int part) { /* the drums of a tapped beat at step p of its loop */
+  const uint16_t *e = loop_of(c); for (int i = 0; i < mv.n[c]; i++) if ((e[i] >> 7 & 3) == L_RHY && e[i] >> 9 == p && (e[i] >> 4 & 3) == part) return e[i] & 15;
+  return 0;
+}
+static int beat(int c, int s, int part) {    /* the drums of this moment */
+  int r = P[c][P_RHYTHM], m = 0;
+  if (rec == 2 && c == drumC) return 0;      /* the first pass: only what the person plays */
+  if (r < OWN) { if (!part) for (int d = 0; d < NV; d++) m |= (BEATS[r][d] >> s & 1) << d; return m; }
+  if (!beat_own(c)) return part ? 0 : own[c] >> s & 1;   /* a tapped rhythm is for the kick */
+  int len = mv.len[c][L_RHY]; return hits_at(c, ((int)(stepAbs - loopBase) % len + len) % len, part);
+}
+static int loop_has(int c, int l) { return mv.len[c][l] && !(c == take && touched >> l & 1) && !(l == L_RHY && beat_own(c)); }   /* a loop moves this lane, and not a person */
 static int lane_get(int c, int l) {
   const int32_t *p = P[c];
   return l == L_PITCH ? (int)(p[P_OCT] - 1) * 12 + (int)p[P_ROOT] : l == L_TYPE ? (int)p[P_CHORD] : l == L_RHY ? (int)p[P_RHYTHM] : (int)(p[P_TONE] + 4) / 8;
@@ -325,7 +411,11 @@ static void moves_fix(Moves *m) {            /* numbers from outside: if somethi
   if (t > NEV) bad = 1;
   for (int c = 0; c < CH && !bad; c++) {
     int has = 0, at = 0;
-    for (int end = i + m->n[c]; i < end; i++) { int l = m->e[i] >> 7 & 3, s = m->e[i] >> 9; has |= 1 << l; if (s < at || s >= m->len[c][l] || (m->e[i] & 127) > top[l]) bad = 1; at = s; }
+    for (int end = i + m->n[c]; i < end; i++) {
+      int l = m->e[i] >> 7 & 3, s = m->e[i] >> 9, v = m->e[i] & 127, hit = l == L_RHY && v > BEAT && v & 15;
+      has |= 1 << l | (l == L_RHY ? hit ? 16 : 32 : 0); if (s < at || s >= m->len[c][l] || (v > top[l] && !hit)) bad = 1; at = s;
+    }
+    if (has >> 4 == 3) bad = 1;              /* a beat and a rhythm do not mix */
     for (int l = 0; l < NL; l++) if (!(has >> l & 1)) m->len[c][l] = 0;
   }
   if (bad) { int16_t *a = &m->len[0][0]; for (unsigned k = 0; k < sizeof(Moves) / 2; k++) a[k] = 0; } else for (; i < NEV; i++) m->e[i] = 0;
@@ -337,7 +427,7 @@ static void sweep(int d) { sweepD = d; sweepT = now + blocks(.32f); barTill = no
 
 /* ---------- controls ---------- */
 static void layer_change(void) { for (int i = 0; i < 4; i++) { live[i] = 0; anchor[i] = fpos[i]; } }
-static void rewind_steps(void) { step = 0; stepPh = 0; fired = 0; stepAbs = loopBase = 1600; loopNew = 1; for (int c = 0; c < CH; c++) hitAt[c] = 0; }
+static void rewind_steps(void) { step = 0; stepPh = 0; fired = partly = 0; stepAbs = loopBase = 1600; loopNew = 1; for (int c = 0; c < CH; c++) hitAt[c] = 0; }
 static void start(void) { playing = 1; turn = -1; rewind_steps(); for (int c = 0; c < CH; c++) { C[c].man = 0; C[c].pend = 0; arp_reset(c); } }
 static void stop(void) { playing = 0; rec = 0; for (int c = 0; c < CH; c++) { release(c); C[c].man = 0; C[c].pend = 0; } if (nextSong >= 0) go_song(nextSong); }
 static void set_mode(int c, int m) { P[c][P_MODE] = m; if (m == M_RANDOM) reseed(c); build(c); arp_reset(c); edited(c, 1); }
@@ -381,7 +471,7 @@ static int same_loops(int c, const Moves *a, const Moves *b) {
   for (int k = 0; k < a->n[c]; k++) if (a->e[i + k] != b->e[j + k]) return 0;
   return 1;
 }
-static int looped(int c, int i) { int l = i == P_ROOT || i == P_OCT ? L_PITCH : i == P_CHORD ? L_TYPE : i == P_RHYTHM ? L_RHY : i == P_TONE ? L_TONE : -1; return l >= 0 && mv.len[c][l]; }
+static int looped(int c, int i) { int l = i == P_ROOT || i == P_OCT ? L_PITCH : i == P_CHORD ? L_TYPE : i == P_RHYTHM ? L_RHY : i == P_TONE ? L_TONE : -1; return l >= 0 && mv.len[c][l] && !(l == L_RHY && beat_own(c)); }
 static void restore(const Snap *s, int all) {
   int other = 0; for (int c = 0; c < CH; c++) if (!same_loops(c, &mv, &s->m)) other |= 1 << c;
   if (other) { copy_moves(&mv, &s->m); moved++; }
@@ -409,6 +499,7 @@ static void restore(const Snap *s, int all) {
     if (any) sel = c;
   }
   loops_now(); layer_change(); uKey = -1; recNew = 15;
+  if (rec > 1) { drum_clear(); rec = P[drumC][P_SOUND] == DRUMS ? 3 : 2; }
 }
 static void undo(void) {
   if (!uBack) return;
@@ -520,7 +611,8 @@ static uint32_t menuT;
 static int      pickT = -1, saves;
 static void event(int kind, int n) { events = ((events >> 8) + 1) << 8 | kind << 4 | n; }
 static void go_song(int n) {
-  int was = sel; nextSong = -1; uKey = -1; change(1);
+  int was = sel; nextSong = -1; uKey = -1; change(1); if (rec > 1) rec = 0;
+  if (latch) { latch = 0; heldT = -1; }
   for (int c = 0; c < CH; c++) release(c);
   restore(&slot[n], 1); song = n; sel = was; turn = -1;
   for (int c = 0; c < CH; c++) { C[c].pend = 0; arp_reset(c); }
@@ -567,8 +659,8 @@ static void take_start(int c) {
   for (int l = 0; l < NL; l++) { uint8_t v = (uint8_t)lane_get(c, l); grid[l][takeS & 127] = grid[l][(takeS + 1) & 127] = v; if (l < L_TONE) { Hand *h = &hand[l]; h->from = h->now = h->old = v; h->busy = 0; h->at = -1; h->end = -99.f; } }
 }
 static void lane_mine(int c, int l) {        /* the person moves this lane now: call it before the change */
-  if (c != take) { if (mv.len[c][l]) lane_off(c, l); return; }
-  if (touched >> l & 1) return;
+  if (c != take) { if (loop_has(c, l)) lane_off(c, l); return; }
+  if (touched >> l & 1 || (l == L_RHY && beat_own(c))) return;   /* a tapped beat stays at the top of fader 3 */
   if (mv.len[c][l]) for (int k = (int)(takeT + .5f); k <= takeS; k++) grid[l][k & 127] = (uint8_t)(l < L_TONE ? loop_at(c, l, k) : (loop_at(c, l, k) + 4) / 8);   /* the old loop, until now */
   touched |= 1 << l; toneN[c] = 0; if (l < L_TONE) hand[l].from = hand[l].now = (uint8_t)lane_get(c, l);
 }
@@ -586,6 +678,14 @@ static void settle(int l) {                  /* the value stays: find its step *
   if (at >= 0) for (k = at < (int)a ? at : (int)a; k <= takeS; k++) grid[l][k & 127] = k < at ? h->from : h->now;
   h->at = at < 0 ? (int)(b + .5f) : at; h->old = h->from; h->from = h->now; h->end = b;
 }
+static int near_len(float d) {               /* a beat, a half bar, or 1 to 8 bars */
+  int len = 4; for (int k = 8; k <= 128; k += k < 16 ? 8 : 16) if (absf(d - (float)k) < absf(d - (float)len)) len = k;
+  return len;
+}
+static int first_bar(int s0) {               /* the first loop of a song: Play starts at its beginning */
+  for (int k = 0; k < CH; k++) for (int l = 0; l < NL; l++) if (mv.len[k][l]) return 0;
+  int b = (s0 + 4) & ~15; loopBase += (uint32_t)b; return b;
+}
 static uint16_t  takeE[NEV]; static int takeN, takeMax, takeFull;
 static void take_add(int p, int l, int v) { if (takeN < takeMax) takeE[takeN++] = (uint16_t)(p << 9 | l << 7 | v); else takeFull = 1; }
 static int bend(const uint8_t *w, int len, int i, float tol) {   /* the tone: how far does a straight line from step i stay near the performance? */
@@ -602,11 +702,9 @@ static void take_end(void) {
   if (c < 0) return;
   for (int l = 0; l < L_TONE; l++) if (hand[l].busy) settle(l);
   take = -1; uKey = -1; if (!touched) return;
-  for (int k = 8; k <= 128; k += k < 16 ? 8 : 16) if (absf(d - (float)k) < absf(d - (float)len)) len = k;   /* a beat, a half bar, or 1 to 8 bars */
+  len = near_len(d);
   for (int k = (int)(takeT + .2f), best = -1, end = (int)(takeT + (len < 16 ? .14f * (float)len : 2.2f)); k <= end || best < 0; k++) if (strong(k) > best) { best = strong(k); s0 = k; }   /* the first step: near the push, and mostly a beat */
-  for (int k = 0; k < CH; k++) for (int l = 0; l < NL; l++) any |= mv.len[k][l];
-  if (!any) { bar0 = (s0 + 4) & ~15; loopBase += (uint32_t)bar0; }              /* the first loop of a song: Play starts at its beginning */
-  any = 0;
+  bar0 = first_bar(s0);
   for (int l = 0; l < NL; l++) {
     for (int i = 0; i < len; i++) { int s = s0 + i; w[l][(s - bar0 + len) % len] = s <= takeS ? grid[l][s & 127] : (uint8_t)lane_get(c, l); }
     diff[l] = 0; if (touched >> l & 1) for (int i = 1; i < len; i++) diff[l] |= w[l][i] != w[l][0];
@@ -630,10 +728,11 @@ static void take_end(void) {
   touched = 0; moved++; moves_fix(&mv); loopNew = 1; loops_now();
   if (any) { event(takeFull ? E_FULL : E_LOOP, c); sweep(1); }
 }
+static void latch_off(void);
 static void take_tick(void) {                /* in each block, while the clock runs */
   if (take < 0) return;
   float t = heard_t(); if (t < takeT) t = takeT;
-  if (t - takeT >= 128.f) { take_end(); takeOver = 1; return; }   /* 8 bars are the limit: from here the loop plays, also while the button is still down */
+  if (t - takeT >= 128.f) { latch_off(); takeOver = 1; return; }   /* 8 bars are the limit: from here the loop plays, also while the button is still down */
   int s = (int)t;
   while (takeS < s) { takeS++; takeHalf = 0; for (int l = 0; l < NL; l++) grid[l][takeS & 127] = (uint8_t)lane_get(take, l); }
   for (int l = 0; l < L_TONE; l++) {
@@ -646,13 +745,16 @@ static void take_tick(void) {                /* in each block, while the clock r
 }
 
 /* ---------- tap a rhythm: the nearest step gets a hit, and the steps since the last tap become empty. So a new try replaces the old one ---------- */
-static void pad(int c) {
-  float at = (float)stepPh * (1.f / 4294967296.f) - tapLate * (float)G[G_BPM] * (1.f / 15.f), sw = (float)G[G_SWING] * .0005f, best = 99.f; int j = 0;
+static uint32_t tap_step(void) {             /* the step that is nearest to the sound that the person hears now */
+  float at = (float)stepPh * (1.f / 4294967296.f) - steps(tapLate), sw = (float)G[G_SWING] * .0005f, best = 99.f; int j = 0;
   for (int i = -8; i < 2; i++) { float d = absf(at - (float)i - (((step + i) & 1) ? sw : 0.f)); if (d < best) { best = d; j = i; } }
-  uint32_t n = stepAbs + (uint32_t)j, gap = n - tapAt[c]; int s = (int)(n & 15);
+  return stepAbs + (uint32_t)j;
+}
+static void pad(int c) {
+  uint32_t n = tap_step(), gap = n - tapAt[c]; int s = (int)(n & 15);
   sel = c;
   if (recNew >> c & 1) {                     /* the first tap starts a new rhythm, and turns the channel on */
-    recNew &= ~(1 << c); uKey = -1; change(0); if (mv.len[c][L_RHY]) lane_off(c, L_RHY); own[c] = 0; P[c][P_RHYTHM] = OWN; P[c][P_MUTE] = 0; gap = 99;
+    recNew &= ~(1 << c); uKey = -1; change(0); if (loop_has(c, L_RHY)) lane_off(c, L_RHY); own[c] = 0; P[c][P_RHYTHM] = OWN; P[c][P_MUTE] = 0; gap = 99;
   }
   if (!gap) return;                          /* two taps on one step */
   if (gap < 16) for (uint32_t i = tapAt[c] + 1; i != n; i++) own[c] &= (uint16_t)~(1u << (i & 15));
@@ -661,14 +763,192 @@ static void pad(int c) {
   hs = s; trig(c, accent(s), gate_for(c, s)); hs = -1; hitAt[c] = n;
 }
 
+/* ---------- drum with four fingers: the track buttons are kick, snare, hat and clap of one channel ----------
+   First pass: Play closes the loop, and it gets the nearest length, one beat to 8 bars. Then the beat repeats, and each tap adds a hit to it.
+   Each quarter note has a grid: 16ths, or 32nds or triplets if the taps are faster than 16ths. A person does not choose it: the taps show it. */
+#define NTAP 256
+typedef struct { float t; int at; uint8_t d, add; } Tap;   /* when the person heard himself, in steps after loopBase; its place, step * 4 + part; the drum; 1 = the beat did not have this hit before */
+static Tap      tap[NTAP];                   /* the first pass; later: the present quarter note */
+static int      nTap, tapBeat, gridNow, gridWas;
+static uint32_t drumShow, drumT[NV];         /* until then the lights show which channel it is; the last tap of each drum */
+static float    drumU, lag, lagN;            /* the time of the first tap; this person is so many seconds late, mean of the taps */
+static float place_t(int p) {                /* when is a place? */
+  const float sw = (float)G[G_SWING] * .0005f; const int s = p >> 2, k = p & 3;
+  return (float)s + (k == 0 ? (s & 1 ? sw : 0.f) : k == 2 ? .5f + .5f * sw : k == 1 ? .3333333f : .6666667f);
+}
+enum { G16, G32, G8T, G16T, NGRID };
+static const int8_t PLACES[NGRID][10] = { { 0, 4, 8, 12, 16, -1 }, { 0, 2, 4, 6, 8, 10, 12, 14, 16, -1 }, { 0, 5, 11, 16, -1 }, { 0, 3, 5, 8, 11, 13, 16, -1 } };   /* 16 = the next quarter note */
+static const float  TOGRID[NGRID] = { 0.f, 4.6f, 2.8f, 4.7f }, INGRID[NGRID] = { 0.f, .8f, 0.f, .5f };   /* the costs of a finer grid: at its start, and for each quarter note. From a search with many simulated beats; test/beats.py has some of them */
+static float late(void) { float x = steps(lag); return clampf(x, -.35f, .35f); }
+static int beat_of(float t) { float x = (t - late() + .35f) * .25f; int b = (int)x; return x < (float)b ? b - 1 : b; }
+static void grid_costs(int a, int z, int b, float *cost, int8_t (*at)[NTAP]) {   /* the taps a to z - 1 are in the quarter note b: how well does each grid fit? */
+  static const float per[NGRID] = { 1.f, 2.f, .75f, 1.5f }; static const int8_t top[NGRID] = { 4, 8, 3, 6 };
+  const float off = late() + (float)(4 * b); float when[17], w = steps(.024f), uw; int fast = 0, three = 0, near = G[G_SWING] > 0; if (w < .07f) w = .07f;
+  for (int p = 0; p < 17; p++) when[p] = place_t(p);
+  for (int i = a + 1; i < z; i++) { float d = tap[i].t - tap[i - 1].t; fast |= d > .27f && d < .66f; three |= d > 1.08f && d < 1.6f; }   /* one tap alone stays on a 16th */
+  uw = 1.f / w;
+  for (int g = 0; g < NGRID; g++) {
+    uint32_t seen[NV] = { 0, 0, 0, 0 }; float sum = 0; const int wide = near && g < G8T;
+    for (int i = a; i < z; i++) {
+      float u = tap[i].t - off, best = 99.f; int k = (int)(u * per[g] + 1.5f) - 1, at_ = 0;
+      for (int q = clampi(k - wide, 0, top[g]), e = clampi(k + wide, 0, top[g]); q <= e; q++) { int p = PLACES[g][q]; float d = absf(u - when[p]); if (d < best) { best = d; at_ = p; } }
+      best *= uw; best = .5f * best * best; sum += best < 8.f ? best : 8.f;
+      if (seen[tap[i].d] >> at_ & 1) sum += 14.f;                            /* two taps would become one */
+      seen[tap[i].d] |= 1u << at_; at[g][i] = (int8_t)at_;
+    }
+    cost[g] = sum + INGRID[g] + ((g == G32 || g == G16T) && !fast ? 6.f : 0.f) + (g == G8T && !three ? 6.f : 0.f);
+  }
+}
+static float to_grid(int a, int b) { return a == b ? 0.f : b == G16 ? 1.6f : a == G16 ? TOGRID[b] : 8.f; }
+static int8_t gridAt[NGRID][NTAP];
+/* The best way through all quarter notes of the first pass. Each one is worked out some time after its last tap, so that Play has little work at the end */
+#define NQ 40
+static float    gridC[NGRID]; static int gridI, gridN; static uint8_t gridFrom[NQ][NGRID]; static int16_t gridFirst[NQ + 1], gridBeat[NQ];
+static void grid_next(void) {
+  float x[NGRID], y[NGRID]; const int i = gridI, b = beat_of(tap[i].t); int z = i; while (z < nTap && beat_of(tap[z].t) == b) z++;
+  grid_costs(i, z, b, x, gridAt);
+  for (int g = 0; g < NGRID; g++) {
+    int from = g; float best = gridN ? 1e9f : TOGRID[g]; if (gridN) for (int h = 0; h < NGRID; h++) { float v = gridC[h] + to_grid(h, g); if (v < best) { best = v; from = h; } }
+    gridFrom[gridN][g] = (uint8_t)from; y[g] = best + x[g];
+  }
+  for (int g = 0; g < NGRID; g++) gridC[g] = y[g];
+  gridFirst[gridN] = (int16_t)i; gridBeat[gridN++] = (int16_t)b; gridFirst[gridN] = (int16_t)z; gridI = z;
+}
+static void drum_places(void) {
+  while (gridI < nTap && gridN < NQ) grid_next();
+  int g = 0; for (int h = 1; h < NGRID; h++) if (gridC[h] < gridC[g]) g = h;
+  for (int k = gridN - 1; k >= 0; k--) { for (int i = gridFirst[k]; i < gridFirst[k + 1]; i++) tap[i].at = gridBeat[k] * 16 + gridAt[g][i]; g = gridFrom[k][g]; }
+}
+static int hits_put(int c, int p, int part, int m) {   /* the drums at one moment of the loop; 0 = none. It gives 0 if the song is full */
+  int i = (int)(loop_of(c) - mv.e), end = i + mv.n[c], t = 0; const uint16_t x = (uint16_t)(p << 9 | L_RHY << 7 | BEAT | part << 4 | m);
+  for (int k = 0; k < CH; k++) t += mv.n[k];
+  while (i < end && mv.e[i] >> 9 < p) i++;
+  for (; i < end && mv.e[i] >> 9 == p; i++) if ((mv.e[i] >> 7 & 3) == L_RHY) {
+    int k = mv.e[i] >> 4 & 3; if (k > part) break;
+    if (k == part) { if (m) mv.e[i] = x; else { for (; i < t - 1; i++) mv.e[i] = mv.e[i + 1]; mv.e[t - 1] = 0; mv.n[c]--; } moved++; return 1; }
+  }
+  if (!m) return 1;
+  if (t >= NEV) return 0;
+  for (int j = t; j > i; j--) mv.e[j] = mv.e[j - 1];
+  mv.e[i] = x; mv.n[c]++; moved++; return 1;
+}
+static void drum_clear(void) { drumGo = 0; nTap = gridI = gridN = 0; gridNow = gridWas = G16; for (int i = 0; i < 8; i++) just[i].at = -9999; }
+/* a roll: hold a drum, and it repeats. The rocker makes it slower or faster */
+static const uint16_t ROLL[4] = { 0x0101, 0x1111, 0x2929, 0x5555 };          /* the places in a quarter note: 8ths, 16ths, triplets, 32nds */
+static uint8_t  rolls[128][4]; static int rolled;   /* in the first pass: the hits of all rolls; is there one? */
+static int      rollR = 3, rollAt[NV];       /* the speed; the place of the tap that began it */
+static void adds(void) { if (uKey != 60 || now - uT > blocks(1.5f)) { uKey = 60; uNew = 1; } uT = now; change(0); }   /* add to a beat: all without a rest of 1.5 s is one change */
+static void roll_put(int c, int p, int d) {  /* the loop gets a hit of a roll */
+  if (rec == 2) { rolls[p >> 2 & 127][p & 3] |= (uint8_t)(1 << d); rolled = 1; return; }
+  if (!beat_own(c)) return;
+  adds(); int len = mv.len[c][L_RHY], q = ((p >> 2) % len + len) % len, was = hits_at(c, q, p & 3);
+  if (!(was >> d & 1) && !hits_put(c, q, p & 3, was | 1 << d)) event(E_FULL, c);
+}
+static int roll(int c, int part) {           /* which drums does a roll play at this moment? */
+  int at = (int)(stepAbs - loopBase) * 4 + part, m = 0; if (!rollD || rec < 2 || c != drumC || !(ROLL[rollR] >> (at & 15) & 1)) return 0;
+  for (int d = 0; d < NV; d++) if (rollD >> d & 1) { roll_put(c, at, d); m |= 1 << d; }
+  return m;
+}
+static void roll_tick(void) {
+  for (int d = 0; d < NV; d++) {
+    if (rec < 2 || !B[d].down || B[d].used) { rollD &= ~(1 << d); continue; }
+    if (rollD >> d & 1 || now - B[d].t < blocks(.28f)) continue;
+    rollD |= 1 << d; float t = heard_t() + steps(tapLate);                   /* it begins: the loop also gets the hits since the tap */
+    for (int p = rollAt[d] + 1; p < rollAt[d] + 64 && place_t(p) <= t; p++) if (ROLL[rollR] >> (p & 15) & 1) roll_put(drumC, p, d);
+  }
+}
+static void drum_mode(void) {
+  int c = sel; if (P[c][P_SOUND] != DRUMS) for (int i = CH - 1; i >= 0; i--) if (P[i][P_SOUND] == DRUMS) c = i;   /* go on with the drums that are there */
+  drumC = sel = c; drum_clear(); drumShow = now + blocks(.7f); for (int d = 0; d < NV; d++) { drumT[d] = now - 9999; padFlash[d] = 0; }
+  rec = P[c][P_SOUND] == DRUMS ? 3 : 2; for (int d = 0; d < NV; d++) B[d].used = 1; if (rec == 3 && !playing) start();
+}
+static void just_now(void) { for (int i = 0; i < 8; i++) { int k = nTap - 1 - i; just[i].at = k < 0 ? -9999 : tap[k].at; just[i].d = k < 0 ? 0 : tap[k].d; } }
+static void drum_close(void) {               /* the first pass becomes a loop */
+  static uint8_t m[128][4]; int c = drumC, len = near_len(heard_t() - drumU), full = 0; drum_places();
+  const int b = first_bar(tap[0].at >> 2);
+  for (int i = 0; i < 128; i++) m[i][0] = m[i][1] = m[i][2] = m[i][3] = 0;
+  for (int i = 0; i < nTap; i++) { tap[i].at -= b * 4; m[((tap[i].at >> 2) % len + len) % len][tap[i].at & 3] |= (uint8_t)(1 << tap[i].d); }
+  const int s0 = tap[0].at >> 2; if (rolled) for (int i = 0, q = (s0 % len + len) % len; i < len; i++, q = q + 1 < len ? q + 1 : 0) for (int k = 0; k < 4; k++) m[q][k] |= rolls[(s0 + b + i) & 127][k];   /* a roll ends with the loop */
+  mv.len[c][L_RHY] = (int16_t)len; for (int d = 0; d < NV; d++) B[d].used = 1;
+  static uint16_t rest[NEV]; uint16_t *mine = loop_of(c); const int was = mv.n[c], from = (int)(mine - mv.e); int o = 0, n = 0;
+  takeN = takeFull = 0; takeMax = NEV; for (int k = 0; k < CH; k++) if (k != c) takeMax -= mv.n[k];
+  for (int p = 0; p < 128; p++) {
+    for (; o < was && mine[o] >> 9 <= p; o++) take_add(p, mine[o] >> 7 & 3, mine[o] & 127);                             /* the other lanes of this channel */
+    if (p < len) for (int k = 0; k < 4; k++) if (m[p][k]) take_add(p, L_RHY, BEAT | k << 4 | m[p][k]);
+  }
+  for (int i = from + was; i < NEV; i++) rest[n++] = mv.e[i];
+  for (int i = 0; i < NEV - from; i++) mine[i] = i < takeN ? takeE[i] : i - takeN < n ? rest[i - takeN] : 0;
+  mv.n[c] = (int16_t)takeN; full = takeFull; moved++;
+  just_now(); drumGo = nTap = 0; gridWas = G16; rec = 3; uKey = -1; event(full ? E_FULL : E_LOOP, c); sweep(1);
+}
+static void drum_again(void) { rec = 2; drum_clear(); sweep(-1); }   /* a new first pass; the old beat stays until its first tap */
+static void learn_late(float t) {            /* are the taps of this person always a little late or early? Then that is not the rhythm */
+  float x = t - steps(lag), best = 9.f; int s = (int)(x + 1.f) - 1; for (int k = s - 1; k < s + 3; k++) { float d = x - place_t(4 * k); if (absf(d) < absf(best)) best = d; }
+  if (absf(best) > .3f) return;
+  if (lagN < 24.f) lagN += 1.f;
+  lag = clampf(lag + best * 15.f / (float)G[G_BPM] / (lagN + 3.f), -.1f, .1f);
+}
+static void drum_tap(int d) {
+  int c = drumC, fresh = 0, silent; int32_t *p = P[c]; drumShow = now;
+  if (now - drumT[d] < blocks(.028f)) return;                                /* a button that bounces */
+  drumT[d] = now;
+  if (rec == 2 && !drumGo) {                 /* the first tap: this channel becomes the drums, and the sound starts if it has to */
+    uKey = -1; change(0);
+    if (p[P_SOUND] != DRUMS) { for (int l = 0; l < NL; l++) if (mv.len[c][l]) lane_off(c, l); p[P_SOUND] = DRUMS; p[P_MODE] = M_CHORD; p[P_CHORD] = 7; p[P_TONE] = 500; own[c] = 0; hist_off(c); }
+    if (mv.len[c][L_RHY]) lane_off(c, L_RHY);
+    p[P_RHYTHM] = OWN; if (!playing) { start(); fresh = 1; }
+  }
+  silent = p[P_MUTE]; p[P_MUTE] = 0;
+  const float t = fresh ? 0.f : heard_t(); if (!fresh) learn_late(t);
+  if (rec == 2) {
+    if (!drumGo) { drum_clear(); drumGo = 1; drumU = t; rolled = 0; for (int i = 0; i < 128; i++) rolls[i][0] = rolls[i][1] = rolls[i][2] = rolls[i][3] = 0; }
+    if (nTap < NTAP) { tap[nTap].t = t; tap[nTap].d = (uint8_t)d; nTap++; }
+    const uint32_t n = fresh ? stepAbs : tap_step(); rollAt[d] = (int)(n - loopBase) * 4; hs = (int)(n & 15); drum_hit(c, 1 << d, accent(hs), 0); hs = -1; return;
+  }
+  adds();
+  if (p[P_RHYTHM] != OWN || !beat_own(c)) {  /* a ready beat becomes the beat of the person */
+    int m[16]; for (int i = 0; i < 16; i++) m[i] = beat(c, i, 0);
+    if (mv.len[c][L_RHY]) lane_off(c, L_RHY);
+    mv.len[c][L_RHY] = 16; p[P_RHYTHM] = OWN; for (int i = 0; i < 16; i++) if (m[i]) hits_put(c, i, 0, m[i]);
+  }
+  const int len = mv.len[c][L_RHY], b = beat_of(t); int g = 0, full = 0; float cost[NGRID];
+  #define SPOT(i) ((tap[i].at >> 2) % len + len) % len, tap[i].at & 3
+  if (b != tapBeat || nTap > 15) { gridWas = b == tapBeat + 1 ? gridNow : G16; nTap = 0; tapBeat = b; gridNow = G16; }
+  tap[nTap].t = t; tap[nTap].d = (uint8_t)d; tap[nTap].add = 0; nTap++; grid_costs(0, nTap, b, cost, gridAt);
+  for (int h = 1; h < NGRID; h++) if (cost[h] + to_grid(gridWas, h) < cost[g] + to_grid(gridWas, g)) g = h;
+  int i0 = g == gridNow ? nTap - 1 : 0; gridNow = g;
+  if (!i0) for (int i = 0; i < nTap; i++) if (tap[i].add) hits_put(c, SPOT(i), hits_at(c, SPOT(i)) & ~(1 << tap[i].d));      /* another grid: this quarter note again */
+  for (int i = i0; i < nTap; i++) {
+    tap[i].at = b * 16 + gridAt[g][i]; int was = hits_at(c, SPOT(i)); tap[i].add = !(was >> tap[i].d & 1);
+    if (tap[i].add && !hits_put(c, SPOT(i), was | 1 << tap[i].d)) full = 1;
+  }
+  #undef SPOT
+  just_now(); const Tap *q = &tap[nTap - 1]; rollAt[d] = q->at; if (full) event(E_FULL, c);
+  if (q->add || silent || place_t(q->at) > heard_t() + steps(tapLate)) { hs = q->at >> 2 & 15; drum_hit(c, 1 << d, accent(hs), q->at & 3); hs = -1; }   /* not if the beat has just played this hit */
+}
+static void drum_tick(void) {
+  if (rec < 2) { rollD = 0; return; }
+  roll_tick(); if (rec > 2 || !drumGo) return;
+  const float t = heard_t(); if (t - drumU >= 128.f) drum_close();           /* 8 bars are the limit */
+  else if (gridI < nTap && gridN < NQ - 6 && t > (float)(4 * beat_of(tap[gridI].t) + 20)) grid_next();
+}
+
+/* ---------- record the faders without a button: the selected channel stays held until Play or a track button ---------- */
+static void latch_on(void) { if (!playing) start(); heldT = sel; latch = 1; takeOver = 0; layer_change(); }
+static void latch_off(void) { take_end(); if (latch) { heldT = -1; latch = 0; layer_change(); } }
+static void lane_edit(int c, int l) {        /* the person changes this lane: keep a copy for undo, and record it if that is on */
+  if (latch == 1) { latch = 2; take_start(c); }
+  change(0); lane_mine(c, l);
+}
+
 static int      rockId = -1;                 /* the last rocker push with nothing held, for the double push */
 static uint32_t rockT;
 static void shuffle(int d) {                 /* each channel that plays an arpeggio gets a different type and goes the way of the push */
-  int any = 0; for (int c = 0; c < CH; c++) any |= P[c][P_MODE] != M_CHORD;
+  int any = 0; for (int c = 0; c < CH; c++) any |= P[c][P_MODE] != M_CHORD && P[c][P_SOUND] != DRUMS;
   if (!any) return;
   change(0); rng ^= now * 2654435761u; if (!rng) rng = 1;
   for (int c = 0; c < CH; c++) {
-    int32_t *p = P[c]; if (p[P_MODE] == M_CHORD) continue;
+    int32_t *p = P[c]; if (p[P_MODE] == M_CHORD || p[P_SOUND] == DRUMS) continue;
     int old = p[P_MODE] == M_ARP ? p[P_SHAPE] : 5 + p[P_RTYPE], t; do t = rndn(8); while (t == old);
     if (t < 5) { p[P_MODE] = M_ARP; p[P_SHAPE] = t; } else { p[P_MODE] = M_RANDOM; p[P_RTYPE] = t - 5; reseed(c); }
     p[P_DIR] = d; build(c); arp_reset(c);
@@ -678,13 +958,15 @@ static void shuffle(int d) {                 /* each channel that plays an arpeg
 EXPORT void core_button(int id, int dn) {
   dn = dn != 0;
   if (id < 0 || id >= NB || B[id].down == dn) return;
-  B[id].down = (uint8_t)dn; if (take < 0) uKey = -1;
+  B[id].down = (uint8_t)dn; if (take < 0 && !(rec > 1 && (id <= T4 || (rollD && id >= RDN)))) uKey = -1;
   if (dn) { B[id].t = now; B[id].used = 0; B[id].rep = now + blocks(.38f); if (id != rockId) rockId = -1; if (id != tapId) tapId = -1; }
   if (id <= T4) {
     if (dn) {
-      if (func) { B[FUNC].used = B[id].used = 1; sel = id; change(0); P[id][P_SOUND] = (P[id][P_SOUND] + 1) % NS; bar(P[id][P_SOUND], NS); if (playing) edited(id, 1); else { step = 0; trig(id, .9f, blocks(.5f)); } menu = 0; return; }
+      if (func) { B[FUNC].used = B[id].used = 1; sel = id; change(0); P[id][P_SOUND] = (P[id][P_SOUND] + 1) % NS; if ((P[id][P_SOUND] + 1) % NS < 2) hist_off(id); bar(P[id][P_SOUND], NS); if (playing) edited(id, 1); else { step = 0; trig(id, .9f, blocks(.5f)); } menu = 0; return; }
+      if (rec > 1) { drum_tap(id); return; }
       if (rec) { pad(id); return; }
       if (menu) { pickT = id; menuT = now; return; }
+      if (latch) { latch_off(); return; }
       take_end();                            /* two track buttons at once are only possible in the emulator */
       if (heldT >= 0 && !playing) { C[heldT].man = 0; release(heldT); }
       heldT = sel = id; layer_change(); tapBack = takeOver = 0;
@@ -711,36 +993,44 @@ EXPORT void core_button(int id, int dn) {
     return;
   }
   if (id == FUNC) {
-    if (dn) { if (heldT >= 0) { B[heldT].used = 1; change(0); set_mode(heldT, (P[heldT][P_MODE] + 1) % 3); } else { func = 1; layer_change(); } }
+    if (dn) { if (heldT >= 0) { B[heldT].used = 1; if (P[heldT][P_SOUND] != DRUMS) { change(0); set_mode(heldT, (P[heldT][P_MODE] + 1) % 3); } } else { func = 1; layer_change(); } }
     else if (func) {
       func = 0; layer_change();
       if (B[FUNC].used || now - B[FUNC].t >= blocks(.35f)) return;
-      if (rec) rec = 0; else { menu = !menu; menuT = now; pickT = -1; }   /* a tap: open or close the song buttons, or end the tapping */
+      if (rec) { if (rec == 2 && drumGo) drum_close(); rec = 0; } else { menu = !menu; menuT = now; pickT = -1; }   /* a tap: open or close the song buttons, or end the tapping */
     }
     return;
   }
   if (!dn) return;
   if (func) B[FUNC].used = 1;
+  if (menu && !func && id >= RDN) { menu = 0; pickT = -1; if (id == RUP) drum_mode(); else latch_on(); return; }   /* from the songs: the rocker starts to record */
   if (func || id != PLAY) { menu = 0; pickT = -1; }
   if (heldT >= 0) B[heldT].used = 1;
   int d = (id == VUP || id == RUP) ? 1 : -1;
   if (id == PLAY) {                          /* Play and the track buttons share one input on the hardware, so no Track + Play */
+    if (latch) { latch_off(); return; }
     if (heldT >= 0) return;
     if (func) { B[FUNC].used = 1; change(0); G[G_TURN] ^= 1; turn = -1; if (G[G_TURN]) { sweep(1); if (playing) next_turn(1); } else bar(3, 4); return; }
     if (menu) { menu = 0; pickT = -1; rec = 1; recNew = 15; if (!playing) start(); return; }
+    if (rec == 2 && drumGo) { drum_close(); return; }
     if (rec) { rec = 0; return; }
     if (playing) stop(); else start();
   } else if (id == VDN || id == VUP) {
     if (heldT >= 0) {
       int c = heldT, o = clampi(P[c][P_OCT] + d, 1, 6);
       if (take != c && mv.len[c][L_PITCH]) { if (loop_octave(c, d, 0)) { change(0); loop_octave(c, d, 1); loops_now(); } o = P[c][P_OCT]; }
-      else if (o != P[c][P_OCT]) { change(0); lane_mine(c, L_PITCH); P[c][P_OCT] = o; edited(c, P[c][P_MODE] != M_CHORD); }
+      else if (o != P[c][P_OCT]) { lane_edit(c, L_PITCH); P[c][P_OCT] = o; edited(c, P[c][P_MODE] != M_CHORD); }
       bar(o - 1, 6);
     }
     else if (func) { if (d < 0) undo(); else redo(); }   /* Function has its own input, so this is safe; minus and plus share one, so both at once is not */
     else { G[G_MASTER] = clampi(G[G_MASTER] + d, 0, 16); bar(G[G_MASTER], 17); }
   } else {
-    if (heldT >= 0) { rockId = -1; change(0); arp_dir(heldT, d); }
+    if (rec > 1 && !func && (B[0].down | B[1].down | B[2].down | B[3].down)) {   /* a drum is held: slower or faster */
+      rollR = clampi(rollR + (rollD ? d : 0), 0, 3); bar(rollR, 4); for (int i = 0; i < NV; i++) if (B[i].down && now - B[i].t < blocks(.28f)) B[i].t = now - blocks(.28f);
+    } else if (rec > 1 && !func) {           /* up: the next kit. Down: a new beat */
+      if (d < 0) { if (P[drumC][P_SOUND] == DRUMS) drum_again(); } else if (P[drumC][P_SOUND] == DRUMS) { change(0); int k = (P[drumC][P_CHORD] / 3 + 1) % NK; P[drumC][P_CHORD] = 3 * k + 1; bar(k, NK); }
+    }
+    else if (heldT >= 0) { rockId = -1; if (P[heldT][P_SOUND] == DRUMS) return; change(0); arp_dir(heldT, d); }
     else if (func) { int k = clampi(G[G_KEY] + d, -12, 12); if (k != G[G_KEY]) { change(0); G[G_KEY] = k; for (int c = 0; c < CH; c++) edited(c, 0); } bar(k + 12, 25); }
     else {                                   /* nothing held: one push does nothing, so a push in a pocket is safe; two fast pushes the same way shuffle */
       int twice = rockId == id && now - rockT < blocks(.40f);
@@ -749,7 +1039,7 @@ EXPORT void core_button(int id, int dn) {
     }
   }
 }
-static int positions(int c, int f) { return f == 2 && own[c] ? 13 : 12; }   /* the top of the rhythm fader is the tapped rhythm */
+static int positions(int c, int f) { return f == 2 && (own[c] || (P[c][P_SOUND] == DRUMS && beat_own(c))) ? 13 : 12; }   /* the top of the rhythm fader is the tapped rhythm, or the tapped beat */
 static int stepped(float p, int cur, int n) {   /* n positions, with a small dead band so that a value does not flicker */
   int s = clampi((int)(p * (float)n), 0, n - 1);
   if (s == cur) return cur;
@@ -773,9 +1063,9 @@ EXPORT void core_fader(int f, float p) {
   int32_t v = (int32_t)(p * 1000.f + .5f);
   if (heldT >= 0) {
     int c = heldT; B[c].used = 1; if (takeOver) return; moving(c * 4 + f);
-    if (f == 3) { if (v != P[c][P_TONE] || loop_has(c, f)) { change(0); lane_mine(c, f); P[c][P_TONE] = v; } bar(v, 1001); return; }
+    if (f == 3) { if (v != P[c][P_TONE] || loop_has(c, f)) { lane_edit(c, f); P[c][P_TONE] = v; } bar(v, 1001); return; }
     int id = f == 0 ? P_ROOT : f == 1 ? P_CHORD : P_RHYTHM, n = stepped(p, P[c][id], positions(c, f));
-    if (n != P[c][id] || loop_has(c, f)) { change(0); lane_mine(c, f); P[c][id] = n; if (f == 1) build(c); if (f == 2) { C[c].pend |= !playing; } else edited(c, 0); }
+    if (n != P[c][id] || loop_has(c, f)) { lane_edit(c, f); P[c][id] = n; if (f == 1) build(c); if (f == 2) { C[c].pend |= !playing; } else edited(c, 0); }
     bar(n, positions(c, f));
   } else if (func) {
     B[FUNC].used = 1; moving(16 + f);
@@ -837,25 +1127,76 @@ ALWAYS void filt(Chan *k, float a1, float a2, float a3, float gm, float gd, floa
   }
   k->ic1 = absf(i1) < 1e-15f ? 0 : i1; k->ic2 = absf(i2) < 1e-15f ? 0 : i2;
 }
+/* ---------- drums ---------- */
+static float noise[BLK], NF[NK][3][4];       /* noise for all drums; the three filters of each kit: snare, hat, clap */
+static void make_filters(void) {
+  for (int k = 0; k < NK; k++) for (int i = 0; i < 3; i++) {
+    float hz = i == 0 ? KIT[k].sCut : i == 1 ? KIT[k].hCut : KIT[k].cHz, r = i == 2 ? 2.f - 1.75f * KIT[k].cRes : 1.4f, w = 3.14159265f * hz / sr, w2 = w * w, g = w * (1.f + w2 * (.33333f + w2 * .13333f)), a = 1.f / (1.f + g * (g + r));
+    NF[k][i][0] = a; NF[k][i][1] = g * a; NF[k][i][2] = g * g * a; NF[k][i][3] = r;
+  }
+}
+static void v_noise(float *m, const float *q, float band, float high, float a, float da) {   /* filtered noise: band = the tones near the filter, high = the tones above it */
+  float i1 = m[0], i2 = m[1]; const float a1 = q[0], a2 = q[1], a3 = q[2], r = q[3];
+  for (int i = 0; i < BLK; i++) {
+    float x = noise[i], v3 = x - i2, v1 = a1 * i1 + a2 * v3, v2 = i2 + a2 * i1 + a3 * v3; i1 = v1 + v1 - i1; i2 = v2 + v2 - i2;
+    vb[i] += (int32_t)((v1 * band + (x - r * v1 - v2) * high) * a); a += da;
+  }
+  m[0] = i1; m[1] = i2; nTab++;
+}
+static float fall(float *e, float k) { float x = *e; *e = x - x * k; if (*e < .0004f) *e = 0; return x; }
+static void drums(int c, float level) {      /* one voice for each drum; amp and idx get silent, fenv is the pitch that falls */
+  static uint32_t r = 1; Chan *k = &C[c]; const Kit *q = &KIT[P[c][P_CHORD] / 3]; const float (*nf)[4] = NF[P[c][P_CHORD] / 3], *t = k->len;
+  const float lv = level * 134217728.f, tune = exp2x((float)((P[c][P_ROOT] + G[G_KEY] + 29) % 12) * .083333333f), ph = 4294967296.f / sr; Voice *v = k->v;
+  if (v[D_SNARE].stage || v[D_HAT].stage || v[D_CLAP].stage || (v->stage && v->gate < 5)) for (int i = 0; i < BLK; i++) { r = r * 1664525u + 1013904223u; noise[i] = (float)(int32_t)r * (1.f / 2147483648.f); }
+  if (v->stage) {                            /* kick: it falls to the root note, G to F sharp, 49 to 92 Hz. A small speaker plays only its overtones, so some of them stay */
+    float a0 = v->amp, x0 = v->idx, g = q->kKnock * 131072.f; if (v->stage == 1) { v->amp = 1.f; v->stage = 2; } else fall(&v->amp, t[0]);
+    fall(&v->fenv, t[1]); v->idx += (.22f - v->idx) * t[2]; v->inc = (uint32_t)(48.9994f * tune * exp2x(q->kFall * v->fenv + 2.8f * (v->idx - .22f)) * ph);
+    float a = lv * 4.f * q->kLoud * v->vel; v_fm(v, 0, (int32_t)(a0 * a), (int32_t)((v->amp - a0) * a * (1.f / BLK)), (int32_t)(x0 * g), (int32_t)((v->idx - x0) * g * (1.f / BLK))); nFm++;
+    if (v->gate < 5) { a = lv * .26f * v->vel / (float)(1u << v->gate); v->gate++; for (int i = 0; i < BLK; i++) vb[i] += (int32_t)(noise[i] * a); }   /* the click of the beater */
+    if (v->amp == 0) v->stage = 0;
+  }
+  v++;
+  if (v->stage) {                            /* snare: a body, and noise above it */
+    float a0 = v->amp, n0 = v->idx, a = lv * v->vel; if (v->stage == 1) { v->amp = 1.f; v->idx = 1.f; n0 = 0; v->stage = 2; } else { fall(&v->amp, t[3]); fall(&v->idx, t[4]); }
+    fall(&v->fenv, t[7]); v->inc = (uint32_t)(q->sHz * (.75f + .25f * tune) * exp2x(q->sFall * v->fenv) * ph);
+    if (a0 > 0 || v->amp > 0) { float b = a * 4.f * q->sBody; v_table(v, S, (int32_t)(a0 * b), (int32_t)((v->amp - a0) * b * (1.f / BLK))); nTab++; }
+    a *= q->sNoise; v_noise(k->nz, nf[0], .35f, .9f, n0 * a, (v->idx - n0) * a * (1.f / BLK)); if (v->idx == 0 && v->amp == 0) v->stage = 0;
+  }
+  v++;
+  if (v->stage) {                            /* hat */
+    float a0 = v->amp, a = lv * q->hLoud * v->vel; if (v->stage == 1) { v->amp = 1.f; v->stage = 2; } else fall(&v->amp, t[5]);
+    v_noise(k->nz + 2, nf[1], 0, 1.f, a0 * a, (v->amp - a0) * a * (1.f / BLK)); if (v->amp == 0) v->stage = 0;
+  }
+  v++;
+  if (v->stage) {                            /* clap: hits after 0, 11 and 21 ms, and then a tail */
+    float a0 = v->amp, a = lv * q->cLoud * v->vel; uint32_t n = v->gate++; if (n == 0 || n == 16 || n == 31) { v->amp = 1.f; v->stage = 2; } else fall(&v->amp, n < 31 ? .14f : t[6]);
+    v_noise(k->nz + 4, nf[2], 1.5f, .12f, a0 * a, (v->amp - a0) * a * (1.f / BLK)); if (v->amp == 0 && n > 31) v->stage = 0;
+  }
+}
 static const float PAN[CH] = { 0.f, 0.f, .25f, -.25f };
 static void channel(int c) {
-  Chan *k = &C[c]; const Sound *s = &SND[P[c][P_SOUND]];
-  int any = 0;
+  Chan *k = &C[c]; const Sound *s = &SND[P[c][P_SOUND]]; const int dr = P[c][P_SOUND] == DRUMS;
+  int any = 0; if (k->drum != dr) { k->drum = (uint8_t)dr; for (int i = 0; i < NV; i++) if (k->v[i].stage != 1 || !dr) { k->v[i].stage = 0; k->v[i].amp = 0; } }   /* notes and drums use the voices in different ways */
   for (int i = 0; i < NV; i++) any |= k->v[i].stage;
   float vol = (float)P[c][P_VOL] * .001f; vol *= vol;
   float gd = vol - k->g; k->g += gd * (absf(gd) > .12f ? .012f : .05f);
   k->on = any != 0;
   if (!any) { if (k->idle > 40) return; k->idle++; } else k->idle = 0;
-  int32_t key = P[c][P_TONE] | P[c][P_SOUND] << 12 | P[c][P_MUTE] << 16 | 1 << 20;
+  int32_t key = P[c][P_TONE] | P[c][P_SOUND] << 12 | P[c][P_MUTE] << 16 | 1 << 20 | (dr ? P[c][P_CHORD] / 3 << 17 : 0);
   if (key != k->key) {
     float tone = (float)P[c][P_TONE] * .001f - .5f, len = exp2x(tone * 2.6f);
     k->key = key; k->tn4 = tone * 4.f; k->xs = s->idx * exp2x(tone * 2.4f) * 131072.f;
     k->dk = coef(s->dec * len * .333f); k->rk = coef(P[c][P_MUTE] ? .03f : s->rel * .333f * (len > 1.f ? len : .6f + .4f * len));
+    if (dr) {
+      const Kit *q = &KIT[P[c][P_CHORD] / 3]; const float z = .333f * exp2x(tone * 1.8f), t[8] = { q->kLen * z, q->kFallT, q->kKnockT, q->sBodyT * z, q->sNoiseT * z, q->hLen * z, q->cLen * z, .012f };
+      for (int i = 0; i < 8; i++) k->len[i] = coef(P[c][P_MUTE] && t[i] > .01f ? .01f : t[i]);
+    }
     k->xk = s->fm ? coef(s->idxDec * len) : 0.f; k->ck = coef(s->cutDec * len); k->ak = coef(s->cutAtk + .0007f);
   }
   for (int i = 0; i < BLK; i++) vb[i] = 0;
   const float lv = s->level * 536870912.f;                                         /* twice the size: play_add halves it */
-  for (int i = 0; i < NV; i++) {
+  if (dr) drums(c, s->level);
+  else for (int i = 0; i < NV; i++) {
     Voice *v = &k->v[i]; if (!v->stage) continue;
     float a0 = v->amp;
     if (v->gate && v->stage < 3 && --v->gate == 0) v->stage = 3;
@@ -872,12 +1213,13 @@ static void channel(int c) {
     } else { v_table(v, W[s->wave][v->mip], a, da); nTab++; }
   }
   if (k->feT > 0) { k->fe += (1.02f - k->fe) * k->ak; if (k->fe >= 1.f) { k->fe = 1.f; k->feT = 0; } } else k->fe -= k->fe * k->ck;
-  float o = clampf(s->cut + (float)(base_note(c) - 60) * (.35f / 12.f) + k->tn4 + s->cutEnv * k->fe, -3.5f, 3.75f);
+  float o = clampf(s->cut + (dr ? 0.f : (float)(base_note(c) - 60) * (.35f / 12.f)) + k->tn4 + s->cutEnv * k->fe, -3.5f, 3.75f);
   k->cutS += (o - k->cutS) * .5f;
   float w = 3.14159265f * 1000.f / sr * exp2x(k->cutS), w2 = w * w, g = w * (1.f + w2 * (.33333f + w2 * .13333f));
   float r = 2.f - 1.75f * s->res, a1 = 1.f / (1.f + g * (g + r)), a2 = g * a1, a3 = g * a2;
-  float gm = k->g * .70f, gs = k->g * PAN[c], gc = k->g * s->cho * .5f, ge = k->g * s->echo * .5f;
-  if (PAN[c] == 0.f) {
+  const float pan = dr ? 0.f : PAN[c];
+  float gm = k->g * .70f, gs = k->g * pan, gc = k->g * s->cho * .5f, ge = k->g * s->echo * .5f;
+  if (pan == 0.f) {
     if (s->cho > 0.f) { if (s->echo > 0.f) filt(k, a1, a2, a3, gm, gs, gc, ge, 0, 1, 1); else filt(k, a1, a2, a3, gm, gs, gc, ge, 0, 1, 0); }
     else if (s->echo > 0.f) filt(k, a1, a2, a3, gm, gs, gc, ge, 0, 0, 1); else filt(k, a1, a2, a3, gm, gs, gc, ge, 0, 0, 0);
   } else {
@@ -987,16 +1329,19 @@ static void clock_tick(void) {
   if (!run) return;
   uint32_t thr = (step & 1) ? swingThr : 0;
   if (!fired && stepPh >= thr) { fired = 1; loops_now(); fire(step); }
+  for (int k = 1; k < 4; k++) if (!(partly >> k & 1) && stepPh >= part_ph(k)) { partly |= 1 << k; fire_part(k); }
   uint32_t old = stepPh; stepPh += stepInc; if (old >> 31 < stepPh >> 31) tones_next();
-  if (stepPh < old) { step = (step + 1) & 15; stepAbs++; fired = 0; }
-  take_tick();
+  if (stepPh < old) { step = (step + 1) & 15; stepAbs++; fired = partly = 0; }
+  take_tick(); drum_tick();
 }
 static void lights(void) {
   for (int c = 0; c < CH; c++) {
     Chan *k = &C[c]; k->flash -= k->flash * .010f; k->sideFlash -= k->sideFlash * .008f;
     float v = P[c][P_MUTE] ? 0.f : 34.f + 221.f * k->flash;
     if (playing && G[G_TURN] && c != turn && v > 0) v = 14.f;
-    if (c == take) v = step & 1 ? 0.f : 255.f;   /* it blinks: the channel is recorded */
+    padFlash[c] -= padFlash[c] * .012f;
+    if (rec > 1 && !func) v = (int32_t)(drumShow - now) > 0 ? (c == drumC ? 255.f : 0.f) : 26.f + 229.f * padFlash[c];   /* first the channel, then the four drums */
+    else if (c == take) v = step & 1 ? 0.f : 255.f;   /* it blinks: the channel is recorded */
     else if (func) v = 120.f; else if (menu) v = c == pickT || (c == song && used >> c & 1) ? 255.f : used >> c & 1 ? 70.f : 0.f; else if (heldT == c) v = 255.f; else if (heldT >= 0) v *= .35f;
     if (nextSong == c && !func) v = now >> 8 & 1 ? 255.f : 0.f;
     led[c] = (uint8_t)v;
@@ -1007,7 +1352,8 @@ static void lights(void) {
     if (sw > 0) { int at = 3 - sw * 4 / (int32_t)(blocks(.32f) + 1); v = (sweepD > 0 ? i == at : 3 - i == at) ? 255.f : 0.f; }
     else if ((int32_t)(barTill - now) > 0 && barMax > 1) v = 255.f * clampf((float)(barVal + 1) * 4.f / (float)barMax - (float)i, 0.f, 1.f);
     else if (menu) v = 26.f;
-    else if (take >= 0) v = i == step >> 2 ? 255.f : 10.f;      /* where the bar is: let go near its start */
+    else if (take >= 0 || (rec > 1 && playing && (drumGo || rec == 3))) v = i == step >> 2 ? 255.f : 10.f;      /* where the bar is: let go near its start */
+    else if (rec > 1 && !playing) v = 60.f;
     else if (rec) v = step & 3 ? 0.f : step ? 110.f : 255.f;   /* the beat, to tap in time */
     else if (heldT >= 0) { Chan *k = &C[heldT]; if (k->chordHit ? i < k->chordHit : i == k->sideLv) v = 255.f * k->sideFlash; }
     else if (playing) v = i == step >> 2 ? 255.f - 48.f * (float)(step & 3) : 10.f;
@@ -1045,10 +1391,10 @@ EXPORT int32_t *core_state(void) {           /* numbers for a display */
   for (int i = 0; i < NSTATE; i++) stv[i] = v[i];
   return stv;
 }
-EXPORT int32_t *core_more(void) {            /* songs, tapping, tapped rhythms, loop numbers; the lengths of the loops, 8 bits for each lane; the take: channel + 1, and its steps * 8 */
-  static int32_t m[22]; int32_t v[22] = { menu, rec, used, song, nextSong, saves, events, own[0], own[1], own[2], own[3], C[0].seed, C[1].seed, C[2].seed, C[3].seed, recNew };
+EXPORT int32_t *core_more(void) {            /* songs, tapping, tapped rhythms, loop numbers; the lengths of the loops, 8 bits for each lane; the recording: channel + 1, and its steps * 8. The second number: 0 = none, 1 = a rhythm, 2 and 3 = drums, 4 and 5 = the faders without a button; + 16 * (1 to 4) while a drum rolls: 8ths, 16ths, triplets, 32nds */
+  static int32_t m[22]; int32_t v[22] = { menu, (latch ? 3 + latch : rec) | (rollD && rec > 1 ? (rollR + 1) << 4 : 0), used, song, nextSong, saves, events, own[0], own[1], own[2], own[3], C[0].seed, C[1].seed, C[2].seed, C[3].seed, recNew };
   for (int c = 0; c < CH; c++) for (int l = 0; l < NL; l++) v[16 + c] |= (int32_t)((uint32_t)mv.len[c][l] << 8 * l);
-  v[20] = take < 0 ? 0 : (take + 1) | (int)(heard_t() - takeU) << 3; v[21] = moved;
+  v[20] = rec == 2 && drumGo ? (drumC + 1) | (int)(heard_t() - drumU) << 3 : take < 0 ? 0 : (take + 1) | (int)(heard_t() - takeU) << 3; v[21] = moved;
   for (int i = 0; i < 22; i++) m[i] = v[i];
   return m;
 }
@@ -1097,7 +1443,9 @@ EXPORT void core_apply(void) {               /* after the host has written param
     for (int s = 0; s < 16; s++) hist[c][s][0] = hist[c][s][1] = hist[c][s][2] = hist[c][s][3] = -1;
   }
   for (int i = 0; i < NG; i++) G[i] = glimit(i, G[i]);
-  take = -1; moves_fix(&mv); moved++; loopBase = stepAbs & ~15u; loopNew = 1;
+  take = -1; if (rec > 1) rec = 0;
+  if (latch) { latch = 0; heldT = -1; }
+  moves_fix(&mv); moved++; loopBase = stepAbs & ~15u; loopNew = 1;
   tempo(); loops_now(); layer_change();
 }
 EXPORT int core_slot_read(int n, int16_t *out) { copy((Snap *)(void *)out, &slot[n & 3]); return used >> (n & 3) & 1; }   /* for another thread */
@@ -1145,7 +1493,7 @@ EXPORT void core_init(float rate) {
 #ifndef SP1
   for (int i = 0; i < 2 * FPAGE / 4; i++) chip[i] = 0xFFFFFFFFu;
 #endif
-  make_tables();
+  make_tables(); make_filters();
   for (int c = 0; c < CH; c++) { own[c] = start_own[c]; for (int i = 0; i < NP; i++) P[c][i] = start_p[c][i]; }
   for (int i = 0; i < NG; i++) G[i] = start_g[i];
   for (int c = 0; c < CH; c++) { fpos[c] = (float)P[c][P_VOL] / 1000.f; C[c].cutS = 0; }

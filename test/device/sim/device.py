@@ -117,6 +117,51 @@ def loops():
     d.run(.2); ok('wrong loops: no loops, and no harm', moves(u.take()) is None and gaps(d) == 0); clean(d, 'loops')
     d.cmd('panel Unplug'); d.press('FUNC'); d.run(3.3); d.release('FUNC'); d.run(.3); d.cmd('nvmc Save "/tmp/loops.bin"'); d.close(); d = SP1(songs='/tmp/loops.bin'); on(d); u = connect(d); fr = u.take(); ok('after power off and on: all loops are there', moves(fr, 0) == m and moves(fr, 2) == big, (moves(fr, 0) == m, moves(fr, 2) == big)); clean(d, 'second start'); d.close()
 
+def drums():
+    """tap a beat with the track buttons, add to it, and record the faders without a held button"""
+    d = SP1(); on(d); u = connect(d); u.take(); still(d, u); st = .125; f = lambda n: (n + .5) / 12; drum = lambda m: [(x >> 9, (x & 127) - 64) for x in m[20 + sum(m[16:19]):] if x >> 7 & 3 == 2]; fine = lambda m: [((x >> 9) + (0, .33, .5, .67)[x >> 4 & 3], x & 15) for x in m[20 + sum(m[16:19]):] if x >> 7 & 3 == 2]
+    def quiet(): u.send(b'l' + song([c[:10] + [1, c[11]] for c in WALK[:3]] + [WALK[3]], g=(120, 0, 0, 0, 0, 13, 0))); d.run(.2)
+    every = []
+    def look(): every.extend(u.take()); return state(FR(every, 'S')[-1])
+    def until(step):
+        while look()['state'][1] == step: d.run(.003)
+        while look()['state'][1] != step: d.run(.003)
+    def beat(plan, end, hold=.05):                            # each push at its step, 12 ms late, as a person is
+        t0 = d.t + .012
+        for s, names in plan: d.run(max(0, t0 + s * st - d.t)); d.press(*names); d.run(hold if hold < .1 else .1); held.append(names) if hold >= .1 else d.release(*names)
+        d.run(max(0, t0 + end * st - d.t))
+    held = []; quiet(); d.tap('PLAY'); d.run(.4); d.tap('T4'); d.tap('FUNC'); ok('the songs are open', look()['more'][0] == 1); d.tap('RUP', after=.05); s = look(); ok('rocker up: it waits for a beat', s['more'][:2] == (0, 2) or list(s['more'][:2]) == [0, 2], s['more']); L = d.lights()[:4]; ok('the light shows the channel', L[3] > 50 and max(L[:3]) < 5, L); d.run(.9); L = d.lights()[:4]
+    until(0); beat([(0, ['T1']), (4, ['T2']), (8, ['T1']), (10, ['T1']), (12, ['T2']), (14, ['T3'])], 15.7); look(); n = FR(every, 'S')[-1][35] >> 4; ok('the page knows the length: one bar', n == 3, n); d.tap('PLAY'); d.run(.15); s = look(); m = moves(every); ok('Play: the beat of one bar', m is not None and m[14] == 16 and drum(m) == [(0, 1), (4, 2), (8, 1), (10, 1), (12, 2), (14, 4)], m and (m[:20], drum(m))); ok('channel 4 is drums, and it plays on', s['more'][1] == 3 and s['state'][0] == 1 and s['events'] >> 4 & 15 == 6 and struct.unpack('<48h', FR(every, 'P')[-1][1:97])[41] == 8, (s['more'], hex(s['events'])))
+    until(1); beat([(1, ['T1', 'T3']), (5, ['T2', 'T4']), (9, ['T3', 'T4'])], 10); d.run(.1); look(); m = moves(every); ok('two buttons at the same moment are two drums', drum(m) == [(0, 1), (2, 5), (4, 2), (6, 10), (8, 1), (10, 13), (12, 2), (14, 4)], drum(m))
+    until(1); d.press('T1'); d.run(.006); d.press('T2'); d.run(.05); d.release('T1', 'T2'); d.run(st - .056); d.press('T4'); d.run(.003); d.press('T1'); d.run(.05); d.release('T4'); d.run(.004); d.release('T1'); d.run(.2); look(); m = moves(every); a = dict(drum(m)); ok('and with a few milliseconds between them', a.get(1, 0) == 3 and a[2] == 13, a)
+    d.press('FUNC'); d.run(.12); d.tap('MINUS'); d.release('FUNC'); d.run(.15); look(); m = moves(every); ok('undo takes them back', dict(drum(m)).get(1) is None, drum(m))
+    d.tap('RDN'); d.run(.1); ok('rocker down: a new beat', look()['more'][1] == 2); until(0)
+    for k in range(16): d.press('T1' if k % 2 == 0 else 'T2'); d.run(.014); (d.release('T2' if k % 2 == 0 else 'T1') if k else None); d.run(st - .014)
+    d.release('T2'); d.tap('PLAY'); d.run(.15); look(); m = moves(every); ok('a fast roll, the next button before the last one is free', drum(m) == [(k, 1 + k % 2) for k in range(16)], drum(m))
+    # hold a drum: it rolls; the rocker changes the speed. Two buttons in turn, faster than 16ths. And the longest work for the processor: 8 bars with 250 taps
+    d.tap('RDN'); d.run(.1); until(0); d.tap('T1', hold=.05, after=0); until(8); d.press('T3'); d.run(.4); s = look(); ok('hold the hat: it rolls in 32nds', s['more'][1] == 2 | 4 << 4, s['more']); d.tap('RDN', hold=.05, after=0); s = look(); ok('rocker down while it rolls: triplets', s['more'][1] == 2 | 3 << 4, s['more']); until(12); d.release('T3'); until(15); d.run(.08); d.tap('PLAY'); d.run(.15); look(); m = moves(every); h = [t for t, x in fine(m) if x & 4]; ok('the roll is in the loop, from its first hit', h[:5] == [8, 8.5, 9, 9.5, 10] and 11.33 in h and 11.5 not in h, fine(m))
+    d.tap('RDN'); d.run(.1); until(0); t0 = d.t + .012
+    for k, n in enumerate(['T1'] + ['T2', 'T3'] * 4): d.run(max(0, t0 + (0 if not k else 8 + (k - 1) / 2) * st - d.t)); d.press(n); d.run(.022); d.release(n)
+    until(15); d.run(.08); d.tap('PLAY'); d.run(.15); look(); m = moves(every); ok('two buttons in turn, 62 ms apart: 32nds', fine(m) == [(0, 1)] + [(8 + k / 2, 2 + 2 * (k % 2)) for k in range(8)], fine(m))
+    d.tap('RDN'); d.run(.1); until(0); u.take(); w0 = gaps(d); g0 = look()['gaps']; N = ('T1', 'T2', 'T3', 'T4'); r = random.Random(9); tt = d.t; n = 0
+    while d.t - tt < 15.6: d.press(N[n % 4]); d.run(.024); d.release(N[n % 4]); d.run(.034 + r.random() * .008); n += 1
+    d.tap('PLAY'); d.run(.4); s = look(); m = moves(every); ok(f'8 bars with {n} taps: it closes without a gap', m[14] == 128 and sum(m[16:20]) > 120 and gaps(d) == w0 and s['gaps'] == g0, (m[14], sum(m[16:20]), s['peak'], s['gaps'], d.get('i2s Status')))
+    d.tap('RDN'); d.run(.1); until(0); beat([(0, ['T1']), (4, ['T2']), (8, ['T1']), (12, ['T2'])], 15.7); d.tap('PLAY'); d.run(.2); look(); m = moves(every)
+    d.run(1); s = look(); d.tap('PLAY'); d.run(.1); s2 = look(); ok('Play: done, and it plays on', s2['more'][1] == 0 and s2['state'][0] == 1); lit = [d.run(.02) or d.lights()[:4] for _ in range(30)]; ok('no gaps', gaps(d) == 0 and s['gaps'] == 0, d.get('i2s Status'))
+    d.tap('FUNC'); d.press('T2'); d.run(1.25); d.release('T2'); d.run(.3); u.close(); d.cmd('panel Unplug'); d.run(.3); d.press('FUNC'); d.run(3.3); d.release('FUNC'); d.run(.5); ok('saved, and off', d.get('power History').endswith('sleeps;'), d.get('power History')[-60:]); clean(d, 'drums'); on(d); u = connect(d); u.take(); u.send(b'h'); d.run(.3); fr = u.take(); G = {q[1]: q for q in FR(fr, 'G')}; ok('after the start: the beat is there, and in song 2', moves(fr) == m and moves(fr, 1) == m and struct.unpack('<48h', G[1][3:99])[41] == 8, (moves(fr) or [])[:20])
+    # how fast is a tap? The channel is alone, and the beat has one bar without a hit
+    d.tap('PLAY'); d.tap('FUNC'); d.tap('RUP'); d.tap('RDN'); d.run(.3); out = []; r = random.Random(4)
+    for n in ('T1', 'T2', 'T3', 'T4'):
+        for _ in range(3): d.run(1.1 + r.random() * .01); d.record('/tmp/lat2.raw'); d.press(n); d.run(.05); d.record(''); d.release(n); x = abs(np.fromfile('/tmp/lat2.raw', np.int32).reshape(-1, 2)).max(1); out.append(int(np.argmax(x > 80000)) / 48 if x.max() > 80000 else -1)
+    ok('from the push to the drum at the sound chip', all(3 < v < 18 for v in out), ' '.join(f'{v:.1f}' for v in out) + ' ms'); d.tap('FUNC'); d.tap('PLAY'); d.run(.5)
+    # from silence, and all four kits with four drums on each step: the load
+    u.send(b'l' + song(WALK, g=(120, 0, 300, 300, 0, 13, 0))); d.run(.2); u.take(); ok('stopped', last([FR([x for x in (d.run(.1) or u.take())], 'S')[-1]])['state'][0] == 0); d.tap('T3'); d.run(.4); d.tap('FUNC'); d.tap('RUP'); d.run(.8); every.clear(); t0 = d.t; beat([(0, ['T1']), (4, ['T2']), (8, ['T1']), (12, ['T2'])], 16); d.tap('PLAY'); d.run(.15); look(); m = moves(every); ok('from silence: the first tap is step 1', m is not None and m[10] == 16 and [(x >> 9, x & 15) for x in m[20 + m[16] + m[17]:20 + m[16] + m[17] + m[18]] if x >> 7 & 3 == 2] == [(0, 1), (4, 2), (8, 1), (12, 2)], m); d.tap('PLAY')
+    full = [0] * 14 + [16, 0, 0, 0, 0, 16] + [k << 9 | 2 << 7 | 79 for k in range(16)]; worst = []
+    for kit in range(4): send_moves(u, 4, full); u.send(b'l' + song([[9, 2, 1, 11, 700, 0, 0, 1, 0, 0, 0, 800], [9, 3, 10, 11, 700, 5, 0, 1, 0, 0, 0, 620], [0, 4, 9, 11, 700, 1, 0, 1, 0, 0, 0, 640], [4, 5, 3 * kit + 1, 12, 700, 8, 0, 1, 0, 0, 0, 800]], g=(180, 0, 300, 300, 0, 13, 0))); d.run(.2); d.cmd('i2s Status'); u.take(); d.run(2); s = last(u.take()); worst.append((s['load'], s['peak'], s['gaps']))
+    ok('the load with four drums on each step and 12 other notes', all(p < 100 and g == 0 for _, p, g in worst), worst); clean(d, 'the four kits')
+    # the faders without a button
+    u.send(b'l' + song([WALK[0], [0, 4, 5, 0, 500, 5, 0, 1, 0, 0, 0, 700], WALK[2], WALK[3]], g=(120, 0, 300, 300, 0, 13, 0))); d.run(.3); d.tap('T2'); d.run(.5); d.tap('T2'); d.run(.5); d.tap('FUNC'); d.tap('RDN'); every.clear(); d.run(.2); s = look(); ok('rocker down: it waits for a fader', s['more'][1] == 4 and s['state'][3] == 1 and s['state'][0] == 1, (s['more'], s['state'][:4])); blink = lambda: [d.run(.0625) or d.lights()[1] for _ in range(8)]; lit = blink(); ok('the light of the track is on while it waits', min(lit) > 90, lit); until(0); d.fader(1, f(5)); lit = blink(); ok('and it blinks while it records', max(lit) > 90 and min(lit) < 5, lit); until(8); ok('the first move starts the recording', look()['more'][1] == 5); d.fader(1, f(7)); until(0); d.fader(1, f(2)); until(8); d.fader(1, f(9)); until(15); d.run(.1); d.tap('PLAY'); d.run(.2); s = look(); m = moves(every); ok('Play: two bars repeat', m is not None and m[4] == 32 and [(x & 127) % 12 for x in m[20:]] == [5, 7, 2, 9] and s['more'][1] == 0 and s['state'][3] == -1 and s['state'][0] == 1, m); ok('no gaps at the end', gaps(d) == 0, d.get('i2s Status')); clean(d, 'drums, end'); d.close()
+
 def old_songs():
     """the memory of an SP-1 with version 0.5: its songs must still be there"""
     import base64, zlib
@@ -145,7 +190,7 @@ def usb():
     d.press('FUNC'); d.run(.05); d.tap('MINUS'); d.release('FUNC'); d.run(.2); p2 = FR(u.take(), 'P')[-1]; ok('one undo: the old settings', p2[97:99] == struct.pack('<h', 100), struct.unpack('<7h', p2[97:111]))
     for junk in (b'\x00\x00\x00', b'\x05\x01\x02', bytes(range(256)) * 3, b'\xff' * 700, frame(b'w' + bytes(5)), frame(b'w\x09' + new), frame(b'l' + new)[:-9] + b'\x00', frame(b'B' + b'oot?'), b'\x01' * 40): d.cmd(f'usbd Send "{junk.hex()}"')
     d.run(.6); fr = u.take(); s = last(fr); ok('wrong data does nothing', s['saves'] == 0 and not FR(fr, 'P'), len(FR(fr, 'P'))); u.send(b'd'); d.run(.3); t = FR(u.take(), 'T'); ok('and the link still works', len(t) == 3, t[2][-24:])
-    wild = song([[99, -5, 77, 300, -9, 88, 7, 0, 9, 9, 5, 5000]] * 4, g=(9999, -4, 5000, 5000, 99, 99, 9)); u.send(b'l' + wild); d.run(.4); p = struct.unpack('<48h', FR(u.take(), 'P')[-1][1:97])[:12]; ok('values that are out of range become legal', p == (11, 1, 11, 12, 0, 7, 2, 1, 4, 2, 1, 1000), p)
+    wild = song([[99, -5, 77, 300, -9, 88, 7, 0, 9, 9, 5, 5000]] * 4, g=(9999, -4, 5000, 5000, 99, 99, 9)); u.send(b'l' + wild); d.run(.4); p = struct.unpack('<48h', FR(u.take(), 'P')[-1][1:97])[:12]; ok('values that are out of range become legal', p == (11, 1, 11, 12, 0, 8, 2, 1, 4, 2, 1, 1000), p)
     d.cmd('usbd Reading False'); d.run(3); ok('a page that does not read cannot stop the sound', gaps(d) == 0); d.tap('T1'); d.cmd('usbd Reading True'); d.run(.5); fr = u.take(); ok('then it goes on', len(FR(fr, 'S')) > 15 and u.bad <= 1, (len(fr), u.bad)); u.send(b'h'); d.run(.3); ok('and one hello repairs all', len(FR(u.take(), 'P')) >= 1)
     d.cmd('usbd Suspend'); d.run(.5); ok('computer asleep: it still plays', gaps(d) == 0); d.cmd('usbd ResumeBus'); d.run(.6); fr = u.take(); ok('computer awake: the live view is back', len(FR(fr, 'S')) > 15 and len(FR(fr, 'H')) >= 1, dict(Counter(chr(f[0]) for f in fr)))
     u.close(); d.run(.3); u.take(); d.run(.5); ok('port closed: quiet', u.take() == []); u.open(); d.run(.4); ok('opened again: hello', len(FR(u.take(), 'H')) == 1)
@@ -198,7 +243,7 @@ def stacks(d):
 
 def monkey(seconds=150, seed=11):
     """a wild user: random buttons, faders, headphones, cable and page, for some minutes"""
-    d = SP1(); on(d); u = Link(d); r = random.Random(seed); d.tap('PLAY'); down = set(); usb = False; opened = False; t1 = d.t + seconds; worst = 0; ev = Counter(); N = ['T1', 'T2', 'T3', 'T4', 'PLAY', 'MINUS', 'PLUS', 'RDN', 'RUP', 'FUNC']; k = {}
+    d = SP1(); on(d); u = Link(d); r = random.Random(seed); d.tap('PLAY'); down = set(); usb = False; opened = False; t1 = d.t + seconds; worst = 0; ev = Counter(); modes = Counter(); N = ['T1', 'T2', 'T3', 'T4', 'PLAY', 'MINUS', 'PLUS', 'RDN', 'RUP', 'FUNC']; k = {}
     while d.t < t1:
         x = r.random()
         if x < .55:
@@ -209,16 +254,17 @@ def monkey(seconds=150, seed=11):
         elif x < .87: d.cmd(f'panel Phones {r.random() < .5}')
         elif x < .90: usb = not usb; d.cmd('panel ' + ('Plug' if usb else 'Unplug')); opened = False
         elif usb and x < .94: opened = not opened; (u.open if opened else u.close)()
-        elif usb and x < .96: u.send(b'w' + bytes([r.randrange(4)]) + song([[r.randrange(12), r.randrange(1, 7), r.randrange(12), r.randrange(13), r.randrange(1001), r.randrange(8), r.randrange(3), 1, r.randrange(5), r.randrange(3), 0, 800] for _ in range(4)]))
+        elif usb and x < .96: u.send(b'w' + bytes([r.randrange(4)]) + song([[r.randrange(12), r.randrange(1, 7), r.randrange(12), r.randrange(13), r.randrange(1001), r.randrange(9), r.randrange(3), 1, r.randrange(5), r.randrange(3), 0, 800] for _ in range(4)]))
         elif usb and x < .97: u.send(bytes([r.choice(b'hd')]))
         elif x < .985: [d.release(n) for n in down]; down.clear()
+        else: [d.release(n) for n in down]; down.clear(); d.run(.05); d.tap('FUNC', hold=.06, after=.03); d.tap(r.choice(('RUP', 'RUP', 'RDN', 'PLAY')), hold=.04, after=.02); modes[last(FR(u.take(), 'S') or [b'S' + bytes(52)])['more'][1]] += 1
         d.run(r.choice((.01, .03, .06, .15, .4)))
         if 'FUNC' in down and r.random() < .3: d.release('FUNC'); down.discard('FUNC')
         fr = u.take(); S = FR(fr, 'S'); ev.update(chr(f[0]) for f in fr)
         if S: k = last(fr); worst = max(worst, k['peak'])
         h = d.get('power History')
         if h.endswith('sleeps;'): [d.release(n) for n in down]; down.clear(); d.run(.1); d.press('FUNC'); d.run(1.6); d.release('FUNC'); d.run(.2); d.tap('PLAY'); opened = False
-    ok(f'{seconds} s of wild use: no restart, no fault', 'watchdog' not in d.faults() and d.faults() == 'none', d.faults()[:300]); ok('no gaps', gaps(d) == 0, d.get('i2s Status')); print('      frames', dict(ev), 'broken frames', u.bad, 'peak load', worst, '| flash', d.get('nvmc Status'), '| watchdog waited at most', d.get('wdt LongestWait'), 's | starts', d.get('boot Starts'))
+    ok(f'{seconds} s of wild use: no restart, no fault', 'watchdog' not in d.faults() and d.faults() == 'none', d.faults()[:300]); ok('no gaps', gaps(d) == 0, d.get('i2s Status')); print('      modes', dict(modes)); print('      frames', dict(ev), 'broken frames', u.bad, 'peak load', worst, '| flash', d.get('nvmc Status'), '| watchdog waited at most', d.get('wdt LongestWait'), 's | starts', d.get('boot Starts'))
     st = stacks(d); print('      stacks: size, never used:', st); ok('each stack has some space left', all(free >= 200 for z, free in st.values()), {n: v for n, v in st.items() if v[1] < 200}); ok('it still answers', True); d.close()
 
 def clock():
@@ -226,7 +272,7 @@ def clock():
     d = SP1(start=False); d.cmd(f'rtc1 StartAt {0x1000000 - 4 * 32768}'); d.cmd('rtc1 Reset'); d.cmd('boot PowerOn'); d.run(.4); on(d); u = connect(d); d.tap('PLAY'); d.run(9); fr = u.take(); ok('the clock has started again', int(d.get('rtc1 Overflows'), 0) >= 1, d.get('rtc1 Overflows')); d.tap('T1'); s = last(u.take()); ok('and all goes on', gaps(d) == 0 and s['gaps'] == 0 and s['seq'] > 0 and 'running True' in d.get('i2s Status') and d.get('boot Starts') == '0x00000002', (d.get('i2s Status'), d.get('boot Starts'))); u.send(b'd'); d.run(.3); print('     ', [f[1:].decode() for f in FR(u.take(), 'T')][:1]); clean(d, 'clock'); d.close()
 
 def idle():
-    d = SP1(); on(d); d.run(580); ok('9.7 minutes without a touch: still on', not d.get('power History').endswith('sleeps;')); d.run(40); ok('after 10 minutes it saves and sleeps', d.get('power History').endswith('sleeps;') and 'words 72' in d.get('nvmc Status'), d.get('power History')); clean(d, 'idle'); d.close()
+    d = SP1(); on(d); [d.run(58) for _ in range(10)]; ok('9.7 minutes without a touch: still on', not d.get('power History').endswith('sleeps;')); d.run(40); ok('after 10 minutes it saves and sleeps', d.get('power History').endswith('sleeps;') and 'words 72' in d.get('nvmc Status'), d.get('power History')); clean(d, 'idle'); d.close()
 
 def first_start():
     for rev in (1, 2, 3):
@@ -261,7 +307,7 @@ def latency():
         d.run(.3 + r.random() * .01); d.record('/tmp/lat.raw'); d.press('T3'); d.run(.06); d.record(''); d.release('T3'); x = abs(np.fromfile('/tmp/lat.raw', np.int32).reshape(-1, 2)).max(1); i0 = int(np.argmax(x > 40000)) if x.max() > 40000 else -1; out.append(i0 / 48); d.run(3)
     ok('from the push to the sound at the sound chip', all(3 < v < 16 for v in out), ' '.join(f'{v:.1f}' for v in out) + ' ms'); d.close()
 
-ALL = dict(loops=loops, old_songs=old_songs, clock=clock, first_start=first_start, garbage=garbage, idle=idle, latency=latency, cuts=cuts, monkey=monkey, power=power, buttons=buttons, faders=faders, songs=songs, store_full=store_full, usb=usb, usb_power=usb_power, updater=updater, broken=broken, battery=battery, headphones=headphones, watchdog=watchdog)
+ALL = dict(loops=loops, drums=drums, old_songs=old_songs, clock=clock, first_start=first_start, garbage=garbage, idle=idle, latency=latency, cuts=cuts, monkey=monkey, power=power, buttons=buttons, faders=faders, songs=songs, store_full=store_full, usb=usb, usb_power=usb_power, updater=updater, broken=broken, battery=battery, headphones=headphones, watchdog=watchdog)
 if __name__ == '__main__':
     for n in sys.argv[1:] or ALL: t = time.time(); print('==', n); ALL[n](); print(f'== {n} {time.time() - t:.0f} s', flush=True)
     print('RESULT', 'all good' if not bad else f'{len(bad)} bad: {bad}')

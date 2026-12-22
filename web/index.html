@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Stemless SP-1 emulator</title>
-<meta name="claude:search" content="Stemless: a playable emulator of a chord synth firmware for the Teenage Engineering SP-1 stem player. Four channels each hold a root note, a chord type, a rhythm and an arpeggio. You play it with four faders, four track buttons, a rocker and a Function button, on four flat colour bands. It keeps four songs, and you can tap your own rhythms. Also: groovebox, arpeggiator, chord sequencer.">
+<meta name="claude:search" content="Stemless: a playable emulator of a chord synth firmware for the Teenage Engineering SP-1 stem player. Four channels each hold a root note, a chord type, a rhythm and an arpeggio, or drums. You play it with four faders, four track buttons, a rocker and a Function button, on four flat colour bands. It keeps four songs, and you can tap your own rhythms and beats, and loop what you do with the faders. Also: groovebox, drum machine, looper, arpeggiator, chord sequencer.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..850&display=swap">
@@ -31,6 +31,7 @@ button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cu
 #show .chord{display:flex;align-items:flex-start;line-height:1.02;font-weight:800;margin-top:4px;white-space:nowrap}
 #root{font-size:clamp(56px,17vw,84px);letter-spacing:-.03em}
 #qual{font-size:clamp(30px,9vw,46px);letter-spacing:-.02em;margin:.12em 0 0 .08em}
+.word #root{font-size:clamp(44px,13vw,64px);line-height:1.335}
 #sub{font-size:15px;font-weight:500;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #roll{display:block;width:100%;height:clamp(54px,10vh,96px);margin-top:8px}
 .blind #show{background:var(--soft);color:var(--ink);transition:none}
@@ -65,6 +66,7 @@ body:not(.blind) #dark{display:none}
 .vol .lab{height:auto;width:78px;text-align:center}
 .edge{display:flex;flex-direction:column;gap:6px}
 .rock{flex:1;display:grid;grid-template-rows:1fr 1fr;gap:3px}
+.rock .key{align-content:center;gap:5px}.rock small{width:min-content;text-align:center;line-height:1.1;font-size:13px;font-stretch:80%;font-weight:500;opacity:.86}.rock small:empty{display:none}
 .rock .key:first-child{border-radius:14px 14px 4px 4px}.rock .key:last-child{border-radius:4px 4px 14px 14px}
 .edge.right{align-items:stretch}
 .edge.right>.key{height:58px}
@@ -88,7 +90,7 @@ body:not(.blind) #dark{display:none}
 .trk.down{background:#fff;color:var(--dark)}
 .off .band{background:color-mix(in srgb,var(--c) 42%,var(--ground))}.off .fill{background:color-mix(in srgb,var(--c) 42%,var(--ground))}.off .slot{background:color-mix(in srgb,var(--c) 16%,var(--ground))}
 .loops .lab small::after,small.loops::after{content:"";display:inline-block;width:.8em;height:.8em;margin-inline-start:.22em;vertical-align:-.06em;background:currentColor;--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M9.6 2.4A5 5 0 1 0 11 6H9.2a3.2 3.2 0 1 1-.9-2.3L6.6 5.4H11V1z'/%3E%3C/svg%3E");-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
-.blind #dev .lab,.blind .mark{visibility:hidden}.blind .trk small{display:none}
+.blind #dev .lab,.blind .mark{visibility:hidden}.blind .trk small,.blind .rock small{display:none}
 .blind #dev .idle{opacity:1}
 </style>
 <section id="dev" aria-label="Controls of the SP-1">
@@ -100,8 +102,8 @@ body:not(.blind) #dark{display:none}
   <div class="edge">
     <span class="lab" id="lr"><small>Push 2x</small><b>Shuffle</b></span>
     <div class="rock">
-      <button type="button" class="key" data-b="9" aria-label="Rocker, up"><svg viewBox="0 0 20 20"><path d="M10 4l8 11H2z"/></svg></button>
-      <button type="button" class="key" data-b="8" aria-label="Rocker, down"><svg viewBox="0 0 20 20"><path d="M10 16L2 5h16z"/></svg></button>
+      <button type="button" class="key" data-b="9" aria-label="Rocker, up"><svg viewBox="0 0 20 20"><path d="M10 4l8 11H2z"/></svg><small></small></button>
+      <button type="button" class="key" data-b="8" aria-label="Rocker, down"><small></small><svg viewBox="0 0 20 20"><path d="M10 16L2 5h16z"/></svg></button>
     </div>
   </div>
   <div id="lanes"></div>
@@ -152,7 +154,7 @@ h2{font-size:20px;line-height:1.15;font-weight:750;margin:28px 0 8px}
 @media (max-height:660px) and (max-width:599px),(min-height:540px) and (max-height:660px),(max-height:660px) and (min-width:900px){
   body:not(.blind) #show{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:18px;padding:8px 16px 8px}
   #show .row,#sub{grid-column:1/-1}#show .chord{grid-area:2/1}#roll{grid-area:2/2;height:52px;margin:0;align-self:end}
-  #root{font-size:50px}#qual{font-size:28px}
+  #root{font-size:50px}#qual{font-size:28px}.word #root{font-size:38px;line-height:51px}
   .edge.right>.key,.trk{height:52px}.leds i{width:15px;height:15px}.led{margin:7px 0 6px;width:16px;height:16px}
   #dev{padding-block:6px 8px;grid-template-rows:44px minmax(0,1fr)}
 }
@@ -162,8 +164,8 @@ h2{font-size:20px;line-height:1.15;font-weight:750;margin:28px 0 8px}
 }
 </style>
 <aside id="guide" aria-label="Guide">
-  <header><h1>Stemless, test version 6</h1><button type="button" class="act" id="close">Close</button></header>
-  <p>Stemless makes the SP-1 a synth. It has four channels, and each one has a root note, a chord, a rhythm and an arpeggio. There are no recordings: the SP-1 makes all sound itself. Here you can play it without an SP-1.</p>
+  <header><h1>Stemless, test version 7</h1><button type="button" class="act" id="close">Close</button></header>
+  <p>Stemless makes the SP-1 a synth. It has four channels. Each one has a root note, a chord, a rhythm and an arpeggio, or it has drums. There are no recordings: the SP-1 makes all sound itself. Here you can play it without an SP-1.</p>
   <p>Hold nothing and you play. Hold a track button and you edit that channel. Hold Function and you change the full song.</p>
   <h2>What each control does</h2>
   <table>
@@ -176,7 +178,7 @@ h2{font-size:20px;line-height:1.15;font-weight:750;margin:28px 0 8px}
       <tr><th>Track</th><td>Tap: on or off. When stopped: hold to hear it. Push two times and keep it down: record a loop</td><td></td><td>Next sound</td></tr>
       <tr><th>Rocker</th><td>Push two times, fast: all arpeggios get a new type and go that way. One push does nothing</td><td>Arpeggio goes up or down. Same way again: next type</td><td>Key up or down</td></tr>
       <tr><th>Volume</th><td>Volume</td><td>Octave</td><td>Minus: undo. Plus: redo</td></tr>
-      <tr><th>Function</th><td>Tap: the four songs, and tap a rhythm</td><td>Chord, arpeggio, random</td><td></td></tr>
+      <tr><th>Function</th><td>Tap: the four songs, a rhythm, drums, and recording</td><td>Chord, arpeggio, random</td><td></td></tr>
       <tr><th>Play</th><td>Start or stop</td><td></td><td>Channels together, or in turn</td></tr>
     </tbody>
   </table>
@@ -195,6 +197,21 @@ h2{font-size:20px;line-height:1.15;font-weight:750;margin:28px 0 8px}
   </ol>
   <p>The loop is as long as you hold the button: one beat, half a bar, or 1 to 8 bars. The nearest one counts, so you do not have to be exact. Quick moves go to the beat, and slow slides stay as they were.</p>
   <p>Each fader has its own loop. So you can record the root note first, and then the tone on top of it. To end a loop, hold the button as usual and move that fader, or use undo. Plus and minus move the notes of a loop by one octave.</p>
+  <h2>Drums</h2>
+  <ol>
+    <li>Tap the track that you want to use. The drums replace its sound.</li>
+    <li>Tap Function, then push the rocker up. The four track buttons are now kick, snare, hat and clap.</li>
+    <li>Tap a beat. If the sound is stopped, your first tap starts it.</li>
+    <li>Push Play. The beat repeats. Each new tap now adds a hit.</li>
+    <li>Push Play again when you are done.</li>
+  </ol>
+  <p>The hits go to 16th steps. When you tap faster than that, they go to 32nds or triplets.</p>
+  <p>Hold a drum, and it rolls until you let go. Push the rocker while you hold it: up is faster, down is slower. A roll can be 8ths, 16ths, triplets or 32nds.</p>
+  <p>While you drum, the rocker up takes the next of four kits, and the rocker down starts a new beat. The same steps later let you add more to a beat that is there.</p>
+  <p>You can tap two drums at the same moment. The SP-1 cannot always read two track buttons at once, so if one is missing, tap it when the beat comes round again.</p>
+  <p>Hold the track button as usual to change the drums: fader 1 tunes them, fader 2 takes the kit, fader 3 has twelve ready beats, with your own at the top, and fader 4 changes the tone. Drums are also the last sound when you hold Function and tap the track.</p>
+  <h2>Record without a button to hold</h2>
+  <p>Tap the track. Tap Function, then push the rocker down. Your first move of a fader starts the recording. Push Play: it repeats.</p>
   <h2>Undo</h2>
   <p>Hold Function and tap minus to take back your last change. Tap again to go back more, up to 32 changes. Plus goes forward again. One push of a button is one change, one movement of a fader is one change, and one recording is one change.</p>
   <p>Undo is for edits: all that you change while you hold a track button or Function, a shuffle, a tapped rhythm, a change of song, and a new start from the list below. It does not touch levels, on and off, volume or Play, because those are how you play. It also does not take back a save.</p>
@@ -213,9 +230,10 @@ h2{font-size:20px;line-height:1.15;font-weight:750;margin:28px 0 8px}
   <p><button type="button" class="act" id="copy">Copy settings</button><span id="said" role="status"></span></p>
   <h2>What is real here</h2>
   <p>The synth and the control rules are C code, and the firmware for the SP-1 has the same code. That firmware runs on a real SP-1. The processor load on this page is an estimate. The panel has the same controls in the same places, but it is not a picture of the SP-1. This is a private project. Teenage Engineering did not make it.</p>
-  <p>The layout does not use two track buttons at once, or Play with a track button. The SP-1 cannot read those combinations well.</p>
+  <p>Apart from two drums at the same moment, nothing needs two track buttons at once, or Play with a track button. The SP-1 cannot read those combinations well.</p>
   <h2>If the sound is not correct</h2>
-  <p>No sound: turn off silent mode. No bass: a phone speaker cannot play low notes, so use headphones. Late sound: Bluetooth headphones add a delay, so use a cable or the speaker to judge the timing.</p>
+  <p>No sound: turn off silent mode. No bass: a phone speaker cannot play low notes, so use headphones.</p>
+  <p>Late sound: a browser needs some time before it plays a sound. <span id="lag"></span>Bluetooth headphones add much more, so use a cable or the speaker. The SP-1 is faster: about 14 ms from the push to the sound, measured on a simulated one. Your loops are not late, because the synth knows the delay.</p>
 </aside>
 
 <script src="core-wasm.js"></script>
@@ -228,7 +246,10 @@ const CHORD = ['', '5', 'sus2', 'sus4', 'maj', 'min', 'maj7', 'min7', '7', 'maj9
 const CHORDL = ['One note', 'Fifth', 'sus2', 'sus4', 'Major', 'Minor', 'maj7', 'min7', '7th', 'maj9', 'min9', 'dim7'];
 const RHYTHM = ['Bar', 'Half', 'Dotted', 'Offbeat', 'Quarter', 'Clave', 'Tresillo', 'Samba', 'Eighth', 'Shuffle', 'Gallop', '16th', 'Own'];
 const HITS = [0x0001, 0x0101, 0x1041, 0x4444, 0x1111, 0x1449, 0x4949, 0x54A9, 0x5555, 0x6D6D, 0xDDDD, 0xFFFF];
-const SOUND = ['Bass', 'Pluck', 'Keys', 'Glass', 'Organ', 'Strings', 'Brass', 'Chip'];
+const SOUND = ['Bass', 'Pluck', 'Keys', 'Glass', 'Organ', 'Strings', 'Brass', 'Chip', 'Drums'], DRUMS = 8;
+const DRUM = ['Kick', 'Snare', 'Hat', 'Clap'], KIT = ['Deep', 'Punch', '80s', 'Metal'], kit = q => KIT[q[CH] / 3 | 0];   /* a drum channel: fader 2 takes the kit */
+const ROLL = ['8ths', '16ths', 'Triplets', '32nds'], ROW = [0, 8, 23, 15], PART = [0, 1 / 3, 1 / 2, 2 / 3];   /* the speeds of a roll; for the display: the height of each drum, and the parts of a step */
+const BEAT = ['Bar', 'Half', 'Slow', 'Offbeat', 'Four', 'Club', 'Motor', 'Rock', 'Broken', 'Electro', 'Gallop', '16th', 'Own'];
 const SHAPE = ['straight', 'bounce', 'skip', 'pedal', 'spread'], RTYPE = ['dice', 'loop', 'walk'], MODE = ['Chord', 'Arp', 'Random'];
 const ROOT = 0, OCT = 1, CH = 2, RHY = 3, TONE = 4, SND = 5, MOD = 6, DIR = 7, SHP = 8, RT = 9, MUTE = 10, VOL = 11;
 const T1 = 0, PLAY = 4, FUNC = 5;
@@ -238,6 +259,8 @@ const T_PITCH = 0, T_TYPE = 1, T_RHY = 2, T_TONE = 3;   /* the four lanes of a l
 const STARTS = [
   ['Cold front', [[5, 2, 1, 8, 500, 0, 2, 1, 0, 1, 0, 780], [5, 3, 10, 0, 430, 5, 0, 1, 0, 0, 0, 580], [5, 3, 5, 11, 336, 1, 2, 1, 0, 1, 0, 520], [0, 5, 0, 12, 540, 3, 2, 1, 0, 1, 0, 740]], [116, 0, 380, 430, 0, 13, 0],
     { r: [0, 0, 0, 1097], s: [30113, 1, 9244, 525], m: [64, 0, 0, 0, 64, 64, 0, 0, 0, 64, 0, 128, 128, 0, 128, 0, 4, 7, 5, 30, 17, 8205, 16394, 24588, 29, 138, 8229, 8326, 16418, 16519, 24612, 133, 426, 16515, 24706, 33228, 48, 268, 1589, 3127, 5176, 9783, 11317, 13360, 16433, 17973, 19511, 21560, 24631, 24833, 28723, 32816, 33036, 34357, 35895, 37944, 42554, 44088, 46133, 49210, 50744, 52277, 54321, 57395, 57601, 61486] }],
+  ['With drums', [[9, 2, 0, 8, 470, 0, 0, 1, 0, 0, 0, 640], [9, 3, 7, 0, 400, 5, 0, 1, 0, 0, 0, 560], [9, 4, 7, 10, 420, 1, 1, 1, 1, 0, 0, 520], [9, 4, 7, 12, 520, 8, 0, 1, 0, 0, 0, 760]], [122, 0, 360, 300, 0, 13, 0],
+    { m: [64, 0, 0, 0, 64, 64, 0, 0, 64, 64, 0, 0, 0, 0, 32, 0, 4, 8, 8, 17, 33, 8221, 16420, 24607, 45, 135, 8233, 8326, 16432, 16516, 24619, 24707, 57, 135, 8245, 8326, 16444, 16518, 24631, 24707, 321, 1348, 2371, 3396, 4417, 5444, 6475, 7492, 8004, 8513, 9540, 10563, 11588, 12609, 13637, 14667, 15686] }],
   ['Night walk', [[9, 2, 0, 6, 520, 0, 0, 1, 0, 0, 0, 800], [9, 3, 10, 0, 480, 5, 0, 1, 0, 0, 0, 620], [0, 4, 6, 11, 430, 1, 1, 1, 0, 0, 0, 640], [4, 5, 7, 5, 500, 3, 2, 1, 0, 2, 0, 560]], [100, 160, 420, 450, 0, 13, 0]],
   ['Four chords in turn', [[0, 4, 6, 5, 520, 2, 0, 1, 0, 0, 0, 760], [9, 3, 7, 5, 520, 2, 0, 1, 0, 0, 0, 760], [5, 3, 6, 5, 520, 2, 0, 1, 0, 0, 0, 760], [7, 3, 8, 5, 520, 2, 0, 1, 0, 0, 0, 760]], [92, 120, 260, 460, 0, 14, 1]],
   ['Slow choir', [[2, 2, 0, 1, 560, 0, 0, 1, 0, 0, 0, 780], [5, 3, 6, 0, 460, 4, 0, 1, 0, 0, 0, 620], [9, 4, 5, 1, 380, 5, 0, 1, 0, 0, 0, 600], [5, 5, 6, 7, 460, 3, 2, -1, 0, 0, 0, 540]], [70, 0, 380, 720, 0, 14, 0]],
@@ -252,6 +275,7 @@ $('starts').innerHTML = STARTS.map((s, i) => `<button type="button" data-s="${i}
 const lanes = [...document.querySelectorAll('.lane')].map(e => ({ e, name: e.querySelector('.lab small'), val: e.querySelector('.lab b'), slot: e.querySelector('.slot'), mark: e.querySelector('.mark'), led: e.querySelector('.led'), word: e.querySelector('.trk small') }));
 const side = [...document.querySelectorAll('.leds i')], keys = {}; document.querySelectorAll('[data-b]').forEach(e => keys[e.dataset.b] = e);
 const pair = id => { const e = $(id); return [e.querySelector('small'), e.querySelector('b')]; };
+const half = b => keys[b].querySelector('small'), up = half(9), dn = half(8);
 const lv = pair('lv'), lr = pair('lr'), lp = pair('lp'), lf = pair('lf');
 const fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
 const put = (e, t) => { t = String(t); if (e._t !== t) { e._t = t; e.textContent = t; } };
@@ -377,64 +401,71 @@ function preview() {                         /* one bar, not heard, to draw the 
 const roll = $('roll'), rc = roll.getContext('2d'); let rw = 0, rh = 0, drawn = '';
 function size() { const d = Math.min(3, devicePixelRatio || 1); rw = roll.clientWidth; rh = roll.clientHeight; roll.width = rw * d; roll.height = rh * d; rc.setTransform(d, 0, 0, d, 0, 0); drawn = ''; }
 function notes(s, live, sel, step) {
-  const H = new Int8Array(s.buffer, 79 * 4 + sel * 64, 64), hits = patch.p[sel * 12 + RHY] < 12 ? HITS[patch.p[sel * 12 + RHY]] : patch.r[sel] || HITS[4], key = sel + ',' + step + ',' + live + ',' + hits + ',' + rw + ',' + H.join('');
+  const H = new Int8Array(s.buffer, 79 * 4 + sel * 64, 64), hits = patch.p[sel * 12 + SND] === DRUMS ? H.reduce((m, v, i) => v < 0 ? m : m | 1 << (i >> 2), 0) : patch.p[sel * 12 + RHY] < 12 ? HITS[patch.p[sel * 12 + RHY]] : patch.r[sel] || HITS[4], key = sel + ',' + step + ',' + live + ',' + hits + ',' + rw + ',' + H.join('');
   if (key === drawn || !rw) return; drawn = key;
-  const w = rw / 16, base = rh - 9, r = Math.min(6, w * .3), top = Math.max(24, ...H); rc.clearRect(0, 0, rw, rh); rc.fillStyle = '#17141c';
+  const drums = patch.p[sel * 12 + SND] === DRUMS, w = rw / 16, base = rh - 9, r = drums ? Math.min(5, w * .21) : Math.min(6, w * .3), top = drums ? 24 : Math.max(24, ...H); rc.clearRect(0, 0, rw, rh); rc.fillStyle = '#17141c';
   for (let i = 0; i < 16; i++) {
     const x = i * w + w / 2;
     if (live && i === step) { rc.globalAlpha = .14; rc.fillRect(i * w, 0, w, rh); }
     rc.globalAlpha = i % 4 ? .28 : .6; rc.fillRect(x - w * .36, rh - 3, w * .72, 3);
     if (hits >> i & 1) { rc.globalAlpha = 1; rc.fillRect(x - w * .36, rh - 3, w * .72, 3); }
-    for (let k = 0; k < 4; k++) { const n = H[i * 4 + k]; if (n < 0) continue; rc.globalAlpha = !live || i <= step ? 1 : .3; rc.beginPath(); rc.arc(x, base - r - n / top * (base - 2 * r - 1), r, 0, 7); rc.fill(); }
+    const dot = (x, n) => { rc.globalAlpha = !live || i <= step ? 1 : .3; rc.beginPath(); rc.arc(x, base - r - n / top * (base - 2 * r - 1), r, 0, 7); rc.fill(); };
+    for (let k = 0; k < 4; k++) { const n = H[i * 4 + k]; if (n < 0) continue; if (drums) PART.forEach((t, j) => { if (n >> j & 1) dot((i + .25 + t) * w, ROW[k]); }); else dot(x, n); }
   }
   rc.globalAlpha = 1;
 }
-const loopLen = (s, c, l) => s[159 + c] >>> 8 * l & 255, longest = (s, c) => Math.max(...[0, 1, 2, 3].map(l => loopLen(s, c, l)));
+const loopLen = (s, c, l, p = patch.p) => l === T_RHY && p[c * 12 + SND] === DRUMS && p[c * 12 + RHY] < 12 ? 0 : s[159 + c] >>> 8 * l & 255,   /* a tapped beat waits while a ready beat plays */
+  longest = (s, c) => Math.max(...[0, 1, 2, 3].map(l => loopLen(s, c, l)));
 const bars = n => n < 8 ? 'one beat' : n < 16 ? 'half a bar' : n < 32 ? '1 bar' : `${n / 16} bars`, nearest = d => [4, 8, 16, 32, 48, 64, 80, 96, 112, 128].reduce((a, k) => Math.abs(d - k) < Math.abs(d - a) ? k : a);
+const beatOwn = c => { const e = ofChannel(patch.m, c).slice(4).find(x => (x >> 7 & 3) === T_RHY); return e !== undefined && (e & 127) > 64; };   /* a tapped beat is in this lane, not a loop of rhythms */
 let loadS = 0, lastPatch = '';
 function paint(s, heard) {
   const P = c => patch.p.slice(c * 12, c * 12 + 12), play = s[0], held = s[3], fn = s[4], G = patch.g;
   const sel = play && G[6] && held < 0 && heard[14] >= 0 ? heard[14] : s[2], q = P(sel);   /* in turn: the display follows the channel that plays */
   const used = s[145], cur = s[146], next = s[147];
-  const layer = held >= 0 ? 1 : fn ? 2 : s[143] ? 3 : s[144] ? 4 : 0, h = held >= 0 ? P(held) : null;   /* 0 play, 1 edit a channel, 2 the full song, 3 the four songs, 4 tap a rhythm */
+  const mode = s[144] & 15, spin = s[144] >> 4, layer = held >= 0 ? 1 : fn ? 2 : s[143] ? 3 : mode === 1 ? 4 : mode > 1 && mode < 4 ? 5 : 0, h = held >= 0 ? P(held) : null;   /* 0 play, 1 edit a channel, 2 the full song, 3 the four songs, 4 tap a rhythm, 5 drum */
+  const free = mode > 3, dr = q[SND] === DRUMS, hd = h && h[SND] === DRUMS;   /* the faders are recorded without a button; this channel, or the held one, has drums */
   const rec = s[163] ? nearest(s[163] >> 3) : 0, rep = longest(s, sel);     /* a take is on: the length of the loop if you let go now; and how long this channel repeats */
   if (paint.layer !== layer) { paint.layer = layer; if (layer > 2) newsT = -1e9; }   /* an old message must not hide the hint */
   /* display */
-  css($('show'), '--c', layer === 2 || layer === 3 ? 'var(--cf)' : colour(sel));
+  css($('show'), '--c', layer === 2 || layer === 3 ? 'var(--cf)' : colour(sel)); cls($('show'), 'word', layer < 2 && dr || layer === 5);
   put($('who'), layer === 2 ? 'All channels' : layer === 3 ? 'Tap one to go to it' : `Channel ${sel + 1}, ${SOUND[q[SND]]}`);
-  put($('root'), layer === 2 ? G[0] : layer === 3 ? 'Songs' : layer === 4 ? 'Rhythm' : NOTE[(q[ROOT] + G[4] + 120) % 12]); put($('qual'), layer === 2 ? 'BPM' : layer > 2 ? '' : CHORD[q[CH]]);
+  put($('root'), layer === 2 ? G[0] : layer === 3 ? 'Songs' : layer === 4 ? 'Rhythm' : layer === 5 && !dr ? 'Drums' : dr ? kit(q) : NOTE[(q[ROOT] + G[4] + 120) % 12]); put($('qual'), layer === 2 ? 'BPM' : layer > 2 || dr ? '' : CHORD[q[CH]]);
   const dir = q[DIR] > 0 ? 'up' : 'down';
-  put($('sub'), rec ? `Recording. Let go now: ${bars(rec)}` : layer !== 1 && tick - newsT < 2600 ? news : layer === 2 ? `Key ${sign(G[4])}, channels ${G[6] ? 'in turn' : 'together'}` : layer === 3 ? 'Hold one to save there. Play: tap a rhythm' : layer === 4 ? 'Tap the track buttons in time. Play: done' : (rep ? `Repeats ${bars(rep)}. ` : '') + (q[MOD] === 0 ? (q[CH] ? 'Full chord' : 'One note') : q[MOD] === 1 ? `Arpeggio ${dir}, ${SHAPE[q[SHP]]}` : `Random ${RTYPE[q[RT]]}, leans ${dir}`) + (rep ? '' : `. Rhythm: ${RHYTHM[q[RHY]]}`));
+  put($('sub'), rec ? `Recording. ${free || layer === 5 ? 'Play' : 'Let go'} now: ${bars(rec)}` : free ? 'Move a fader. It records from there' : layer !== 1 && tick - newsT < 2600 ? news : layer === 2 ? `Key ${sign(G[4])}, channels ${G[6] ? 'in turn' : 'together'}` : layer === 3 ? 'Hold one to save there' : layer === 5 ? (mode === 2 ? 'Tap a beat on the track buttons' : 'Tap to add more. Play: done') : dr && q[RHY] > 11 && loopLen(s, sel, T_RHY) ? `Your beat repeats ${bars(loopLen(s, sel, T_RHY))}` : dr ? `Ready beat: ${BEAT[q[RHY]]}` : layer === 4 ? 'Tap the track buttons in time. Play: done' : (rep ? `Repeats ${bars(rep)}. ` : '') + (q[MOD] === 0 ? (q[CH] ? 'Full chord' : 'One note') : q[MOD] === 1 ? `Arpeggio ${dir}, ${SHAPE[q[SHP]]}` : `Random ${RTYPE[q[RT]]}, leans ${dir}`) + (rep ? '' : `. Rhythm: ${RHYTHM[q[RHY]]}`));
   const cyc = 286 + 49.6 * s[15] + 21.4 * s[6] + 34.6 * s[7];   /* cycles for one sample, from a model of the processor */
   loadS += (cyc / 13.333 - loadS) * .06; put($('load'), live ? live.info : play || held >= 0 ? `SP-1 load ${Math.round(loadS)}%` : '');
   if (!opt.blind) { const live = play || held >= 0; const src = live ? heard : sketch || heard; notes(src, live, sel, heard[1]); }
   /* labels on the controls: name, then value */
-  const fader = layer === 1 ? [['Root', NOTE[(h[ROOT] + G[4] + 120) % 12]], ['Chord', CHORDL[h[CH]]], ['Rhythm', RHYTHM[h[RHY]]], ['Tone', unit(h[TONE])]]
+  const fader = hd ? [['Tune', NOTE[(h[ROOT] + G[4] + 120) % 12]], ['Kit', kit(h)], ['Beat', BEAT[h[RHY]]], ['Tone', unit(h[TONE])]]
+    : layer === 1 ? [['Root', NOTE[(h[ROOT] + G[4] + 120) % 12]], ['Chord', CHORDL[h[CH]]], ['Rhythm', RHYTHM[h[RHY]]], ['Tone', unit(h[TONE])]]
     : layer === 2 ? [['Tempo', G[0]], ['Swing', unit(G[1])], ['Echo', unit(G[2])], ['Space', unit(G[3])]]
     : layer === 3 ? [0, 1, 2, 3].map(c => [`Song ${c + 1}`, next === c ? 'Next' : !(used >> c & 1) ? 'Empty' : cur === c ? 'Now' : 'Saved'])
-    : layer === 4 ? [0, 1, 2, 3].map(c => [SOUND[P(c)[SND]], RHYTHM[P(c)[RHY]]])
-    : [0, 1, 2, 3].map(c => [SOUND[P(c)[SND]], NOTE[(P(c)[ROOT] + G[4] + 120) % 12] + CHORD[P(c)[CH]]]);
-  const stored = layer === 1 ? [(h[ROOT] + .5) / 12, (h[CH] + .5) / 12, (h[RHY] + .5) / (patch.r[held] ? 13 : 12), h[TONE] / 1000] : layer === 2 ? [(G[0] - 60) / 120, G[1] / 1000, G[2] / 1000, G[3] / 1000] : [0, 1, 2, 3].map(c => P(c)[VOL] / 1000);
+    : layer === 4 ? [0, 1, 2, 3].map(c => [SOUND[P(c)[SND]], (P(c)[SND] === DRUMS ? BEAT : RHYTHM)[P(c)[RHY]]])
+    : [0, 1, 2, 3].map(c => [SOUND[P(c)[SND]], P(c)[SND] === DRUMS ? kit(P(c)) : NOTE[(P(c)[ROOT] + G[4] + 120) % 12] + CHORD[P(c)[CH]]]);
+  const stored = layer === 1 ? [(h[ROOT] + .5) / 12, (h[CH] + .5) / 12, (h[RHY] + .5) / ((hd ? beatOwn(held) : patch.r[held]) ? 13 : 12), h[TONE] / 1000] : layer === 2 ? [(G[0] - 60) / 120, G[1] / 1000, G[2] / 1000, G[3] / 1000] : [0, 1, 2, 3].map(c => P(c)[VOL] / 1000);
   lanes.forEach((l, c) => {
     put(l.name, fader[c][0]); put(l.val, fader[c][1]); const say = fader[c].join(' '); if (l.say !== say) l.slot.setAttribute('aria-valuetext', l.say = say);
     css(l.e, '--c', opt.blind || !layer || layer > 2 ? colour(c) : layer === 1 ? colour(held) : 'var(--cf)');
-    cls(l.e, 'off', !opt.blind && (layer === 3 ? !(used >> c & 1) : (!layer || layer === 4) && !!P(c)[MUTE]));
+    cls(l.e, 'off', !opt.blind && (layer === 3 ? !(used >> c & 1) : (!layer || layer > 3) && !!P(c)[MUTE]));
     const far = Math.abs(stored[c] - phys[c]) > (layer === 1 && c < 3 ? .055 : .03); css(l.mark, 'display', far ? 'block' : 'none'); if (far) css(l.mark, '--q', stored[c].toFixed(3));
     css(l.led, '--v', (heard[16 + c] / 255) ** .6 > .02 ? ((heard[16 + c] / 255) ** .6).toFixed(2) : '0');
     cls(l.e, 'loops', layer === 1 && !!loopLen(s, held, c)); cls(l.word, 'loops', !layer && !!longest(s, c));
-    put(l.word, layer === 2 ? SOUND[P(c)[SND]] : layer === 1 ? (c === held ? rec ? 'Loop' : 'Edit' : '') : layer === 3 ? (used >> c & 1 ? 'Go' : 'Hold') : layer === 4 ? 'Tap' : play ? (P(c)[MUTE] ? 'Off' : 'On') : 'Hear');
+    put(l.word, layer === 2 ? SOUND[P(c)[SND]] : layer === 5 ? DRUM[c] : layer === 1 ? (c === held ? rec || free ? 'Loop' : 'Edit' : '') : layer === 3 ? (used >> c & 1 ? 'Go' : 'Hold') : layer === 4 ? 'Tap' : play ? (P(c)[MUTE] ? 'Off' : 'On') : 'Hear');
     cls(keys[c], 'idle', layer === 1 && c !== held);
   });
   side.forEach((e, i) => css(e, '--v', ((heard[20 + i] / 255) ** .6).toFixed(2)));
-  put(lv[0], layer === 1 ? 'Octave' : layer === 2 ? 'Undo / redo' : 'Volume'); put(lv[1], layer === 1 ? h[OCT] : layer === 2 ? `${s[13] & 255} / ${s[13] >> 8}` : G[5]);
-  const still = (!layer || layer > 2) && !kinds.some(Boolean); cls(keys[8], 'idle', still); cls(keys[9], 'idle', still);   /* no arpeggio to shuffle */
-  put(lr[0], layer === 1 ? 'Arp' : layer === 2 ? 'Key' : 'Push 2x');
-  put(lr[1], layer === 1 ? (h[MOD] ? (h[DIR] > 0 ? 'Up' : 'Down') : 'Off') : layer === 2 ? sign(G[4]) : 'Shuffle');
-  put(lp[0], layer === 2 ? 'Order' : layer === 3 ? 'Tap in' : ''); put(lp[1], layer === 1 ? '' : layer === 2 ? (G[6] ? 'In turn' : 'Together') : layer === 3 ? 'Rhythm' : layer === 4 ? 'Done' : play ? 'Stop' : 'Play');
+  put(lv[0], hd ? '' : layer === 1 ? 'Octave' : layer === 2 ? 'Undo / redo' : 'Volume'); put(lv[1], hd ? '' : layer === 1 ? h[OCT] : layer === 2 ? `${s[13] & 255} / ${s[13] >> 8}` : G[5]);
+  const still = hd || (!layer || layer === 4) && !kinds.some(Boolean); cls(keys[8], 'idle', still || spin === 1); cls(keys[9], 'idle', still || layer === 5 && !dr || spin > 3);   /* no arpeggio to shuffle */
+  put(lr[0], spin ? 'Roll' : hd || layer === 3 || layer === 5 ? '' : layer === 1 ? 'Arp' : layer === 2 ? 'Key' : 'Push 2x');
+  put(up, layer === 3 ? 'Drums' : spin ? 'Faster' : layer === 5 ? 'Next kit' : ''); put(dn, layer === 3 ? 'Record' : spin ? 'Slower' : layer === 5 ? 'New beat' : '');
+  put(lr[1], spin ? ROLL[spin - 1] : hd || layer === 3 || layer === 5 ? '' : layer === 1 ? (h[MOD] ? (h[DIR] > 0 ? 'Up' : 'Down') : 'Off') : layer === 2 ? sign(G[4]) : 'Shuffle');
+  const loopIt = free || layer === 5 && mode === 2 && rec;
+  put(lp[0], layer === 2 ? 'Order' : layer === 3 ? 'Tap in' : ''); put(lp[1], loopIt ? 'Loop it' : layer === 5 ? 'Done' : layer === 1 ? '' : layer === 2 ? (G[6] ? 'In turn' : 'Together') : layer === 3 ? 'Rhythm' : layer === 4 ? 'Done' : play ? 'Stop' : 'Play');
   const again = layer === 2 && latched[FUNC] && !usedFn;
-  put(lf[0], layer === 1 ? 'Mode' : layer > 2 ? '' : again ? 'Again:' : 'Tap: songs'); put(lf[1], layer === 1 ? MODE[h[MOD]] : layer === 3 ? 'Close' : layer === 4 ? 'Done' : again ? 'Songs' : 'Hold: all');
-  cls(keys[4], 'idle', layer === 1); cls(keys[6], 'idle', layer === 2 && !(s[13] & 255)); cls(keys[7], 'idle', layer === 2 && !(s[13] >> 8));
-  const icon = layer === 3 ? 'M2.5 8h3.4v4H2.5zM8.3 4.5h3.4v11H8.3zM14.1 8h3.4v4h-3.4z' : layer === 4 ? 'M2.5 10.3L5 7.8l3 3 7-7.3 2.5 2.4L8 15.8z' : play && layer !== 2 ? 'M3 3h14v14H3z' : 'M4 2l14 8-14 8z'; if (paint.icon !== icon) $('pi').setAttribute('d', paint.icon = icon);
+  put(lf[0], layer === 1 ? hd ? '' : 'Mode' : layer > 2 ? '' : again ? 'Again:' : 'Tap: songs'); put(lf[1], layer === 1 ? hd ? '' : MODE[h[MOD]] : layer === 3 ? 'Close' : layer > 3 ? 'Done' : again ? 'Songs' : 'Hold: all');
+  cls(keys[4], 'idle', layer === 1 && !free); cls(keys[5], 'idle', !!hd); cls(keys[6], 'idle', !!hd || layer === 2 && !(s[13] & 255)); cls(keys[7], 'idle', !!hd || layer === 2 && !(s[13] >> 8));
+  const icon = layer === 3 ? 'M2.5 8h3.4v4H2.5zM8.3 4.5h3.4v11H8.3zM14.1 8h3.4v4h-3.4z' : loopIt ? 'M15.8 4.2A8 8 0 1 0 18 10h-2.7a5.3 5.3 0 1 1-1.4-3.7L11 9h7V2z' : layer > 3 ? 'M2.5 10.3L5 7.8l3 3 7-7.3 2.5 2.4L8 15.8z' : play && layer !== 2 ? 'M3 3h14v14H3z' : 'M4 2l14 8-14 8z'; if (paint.icon !== icon) $('pi').setAttribute('d', paint.icon = icon);
   tips(s);
 }
 
@@ -452,17 +483,20 @@ const TIPS = [                               /* name, text, done when, possible 
   ['mode', () => `${hold(2)} and tap Function${kb() ? ' (F)' : ''}. It changes between chord, arpeggio and random.`, was => any(was, MOD)],
   ['shuffle', () => `Hold nothing and push the rocker two times, fast${kb() ? ' (arrow key)' : ''}. All arpeggios get a new type.`, was => shuf > was.t, () => kinds.some(Boolean)],
   ['undo', () => `${fnk()} and tap ${kb() ? 'the minus key' : 'minus'}. This takes back your last change.`, was => undone > was.t, () => last && last[13] & 255],
+  ['drums', () => `Tap ${kb() ? 'the 4 key' : 'track 4'}. ${tapFn()} and push the rocker up${kb() ? ' (arrow key)' : ''}. Tap a beat on the track buttons, then push Play.`, () => [0, 1, 2, 3].some(c => patch.p[c * 12 + SND] === DRUMS && beatOwn(c))],
   ['save', () => `${tapFn()}. Then hold ${kb() ? 'the 1 key' : 'track 1'} until the side lights are full. Your song is saved.`, was => savedAt > was.t],
   ['tap', () => `${tapFn()}, then push Play. Now tap a rhythm on a track button.`, was => patch.r.some((v, c) => v !== was.r[c])],
   ['turn', () => `${fnk()} and tap Play${kb() ? ' (Space)' : ''}. The channels play in turn.`, was => patch.g[6] !== was.g[6]],
   ['blind', 'Now try Blind test. The SP-1 has no screen.', () => opt.blind]
 ];
+const HELP = { 2: '1 is kick, 2 is snare, 3 is hat, 4 is clap. Your first tap starts the loop.', 3: 'Push Play at the end of your beat. Hold a drum: it rolls.', 4: 'Each tap adds a hit. Hold a drum: it rolls. Push Play when you are done.', 5: 'Your first move of a fader starts the recording. Push Play: it repeats.', 6: 'Push Play at the end. Your moves repeat.', 7: 'It rolls until you let go. Push the rocker: faster or slower.' };
 const OLD = ['play', 'chord', 'dir', 'type', 'mode', 'turn', 'blind'];   /* the order in test version 1, to read saved progress */
 let mark = null;
 function tips() {
   const t = TIPS.find(t => !opt.done.includes(t[0]) && (!t[3] || t[3]())), e = $('tip');
   if (e.hidden !== !t) { e.hidden = !t; size(); }
   if (!t) return;
+  const m = last ? last[144] & 15 : 0; if (m > 1) return put(e.firstElementChild, HELP[last[144] > 15 ? 7 : m === 2 && last[163] ? 3 : m === 2 ? 2 : m + 1]);   /* while you drum or record: how that works */
   put(e.firstElementChild, typeof t[1] === 'function' ? t[1]() : t[1]); if (!mark || mark.id !== t[0]) mark = { id: t[0], t: tick, p: [...patch.p], g: [...patch.g], r: [...patch.r], s: last };
   if (t[2](mark)) { opt.done.push(t[0]); mark = null; }
 }
@@ -472,13 +506,17 @@ $('tip').querySelector('button').onclick = () => { opt.done = TIPS.map(t => t[0]
 let tick = 0, shuf = -1e9, undone = -1e9, looped = -1e9, news = '', newsT = -1e9, kinds = ['', '', '', ''], asked = null;
 const note = t => { news = t; newsT = tick; };
 const WHAT = { [ROOT]: 'root note', [OCT]: 'octave', [CH]: 'chord type', [RHY]: 'rhythm', [TONE]: 'tone', [SND]: 'sound', [MOD]: 'arpeggio', [DIR]: 'arpeggio', [SHP]: 'arpeggio', [RT]: 'arpeggio' };
+const WHATD = { [ROOT]: 'tuning', [CH]: 'kit', [RHY]: 'beat', [TONE]: 'tone' };   /* drums */
 const SONG = ['tempo', 'swing', 'echo', 'space', 'key', '', 'order'];
 const ofChannel = (m, c) => { if (!m) return []; const at = 20 + m.slice(16, 16 + c).reduce((x, y) => x + y, 0); return [...m.slice(c * 4, c * 4 + 4), ...m.slice(at, at + m[16 + c])]; };
 function diff(a, b) {
-  const m = {}, lane = i => LANE[i % 12] === undefined ? 0 : loopLen(a.s, i / 12 | 0, LANE[i % 12]) || loopLen(b.s, i / 12 | 0, LANE[i % 12]);
-  [0, 1, 2, 3].forEach(c => { if (JSON.stringify(ofChannel(a.m, c)) !== JSON.stringify(ofChannel(b.m, c))) (m.loop = m.loop || new Set()).add(c + 1); });
-  a.p.forEach((v, i) => { const w = WHAT[i % 12]; if (w && !lane(i) && v !== b.p[i]) (m[w] = m[w] || new Set()).add((i / 12 | 0) + 1); });
-  a.r.forEach((v, c) => { if (v !== b.r[c] && (a.p[c * 12 + RHY] > 11 || b.p[c * 12 + RHY] > 11)) (m.rhythm = m.rhythm || new Set()).add(c + 1); });
+  const m = {}, drums = [0, 1, 2, 3].map(c => (a.p[c * 12 + SND] === DRUMS) !== (b.p[c * 12 + SND] === DRUMS)); drums.forEach((x, c) => { if (x) (m.drums = m.drums || new Set()).add(c + 1); });
+  const isDrum = c => a.p[c * 12 + SND] === DRUMS && !drums[c], add = (w, c) => (m[w] = m[w] || new Set()).add(c + 1);
+  const lane = i => { const c = i / 12 | 0, l = LANE[i % 12]; return l === undefined || l === T_RHY && isDrum(c) ? 0 : loopLen(a.s, c, l, a.p) || loopLen(b.s, c, l, b.p); };
+  const part = (x, c, beat) => { const q = ofChannel(x.m, c); return JSON.stringify([...q.slice(0, 4).map((n, l) => (l === T_RHY) === beat ? n : 0), ...q.slice(4).filter(e => ((e >> 7 & 3) === T_RHY) === beat)]); };
+  [0, 1, 2, 3].forEach(c => { if (drums[c]) return; if (part(a, c, true) !== part(b, c, true)) add(isDrum(c) ? 'beat' : 'loop', c); if (part(a, c, false) !== part(b, c, false)) add('loop', c); });
+  a.p.forEach((v, i) => { const c = i / 12 | 0, w = (isDrum(c) ? WHATD : WHAT)[i % 12]; if (w && !lane(i) && !drums[c] && v !== b.p[i]) add(w, c); });
+  a.r.forEach((v, c) => { if (!drums[c] && v !== b.r[c] && (a.p[c * 12 + RHY] > 11 || b.p[c * 12 + RHY] > 11)) (m.rhythm = m.rhythm || new Set()).add(c + 1); });
   return [...Object.entries(m).map(([w, c]) => `${w}, channel${c.size > 1 ? 's' : ''} ${[...c].join(' and ')}`), ...SONG.filter((w, i) => w && a.g[i] !== b.g[i])];
 }
 function step(b) {                           /* Function and minus or plus */
@@ -489,11 +527,11 @@ let seen = 0;                                /* what the synth reports: saved, a
 function changes() {
   if (last[149] !== seen) {
     seen = last[149]; const n = (seen & 15) + 1;
-    note([, `Saved as song ${n}`, `Song ${n}`, `Song ${n} starts at the next bar`, `Song ${n} is empty. Hold ${n} to save here`, `Song ${n} was not saved. Try again`, `Channel ${n} repeats what you did`, `The song is full: channel ${n} repeats only a part`][seen >> 4 & 15] || ''); if ((seen >> 4 & 15) === 1) savedAt = tick; if ((seen >> 4 & 15) > 5) looped = tick;
+    note([, `Saved as song ${n}`, `Song ${n}`, `Song ${n} starts at the next bar`, `Song ${n} is empty. Hold ${n} to save here`, `Song ${n} was not saved. Try again`, (last[144] & 15) === 3 ? 'It loops. Tap to add more' : `Channel ${n} repeats what you did`, `The song is full: channel ${n} repeats only a part`][seen >> 4 & 15] || ''); if ((seen >> 4 & 15) === 1) savedAt = tick; if ((seen >> 4 & 15) > 5) looped = tick;
   }
   if (asked && tick - asked.t > 600) asked = null;
   if (asked && last[13] !== asked.n) { const d = diff(asked, { ...patch, s: last }); if (d.length) { note(`${asked.w}: ${d.length > 2 ? 'all settings' : d.join(', ')}`); if (asked.w === 'Undo') undone = tick; asked = null; } }
-  const k = [0, 1, 2, 3].map(c => { const q = patch.p.slice(c * 12, c * 12 + 12); return q[MOD] === 0 ? '' : q[MOD] === 1 ? SHAPE[q[SHP]] : RTYPE[q[RT]]; });
+  const k = [0, 1, 2, 3].map(c => { const q = patch.p.slice(c * 12, c * 12 + 12); return q[MOD] === 0 || q[SND] === DRUMS ? '' : q[MOD] === 1 ? SHAPE[q[SHP]] : RTYPE[q[RT]]; });
   if (tick - rocked < 500 && last[3] < 0 && !last[4] && k.join() !== kinds.join()) { shuf = tick; note('New types: ' + k.map((n, c) => n && `${c + 1} ${n}`).filter(Boolean).join(', ')); }
   kinds = k;
 }
@@ -512,6 +550,7 @@ function loop(now) {
   }
   if (now - stamp > 1000) {
     stamp = now; if (!live) keep();
+    if (ctx && ctx.outputLatency && ctx.state === 'running') put($('lag'), `Here it is about ${Math.round(1000 * (ctx.outputLatency + (ctx.baseLatency || 0)))} ms. `);
     if (send && !live) { const l = Math.min(.35, (ctx.outputLatency || ctx.baseLatency || .01) + .02); if (Math.abs(l - late) > .004) send(['late', late = l]); }   /* you tap to the sound that you hear, so the synth must know how late that is */
   }
 }
@@ -532,7 +571,7 @@ $('rule').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) retur
 $('starts').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; if (live) { const t = live.play(patchOf(+b.dataset.s)); if (t) note(t); } else load(patchOf(+b.dataset.s)); guide(false); };
 $('copy').onclick = async () => {
   const P = c => patch.p.slice(c * 12, c * 12 + 12), G = patch.g, beat = c => P(c)[RHY] < 12 ? RHYTHM[P(c)[RHY]] : 'own ' + [...Array(16)].map((_, i) => patch.r[c] >> i & 1 ? 'x' : '.').join('');
-  const text = ['Stemless SP-1 settings', ...[0, 1, 2, 3].map(c => { const q = P(c); return `${c + 1}: ${SOUND[q[SND]]}, ${NOTE[q[ROOT]]}${q[OCT]} ${CHORDL[q[CH]]}, ${beat(c)}, ${q[MOD] === 0 ? 'chord' : q[MOD] === 1 ? 'arp ' + SHAPE[q[SHP]] : 'random ' + RTYPE[q[RT]]} ${q[DIR] > 0 ? 'up' : 'down'}, tone ${unit(q[TONE])}, level ${unit(q[VOL])}${q[MUTE] ? ', off' : ''}${last && longest(last, c) ? `, repeats ${bars(longest(last, c))}` : ''}`; }),
+  const text = ['Stemless SP-1 settings', ...[0, 1, 2, 3].map(c => { const q = P(c); return `${c + 1}: ${SOUND[q[SND]]}, ${NOTE[q[ROOT]]}${q[SND] === DRUMS ? ` ${kit(q)}, ${BEAT[q[RHY]]}` : `${q[OCT]} ${CHORDL[q[CH]]}, ${beat(c)}`}, ${q[SND] === DRUMS ? 'drums' : q[MOD] === 0 ? 'chord' : q[MOD] === 1 ? 'arp ' + SHAPE[q[SHP]] : 'random ' + RTYPE[q[RT]]} ${q[DIR] > 0 ? 'up' : 'down'}, tone ${unit(q[TONE])}, level ${unit(q[VOL])}${q[MUTE] ? ', off' : ''}${last && longest(last, c) ? `, repeats ${bars(longest(last, c))}` : ''}`; }),
     `${G[0]} BPM, swing ${unit(G[1])}, echo ${unit(G[2])}, space ${unit(G[3])}, key ${sign(G[4])}, ${G[6] ? 'in turn' : 'together'}, fader rule ${opt.rule ? 'catch' : 'jump'}`, JSON.stringify({ p: patch.p, g: patch.g, r: patch.r, s: patch.s, m: patch.m })].join('\n');
   try { await navigator.clipboard.writeText(text); say('Copied.'); }
   catch (e) { const a = document.createElement('textarea'); a.value = text; a.id = 'copytext'; a.setAttribute('aria-label', 'Settings to copy'); a.style.cssText = 'width:100%;height:150px;font:14px monospace'; if (!$('copytext')) $('copy').parentNode.after(a); $('copytext').value = text; $('copytext').select(); say('Copy the text below.'); }

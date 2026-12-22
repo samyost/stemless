@@ -26,7 +26,7 @@ c=Core(); c.P[2,MODE]=2; c.P[2,RTYPE]=1; c.apply(); n1=bar_notes(c,2); a=state(c
 # more than 32 changes
 c=Core(); 
 for _ in range(40): c.btn(FUNC,1); c.run(.01); c.tap(T1,.01); c.btn(FUNC,0); c.run(.01)
-s0=int(c.P[0,SOUND]); check("keeps 32",back(c)==32,back(c)); [undo(c) for _ in range(40)]; check("goes back 32 and stops",c.P[0,SOUND]==(s0-32)%8 and back(c)==0 and fwd(c)==32)
+s0=int(c.P[0,SOUND]); check("keeps 32",back(c)==32,back(c)); [undo(c) for _ in range(40)]; check("goes back 32 and stops",c.P[0,SOUND]==(s0-32)%len(SND) and back(c)==0 and fwd(c)==32)
 # a new start
 c=Core(); a=(c.P.copy(),c.G.copy()); c.L.core_mark(); c.P[:]=[[0,4,0,4,500,2,0,1,0,0,1,750]]*4; c.G[:]=[140,0,0,0,0,13,1]; c.apply(); undo(c); check("undo takes back a new start, with levels",(c.P==a[0]).all() and (c.G==a[1]).all())
 # random use: undo all, then redo all

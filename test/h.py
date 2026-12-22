@@ -4,7 +4,7 @@ T1,T2,T3,T4,PLAY,FUNC,VDN,VUP,RDN,RUP=range(10)
 ROOT,OCT,CHORD,RHY,TONE,SOUND,MODE,DIR,SHAPE,RTYPE,MUTE,VOL=range(12)
 BPM,SWING,ECHO,SPACE,KEY,MASTER,TURN=range(7)
 WALK=([[9,2,0,6,520,0,0,1,0,0,0,800],[9,3,10,0,480,5,0,1,0,0,0,620],[0,4,6,11,430,1,1,1,0,0,0,640],[4,5,7,5,500,3,2,1,0,2,0,560]],[100,160,420,450,0,13,0])
-SND=["Bass","Pluck","Keys","Glass","Organ","Strings","Brass","Chip"]
+SND=["Bass","Pluck","Keys","Glass","Organ","Strings","Brass","Chip","Drums"]
 class Core:
     def __init__(s,sr=48000,walk=True):      # walk: the song that these tests know, not the first song of the firmware
         f=tempfile.NamedTemporaryFile(suffix='.so',delete=False).name; shutil.copy(os.path.join(os.path.dirname(__file__),'core.so'),f)
@@ -33,7 +33,7 @@ class Core:
     def apply(s): s.L.core_apply()
     def load(s,p,g,m=None,own=(0,0,0,0),seed=None):
         s.P[:]=p; s.G[:]=g; s.M[:]=0; s.own[:]=own; s.F[:]=[q[VOL]/1000 for q in p]
-        if m is not None: s.M[:len(m)]=m
+        if m is not None: s.M[:len(m)]=np.array(m,np.int64).astype(np.uint16).astype(np.int16)
         s.apply()
         if seed is not None: [s.L.core_seed(c,int(v)) for c,v in enumerate(seed)]
     def loops(s):                            # {(channel, lane): (length, [(step, value), ...])}

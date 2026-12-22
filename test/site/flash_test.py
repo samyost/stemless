@@ -48,6 +48,6 @@ with sync_playwright() as pw:
     else:
         with p.expect_download() as dl: p.locator('#uSave').click()
         ok('download the firmware file', open(dl.value.path(), 'rb').read() == FW and dl.value.suggested_filename == 'stemless-sp1.bin', dl.value.suggested_filename)
-    open('/tmp/other.bin', 'wb').write(FW[:60001]); p.locator('#uFile').set_input_files('/tmp/other.bin'); p.wait_for_timeout(200); ok('a file of your own', 'other.bin is ready' in said(), said()); u = Updater(); x = go(u); ok('loads too', u.image() == FW[:60001] and not u.bad, x); open('/tmp/bad.bin', 'wb').write(os.urandom(60000)); p.locator('#uFile').set_input_files('/tmp/bad.bin'); p.wait_for_timeout(200); ok('but not a file that is something else', 'not an SP-1 firmware' in said(), said())
+    open('/tmp/other.bin', 'wb').write(FW[:90001]); p.locator('#uFile').set_input_files('/tmp/other.bin'); p.wait_for_timeout(200); ok('a file of your own', 'other.bin is ready' in said(), said()); u = Updater(); x = go(u); ok('loads too', u.image() == FW[:90001] and not u.bad, x); open('/tmp/bad.bin', 'wb').write(os.urandom(60000)); p.locator('#uFile').set_input_files('/tmp/bad.bin'); p.wait_for_timeout(200); ok('but not a file that is something else', 'not an SP-1 firmware' in said(), said())
     ok('no errors in the page', not errs, errs[:4]); b.close()
 print('RESULT', 'all good' if not bad else bad)
