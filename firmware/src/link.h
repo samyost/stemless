@@ -15,12 +15,14 @@
  *   'M' loops: 0 to 3 = a song, 4 = the present settings; this part, from 0; how many
  *       parts, 0 = no loops; 66 numbers of 16 bits. For a song, before its 'G'
  *   'G' one song: number, 1 = filled, 65 numbers of 16 bits
+ *   'E' the easy mode, after each change: two numbers of 32 bits, 22 and 23 of core_more()
  *   'T' text for a fault report
  * From the page:
  *   'h' hello: send everything again      'd' send the text for a fault report
  *   'm' loops, the same as 'M': for the next 'w' or 'l'
  *   'w' number, 65 numbers: save a song   'l' 65 numbers: play these settings
- *   'r' 0 or 1: the fader rule            'B' "oot!": restart in the updater
+ *   'r' 0 or 1: the fader rule            'e' 0 or 1: the easy mode
+ *   'B' "oot!": restart in the updater
  */
 
 #ifndef SL_LINK_H_
@@ -30,7 +32,7 @@
 #include <stdint.h>
 
 #define SL_NAME		"Stemless"
-#define SL_VERSION	"0.7.0"
+#define SL_VERSION	"0.8.0"
 
 struct link_info {		/* from the control loop */
 	uint16_t pos[4];	/* faders, 0..1023 */

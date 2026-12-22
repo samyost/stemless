@@ -19,6 +19,7 @@ enum synth_msg {
 	M_RULE,		/* value: 0 = jump, 1 = catch */
 	M_SONG,		/* id: the song from synth_song_buffer() goes to this place */
 	M_LIVE,		/* the settings from synth_song_buffer() play now */
+	M_EASY,		/* value: the easy mode, 0 = off, 1 = on */
 };
 
 struct synth_view {		/* for the lights and the control loop */
@@ -33,7 +34,7 @@ struct synth_view {		/* for the lights and the control loop */
 
 struct synth_snap {		/* everything, for the live view */
 	int32_t state[24];
-	int32_t more[22];
+	int32_t more[24];
 	int16_t p[48], g[7];
 	int8_t notes[256];
 	int16_t moves[MOVES_WORDS];

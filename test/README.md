@@ -2,13 +2,14 @@
 
 | What | How to run it | What it needs |
 |---|---|---|
-| The core: controls, undo, songs, loops, drums, permanent memory, sound levels | `python3 rules.py`, `undo.py`, `songs.py`, `loops.py`, `drums.py`, `store.py`, `levels.py` | `../build.sh` first, numpy, scipy |
+| The core: controls, undo, songs, loops, drums, the easy mode, permanent memory, sound levels | `python3 rules.py`, `undo.py`, `songs.py`, `loops.py`, `drums.py`, `easy.py`, `store.py`, `levels.py` | `../build.sh` first, numpy, scipy |
+| The levels of all parts of the easy mode: it measures them and writes `core/levels.json` | `python3 fitlevels.py`, then `../core/styles.py` and `../build.sh`; do this two times | the same |
 | Loops and beats from simulated hands with timing errors: is the loop what the person meant? | `python3 hands.py`, `beats.py` | the same |
 | The first song: the same in the core and on the page, its loudness and its load | `python3 firstsong.py` | the same, and node |
-| The page | `python3 touch.py`, `undopage.py`, `songpage.py`, `looppage.py`, `drumpage.py` | Playwright with Chromium |
+| The page | `python3 touch.py`, `undopage.py`, `songpage.py`, `looppage.py`, `drumpage.py`, `easypage.py` | Playwright with Chromium |
 | The button reader with 160,000 random movements | `gcc -O2 -DDEV=.03 -DNOISE=5 -I../firmware/src device/buttons_test.c ../firmware/src/buttons.c -lm` | gcc |
 | The firmware file on a simulated SP-1 | `device/sim/run2.sh` (all, two at a time), or `python3 device/sim/device.py usb` | Renode 1.16.1, a built firmware |
-| Its sound against the core in the browser, sample by sample | `python3 device/sim/third.py` | the same |
+| Its sound against the core in the browser, sample by sample | `python3 device/sim/third.py`, `easysound.py` | the same |
 | The firmware loader of the website, byte by byte against `flash_firmware.py` | `python3 site/flash_test.py` (add `one` for the one-file page) | Playwright, copies of two other projects (see `site/boot.py`) |
 | The website with the simulated SP-1 | `python3 site/live_test.py` (add `one`, or `android` for WebUSB, or `old` with an older firmware file in `OLD_FIRMWARE`, and `OLD_VERSION=0.6` for version 0.6) | Playwright, Renode |
 

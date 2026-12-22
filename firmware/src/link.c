@@ -66,7 +66,7 @@ static struct {				/* what the page already has */
 	uint16_t own[4], seed[4];
 	int8_t notes[256];
 	uint8_t saves;
-	int32_t moved;
+	int32_t moved, easy[2];
 	bool all;
 } known;
 static uint8_t songs_left;		/* songs that still go to the page, one bit for each */
@@ -280,6 +280,18 @@ static void send_notes(void)
 	}
 }
 
+static void send_easy(void)
+{
+	uint8_t f[1 + 8 + 1] = { 'E' };
+
+	if (known.all || memcmp(known.easy, &snap.more[22], sizeof(known.easy))) {
+		memcpy(f + 1, &snap.more[22], 8);
+		if (send(f, 9)) {
+			memcpy(known.easy, &snap.more[22], sizeof(known.easy));
+		}
+	}
+}
+
 /* 16 lengths, 4 counts, and the changes: only the parts with something in them */
 static bool send_moves(uint8_t which, const int16_t m[MOVES_WORDS])
 {
@@ -398,6 +410,11 @@ static void take(const uint8_t *f, size_t n)
 			control_post(CTRL_RULE, f[1] != 0);
 		}
 		break;
+	case 'e':
+		if (n == 2) {
+			synth_post(M_EASY, 0, f[1] != 0);
+		}
+		break;
 	case 'm':
 		if (n != 4 + PART * 2 || f[1] > NOW || f[3] < 1 || f[3] > MOVES_WORDS / PART || f[2] >= f[3]) {
 			break;
@@ -512,6 +529,7 @@ static void link_thread(void *a, void *b, void *c)
 			known.moved = snap.more[21];
 		}
 		send_notes();
+		send_easy();
 		known.all = false;
 		send_state();
 	}

@@ -19,7 +19,7 @@ class Core:
         s.H=np.ctypeslib.as_array(L.core_hist(),(4,16,4)); s.l=np.ctypeslib.as_array(L.core_left(),(1024,)); s.r=np.ctypeslib.as_array(L.core_right(),(1024,)); s.F=np.ctypeslib.as_array(L.core_faders(),(4,)); s.own=np.ctypeslib.as_array(L.core_own(),(4,)); s.chip=np.ctypeslib.as_array(L.core_chip(),(2048,))
         if walk: s.load(*WALK)
     def st(s): return np.ctypeslib.as_array(s.L.core_state(),(24,)).copy()
-    def more(s): return np.ctypeslib.as_array(s.L.core_more(),(22,)).copy()
+    def more(s): return np.ctypeslib.as_array(s.L.core_more(),(24,)).copy()
     def btn(s,b,d): s.L.core_button(b,d)
     def fad(s,f,p,n=8):
         a=float(s.F[f])
@@ -31,6 +31,10 @@ class Core:
             m=min(n,32); s.L.core_block(m*32); out.append(np.stack([s.l[:m*32],s.r[:m*32]],1).copy()); n-=m
         return np.concatenate(out) if out else np.zeros((0,2),np.float32)
     def apply(s): s.L.core_apply()
+    def easy(s,on=1,parts=-1,faders=None):   # the easy mode
+        s.L.core_easy(on,parts)
+        if faders is not None: [s.L.core_fader(i,float(v)) for i,v in enumerate(faders)]
+        return s
     def load(s,p,g,m=None,own=(0,0,0,0),seed=None):
         s.P[:]=p; s.G[:]=g; s.M[:]=0; s.own[:]=own; s.F[:]=[q[VOL]/1000 for q in p]
         if m is not None: s.M[:len(m)]=np.array(m,np.int64).astype(np.uint16).astype(np.int16)

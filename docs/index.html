@@ -93,6 +93,13 @@ body:not(.blind) #dark{display:none}
 .trk.down{background:#fff;color:var(--dark)}
 .off .band{background:color-mix(in srgb,var(--c) 42%,var(--ground))}.off .fill{background:color-mix(in srgb,var(--c) 42%,var(--ground))}.off .slot{background:color-mix(in srgb,var(--c) 16%,var(--ground))}
 .loops .lab small::after,small.loops::after{content:"";display:inline-block;width:.8em;height:.8em;margin-inline-start:.22em;vertical-align:-.06em;background:currentColor;--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M9.6 2.4A5 5 0 1 0 11 6H9.2a3.2 3.2 0 1 1-.9-2.3L6.6 5.4H11V1z'/%3E%3C/svg%3E");-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+/* the easy mode has two states. The band: a dark display with all four players. You: the display, the four buttons and Func have the colour of your player */
+.easy #show{color:#fff}.easy.you #show,.easy.func #show{color:var(--dark)}.easy #root{color:var(--hue,inherit)}.easy #tip{background:var(--soft);color:var(--ink)}
+.easy .lane .lab b{letter-spacing:-.02em}@media (max-width:399px){.easy .lane .lab b{font-size:14px;letter-spacing:-.03em}}
+.easy.you .band{background:var(--you)}.easy.you .trk{background:#fff;color:var(--dark)}.easy.you .trk.down{background:var(--dark);color:#fff}
+.easy.you .trk{width:calc(100% - 6px);margin-bottom:3px}.easy.you .trk b{font-size:18px;font-stretch:80%;letter-spacing:-.02em}.easy.you.words .trk b{font-size:15px}@media (max-width:399px){.easy.you.words .trk b{font-size:14px;letter-spacing:-.03em}.easy.func .trk small{font-size:12px;letter-spacing:-.04em}}.easy.you [data-b="5"]:not(.down){background:var(--you);color:var(--dark)}
+.easy #lf{height:auto;gap:2px;align-items:stretch;text-align:center}.easy #lf>*{font-size:13px;font-weight:700;line-height:17px;border-radius:6px;opacity:.6}
+.easy:not(.you) #lf small,.easy.you #lf b{background:var(--ink);color:var(--ground);opacity:1}
 .blind #dev .lab,.blind .mark{visibility:hidden}.blind .trk small,.blind .rock small{display:none}
 .blind #dev .idle{opacity:1}
 </style>
@@ -120,13 +127,14 @@ body:not(.blind) #dark{display:none}
 </section>
 
 <style>
-#bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 12px 10px}
-#bar button,.pick button,.act{min-height:44px;border-radius:12px;background:var(--soft);font-size:15px;font-weight:600}
+#bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0 12px 10px}.easy #bar{grid-template-columns:2fr 1fr}.easy #blind,.easy #lock{display:none}
+#bar button,.pick button,.act{min-height:44px;border-radius:12px;background:var(--soft);font-size:15px;font-weight:600}#bar button{font-stretch:88%;white-space:nowrap}
 #bar button[aria-pressed=true],.pick button[aria-pressed=true]{background:var(--ink);color:var(--ground)}
 </style>
 <div id="bar">
   <button type="button" id="blind" aria-pressed="false">Blind test</button>
   <button type="button" id="lock" aria-pressed="false">Lock hold</button>
+  <button type="button" id="easy" aria-pressed="false">Easy mode</button>
   <button type="button" id="open" aria-expanded="false" aria-controls="guide">Guide</button>
 </div>
 </main>
@@ -149,10 +157,11 @@ h2{font-size:20px;line-height:1.15;font-weight:750;margin:28px 0 8px}
 #starts{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .act{padding:0 18px}
 #said{font-size:15px;margin-inline-start:10px}
+.easy #guide>:not(header):not(#simple):not(#sp1),body:not(.easy) #simple{display:none}
 @media (min-width:900px){
   body{display:grid;grid-template:minmax(540px,100%)/minmax(400px,600px) minmax(340px,1fr)}
   #guide{position:static;visibility:visible;transform:none;opacity:1;padding:8px clamp(24px,4vw,56px) 40px;height:100%}
-  #close,#open{display:none}#bar{grid-template-columns:1fr 1fr}
+  #close,#open{display:none}#bar{grid-template-columns:1fr 1fr 1fr}.easy #bar{grid-template-columns:1fr}
 }
 @media (max-height:660px) and (max-width:599px),(min-height:540px) and (max-height:660px),(max-height:660px) and (min-width:900px){
   body:not(.blind) #show{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:18px;padding:8px 16px 8px}
@@ -163,11 +172,27 @@ h2{font-size:20px;line-height:1.15;font-weight:750;margin:28px 0 8px}
 }
 @media (max-height:539px) and (min-width:600px) and (max-width:899px){
   #rig{min-height:330px;display:grid;grid-template:minmax(0,1fr) auto auto/minmax(0,5fr) minmax(0,7fr)}
-  #dev{grid-column:2;grid-row:1/4}#roll{flex:1;height:auto;min-height:0}#bar{padding-top:8px}
+  #dev{grid-column:2;grid-row:1/4}#roll{flex:1;height:auto;min-height:0}#bar{padding-top:8px;grid-template-columns:1fr 1fr}.word #root{font-size:calc(8.4vw - 7px);line-height:1.2}
 }
 </style>
 <aside id="guide" aria-label="Guide">
-  <header><h1>Stemless, test version 7</h1><button type="button" class="act" id="close">Close</button></header>
+  <header><h1>Stemless, test version 8</h1><button type="button" class="act" id="close">Close</button></header>
+  <section id="simple">
+    <h2>Easy mode</h2>
+    <p>You have a band of four players: drums, bass, chords and melody. There are only two states, and Func changes between them.</p>
+    <table><tbody>
+      <tr><th>Band</th><td>The display is dark. Buttons 1 to 4 are the four players. Push one, and this player gets a new part.</td></tr>
+      <tr><th>You</th><td>The display has a color. You play one of the four yourself: the player that you touched last. Buttons 1 to 4 are your drums, notes or chords. Tap something, then stop: it repeats. All notes fit.</td></tr>
+    </tbody></table>
+    <h2>The same in both states</h2>
+    <table><tbody>
+      <tr><th>Faders</th><td>How much each player plays. Down is silent. Up is louder and brighter, with more notes.</td></tr>
+      <tr><th>Rocker</th><td>The next style, or the last one. Night is dark synth-pop, Rust is industrial, Club is techno, Smoke is trip-hop. What you tapped stays.</td></tr>
+      <tr><th>Play</th><td>Start and stop.</td></tr>
+      <tr><th>Hold Func</th><td>Now the rocker is the speed, and buttons 1 to 4 choose who you play.</td></tr>
+    </tbody></table>
+    <p style="margin-top:14px">Your own song and your four saved songs wait unchanged. To get back to them, push Leave easy mode, or hold Func and Play for 3 seconds.</p>
+  </section>
   <p>Stemless makes the SP-1 a synth. It has four channels. Each one has a root note, a chord, a rhythm and an arpeggio, or it has drums. There are no recordings: the SP-1 makes all sound itself. Here you can play it without an SP-1.</p>
   <p>Hold nothing and you play. Hold a track button and you edit that channel. Hold Function and you change the full song.</p>
   <h2>What each control does</h2>
@@ -234,6 +259,8 @@ h2{font-size:20px;line-height:1.15;font-weight:750;margin:28px 0 8px}
   <h2>What is real here</h2>
   <p>The synth and the control rules are C code, and the firmware for the SP-1 has the same code. That firmware runs on a real SP-1. The processor load on this page is an estimate. The panel has the same controls in the same places, but it is not a picture of the SP-1. This is a private project. Teenage Engineering did not make it.</p>
   <p>Apart from two drums at the same moment, nothing needs two track buttons at once, or Play with a track button. The SP-1 cannot read those combinations well.</p>
+  <h2>Easy mode</h2>
+  <p>A band of four players in four styles: dark synth-pop, industrial, techno and trip-hop. You lead them, or you play one of them yourself. Push Easy mode, or hold Function and Play for 3 seconds. Your own song waits unchanged.</p>
   <h2>If the sound is not correct</h2>
   <p>No sound: turn off silent mode. No bass: a phone speaker cannot play low notes, so use headphones.</p>
   <p>Late sound: a browser needs some time before it plays a sound. <span id="lag"></span>Bluetooth headphones add much more, so use a cable or the speaker. The SP-1 is faster: about 14 ms from the push to the sound, measured on a simulated one. Your loops are not late, because the synth knows the delay.</p>
@@ -255,6 +282,14 @@ const DRUM = ['Kick', 'Snare', 'Hat', 'Clap'], KIT = ['Deep', 'Punch', '80s', 'M
 const ROLL = ['8ths', '16ths', 'Triplets', '32nds'], ROW = [0, 8, 23, 15], PART = [0, 1 / 3, 1 / 2, 2 / 3];   /* the speeds of a roll; for the display: the height of each drum, and the parts of a step */
 const BEAT = ['Bar', 'Half', 'Slow', 'Offbeat', 'Four', 'Club', 'Motor', 'Rock', 'Broken', 'Electro', 'Gallop', '16th', 'Own'];
 const SHAPE = ['straight', 'bounce', 'skip', 'pedal', 'spread'], RTYPE = ['dice', 'loop', 'walk'], MODE = ['Chord', 'Arp', 'Random'];
+/* styles, made by core/styles.py */
+const STYLES = [
+  { name: 'Night', about: 'Dark synth-pop', notes: ['C', 'Eb', 'F', 'G'], chords: ['Cm', 'Ab', 'Fm', 'Bb'], parts: [['Four', 'Steel', 'Arena', 'Motor', 'Electro', 'Pulse'], ['Drive', 'Octave', 'Riff', 'Offset', 'Sub', 'Gallop'], ['Veil', 'Anthem', 'Chapel', 'Stabs', 'Frost', 'Gate'], ['Arp', 'Hook', 'Chime', 'Lead', 'Glitch', 'Air']] },
+  { name: 'Rust', about: 'Industrial', notes: ['A', 'C', 'D', 'Eb'], chords: ['Am', 'Bb', 'F', 'G'], parts: [['Press', 'March', 'Anvil', 'Engine', 'Riot', 'Stutter'], ['Grind', 'Chug', 'Drone', 'Worm', 'Piston', 'Low'], ['Smog', 'Broken', 'Wall', 'Alarm', 'Ash', 'Buzz'], ['Wire', 'Ruin', 'Scream', 'Static', 'Scrap', 'Siren']] },
+  { name: 'Club', about: 'Techno', notes: ['G', 'Bb', 'D', 'F'], chords: ['Gm', 'Eb', 'Cm', 'F'], parts: [['Peak', 'Roller', 'Minimal', 'Hard', 'Broken', 'Garage'], ['Roll', 'Acid', 'Offbeat', 'Rumble', 'Jack', 'Deep'], ['Dub', 'Stab', 'Haze', 'Rave', 'Organ', 'Drone'], ['Loop', 'Blip', 'Bell', 'Zap', 'Air', 'Ping']] },
+  { name: 'Smoke', about: 'Trip-hop', notes: ['Bb', 'Db', 'Eb', 'Ab'], chords: ['Bbm', 'Ebm', 'F#', 'Fm'], parts: [['Dust', 'Slow', 'Break', 'Boom', 'Brush', 'Drop'], ['Sub', 'Walk', 'Dub', 'Fuzz', 'Pick', 'Drone'], ['Keys', 'Noir', 'Vamp', 'Velvet', 'Horns', 'Glow'], ['Vibes', 'Piano', 'Horn', 'Harp', 'Air', 'Radio']] }
+];
+const PLAYER = ['Drums', 'Bass', 'Chords', 'Melody'], OWNP = 6;   /* the easy mode: the four players; after the six parts of a style comes what the person has tapped */
 const ROOT = 0, OCT = 1, CH = 2, RHY = 3, TONE = 4, SND = 5, MOD = 6, DIR = 7, SHP = 8, RT = 9, MUTE = 10, VOL = 11;
 const T1 = 0, PLAY = 4, FUNC = 5;
 const T_PITCH = 0, T_TYPE = 1, T_RHY = 2, T_TONE = 3;   /* the four lanes of a loop, one for each fader */
@@ -276,7 +311,7 @@ const movesOf = m => Array.isArray(m) && m.length >= 20 && m.length <= 198 && m.
 
 $('lanes').innerHTML = [0, 1, 2, 3].map(i => `<div class="lane"><span class="lab"><small></small><b></b></span><div class="band"><div class="slot" id="fader${i + 1}" data-f="${i}" role="slider" tabindex="0" aria-label="Fader ${i + 1}" aria-valuemin="0" aria-valuemax="100"><i class="fill"></i><i class="mark"></i><i class="cap"></i></div><i class="led" aria-hidden="true"></i><button type="button" class="trk" data-b="${i}" aria-label="Track ${i + 1}"><b>${i + 1}</b><small></small></button></div></div>`).join('');
 $('starts').innerHTML = STARTS.map((s, i) => `<button type="button" data-s="${i}">${s[0]}</button>`).join('');
-const lanes = [...document.querySelectorAll('.lane')].map(e => ({ e, name: e.querySelector('.lab small'), val: e.querySelector('.lab b'), slot: e.querySelector('.slot'), mark: e.querySelector('.mark'), led: e.querySelector('.led'), word: e.querySelector('.trk small') }));
+const lanes = [...document.querySelectorAll('.lane')].map(e => ({ e, name: e.querySelector('.lab small'), val: e.querySelector('.lab b'), slot: e.querySelector('.slot'), mark: e.querySelector('.mark'), led: e.querySelector('.led'), word: e.querySelector('.trk small'), key: e.querySelector('.trk b') }));
 const side = [...document.querySelectorAll('.leds i')], keys = {}; document.querySelectorAll('[data-b]').forEach(e => keys[e.dataset.b] = e);
 const pair = id => { const e = $(id); return [e.querySelector('small'), e.querySelector('b')]; };
 const half = b => keys[b].querySelector('small'), up = half(9), dn = half(8);
@@ -320,7 +355,8 @@ async function remote() {
 const wasm = Uint8Array.from(atob(CORE_WASM), c => c.charCodeAt(0)).buffer;
 let ctx, node, send, queue = [], page, frames = [], last, sketch, live = null;   /* live: a real SP-1 is on the display (only on the website, usb.js) */
 const tell = e => { if (!live) send ? send(e) : (queue.push(e), sound()); };
-const take = (s, t, m) => { last = s; if (m !== undefined) patch.m = m; frames.push({ s, t }); if (frames.length > 90) frames.splice(0, 60); };
+const take = (s, t, m) => { last = s; if (m !== undefined && !(s[165] & 15)) patch.m = m;   /* the easy mode has no loops of the song */
+  frames.push({ s, t }); if (frames.length > 90) frames.splice(0, 60); };
 async function sound() {
   if (live) return;
   if (ctx) { if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); return; }
@@ -334,27 +370,28 @@ async function sound() {
     try { await ctx.audioWorklet.addModule('engine.js'); }
     catch (e) { const src = $('engine')?.textContent || await (await fetch('engine.js')).text(); await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); }
     node = new AudioWorkletNode(ctx, 'stemless', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
-    node.port.onmessage = e => { if (live) return; take(e.data.s, e.data.t, e.data.m); if (e.data.songs) saveSongs(e.data.songs); };
+    node.port.onmessage = e => { if (live) return; take(e.data.s, e.data.t, e.data.m); if (e.data.songs) saveSongs(e.data.songs); if (e.data.e) opt.keep = e.data.e; };
     send = e => node.port.postMessage(e);
   } catch (e) {                              /* an older way, on the page itself */
     const c = wrapCore((await WebAssembly.instantiate(wasm, {})).instance.exports, ctx.sampleRate); node = ctx.createScriptProcessor(512, 0, 2);
-    node.onaudioprocess = v => { c.render(512); v.outputBuffer.getChannelData(0).set(c.L.subarray(0, 512)); v.outputBuffer.getChannelData(1).set(c.R.subarray(0, 512)); const d = c.post(); if (live) return; take(d.s, ctx.currentTime, d.m); if (d.songs) saveSongs(d.songs); };
+    node.onaudioprocess = v => { c.render(512); v.outputBuffer.getChannelData(0).set(c.L.subarray(0, 512)); v.outputBuffer.getChannelData(1).set(c.R.subarray(0, 512)); const d = c.post(); if (live) return; take(d.s, ctx.currentTime, d.m); if (d.songs) saveSongs(d.songs); if (d.e) opt.keep = d.e; };
     send = m => c.on(m);
   }
-  send(['load', { ...patch, f: phys }]); send(['songs', songs]); send(['catch', opt.rule]); queue.forEach(send); queue = []; node.connect(ctx.destination);
+  send(['load', { ...patch, f: phys }]); send(['songs', songs]); send(['catch', opt.rule]); if (opt.easy || opt.keep) send(['easy', opt.easy ? 1 : 0, opt.keep]); queue.forEach(send); queue = []; node.connect(ctx.destination);
 }
 for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => { if (ctx && ctx.state !== 'running') sound(); }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { liftAll(); keep(); ctx?.suspend().catch(() => {}); } else if (ctx && !live) ctx.resume().catch(() => {}); });
 
 /* ---------- buttons and faders ---------- */
 const down = {}, latched = {}, pushed = {};
+const easyOn = () => last ? last[165] & 15 : 0;   /* 1 = the band: the buttons are the four players; 2 = you play one of them */
 let rocked = -1e9, usedFn = false;           /* when the rocker was last pushed; Function was used while it was locked */
-function press(b) { if (live) return hands(); if (down[b]) return; down[b] = 1; for (const k in pushed) if (+k !== b) delete pushed[k]; if (b !== FUNC && latched[FUNC]) usedFn = true; if (b > 7) rocked = performance.now(); if ((b === 6 || b === 7) && down[FUNC] && !(down[0] || down[1] || down[2] || down[3])) step(b); cls(keys[b], 'down', true); tell(['b', b, 1]); sound(); }
+function press(b) { if (live) return hands(); if (down[b]) return; down[b] = 1; for (const k in pushed) if (+k !== b) delete pushed[k]; if (b !== FUNC && latched[FUNC]) usedFn = true; if (b > 7) rocked = performance.now(); if ((b === 6 || b === 7) && !easyOn() && down[FUNC] && !(down[0] || down[1] || down[2] || down[3])) step(b); cls(keys[b], 'down', true); tell(['b', b, 1]); sound(); }
 function lift(b) { if (!down[b]) return; delete down[b]; delete latched[b]; cls(keys[b], 'down', false); tell(['b', b, 0]); }
 function liftAll() { for (const b in down) lift(+b); }
 function hit(b) {                            /* with Lock hold, a track button or Function stays down */
   if (live) return hands();
-  const quick = last && (last[143] || last[144]);   /* in the songs, or while you tap a rhythm, a push is only a push */
+  const quick = last && (last[143] || last[144] || easyOn());   /* in the songs, while you tap a rhythm, and in the easy mode, a push is only a push */
   if (!opt.lock || quick || (b > 3 && b !== FUNC)) return press(b);
   const again = b < 4 && latched[b] && performance.now() - pushed[b] < 420; pushed[b] = performance.now();
   if (again) { lift(b); press(b); latched[b] = 1; return; }   /* two fast pushes: record */
@@ -404,10 +441,10 @@ function preview() {                         /* one bar, not heard, to draw the 
 }
 const roll = $('roll'), rc = roll.getContext('2d'); let rw = 0, rh = 0, drawn = '';
 function size() { const d = Math.min(3, devicePixelRatio || 1); rw = roll.clientWidth; rh = roll.clientHeight; roll.width = rw * d; roll.height = rh * d; rc.setTransform(d, 0, 0, d, 0, 0); drawn = ''; }
-function notes(s, live, sel, step) {
-  const H = new Int8Array(s.buffer, 79 * 4 + sel * 64, 64), hits = patch.p[sel * 12 + SND] === DRUMS ? H.reduce((m, v, i) => v < 0 ? m : m | 1 << (i >> 2), 0) : patch.p[sel * 12 + RHY] < 12 ? HITS[patch.p[sel * 12 + RHY]] : patch.r[sel] || HITS[4], key = sel + ',' + step + ',' + live + ',' + hits + ',' + rw + ',' + H.join('');
+function notes(s, live, sel, step, easy) {
+  const drums = easy ? !sel : patch.p[sel * 12 + SND] === DRUMS, H = new Int8Array(s.buffer, 79 * 4 + sel * 64, 64), hits = drums || easy ? H.reduce((m, v, i) => v < 0 ? m : m | 1 << (i >> 2), 0) : patch.p[sel * 12 + RHY] < 12 ? HITS[patch.p[sel * 12 + RHY]] : patch.r[sel] || HITS[4], key = sel + ',' + step + ',' + live + ',' + hits + ',' + rw + ',' + H.join('');
   if (key === drawn || !rw) return; drawn = key;
-  const drums = patch.p[sel * 12 + SND] === DRUMS, w = rw / 16, base = rh - 9, r = drums ? Math.min(5, w * .21) : Math.min(6, w * .3), top = drums ? 24 : Math.max(24, ...H); rc.clearRect(0, 0, rw, rh); rc.fillStyle = '#17141c';
+  const w = rw / 16, base = rh - 9, r = drums ? Math.min(5, w * .21) : Math.min(6, w * .3), top = drums ? 24 : Math.max(24, ...H); rc.clearRect(0, 0, rw, rh); rc.fillStyle = '#17141c';
   for (let i = 0; i < 16; i++) {
     const x = i * w + w / 2;
     if (live && i === step) { rc.globalAlpha = .14; rc.fillRect(i * w, 0, w, rh); }
@@ -473,6 +510,45 @@ function paint(s, heard) {
   tips(s);
 }
 
+const HUE = [0, 1, 2, 3].map(c => getComputedStyle(document.documentElement).getPropertyValue('--c' + c).trim());
+function score(s, live, step, silent) {      /* the band: the last bar of all four players, one row for each */
+  const H = new Int8Array(s.buffer, 79 * 4, 256), key = 'all,' + step + ',' + live + ',' + rw + ',' + silent.join() + H.join('');
+  if (key === drawn || !rw) return; drawn = key;
+  const w = rw / 16, h = rh / 4; rc.clearRect(0, 0, rw, rh);
+  if (live) { rc.globalAlpha = .16; rc.fillStyle = '#fff'; rc.fillRect(step * w, 0, w, rh); }
+  for (let c = 0; c < 4; c++) for (let i = 0; i < 16; i++) {
+    const n = H.subarray((c * 16 + i) * 4, (c * 16 + i) * 4 + 4), on = !silent[c] && n.some(v => v >= 0), small = !on || !c && n[0] < 0 && n[1] < 0 && n[3] < 0, k = small ? .34 : .8;   /* a hat is a small mark */
+    rc.globalAlpha = !on ? i % 4 ? .22 : .5 : !live || i <= step ? 1 : .55; rc.fillStyle = HUE[c];
+    const a = small ? Math.min(w, h) * k : w * k, b = small ? a : h * .72; rc.beginPath(); rc.roundRect ? rc.roundRect(i * w + (w - a) / 2, c * h + (h - b) / 2, a, b, 2.5) : rc.rect(i * w + (w - a) / 2, c * h + (h - b) / 2, a, b); rc.fill();
+  }
+  rc.globalAlpha = 1;
+}
+const YOU = ['drums', 'bass', 'chords', 'melody'], TAPS = ['Tap a beat', 'Tap a line', 'Tap chords', 'Tap a riff'], DONE = ['Your beat', 'Your line', 'Your chords', 'Your riff'];
+let fresh = { q: -1, c: 0, t: -1e9 };        /* the last new part, to show its name for a moment */
+function paintEasy(s, heard) {
+  const at = s[165] & 15, you = at === 2, fn = s[165] >> 12 & 1, n = s[165] >> 8 & 15, st = STYLES[n] || STYLES[0], who = s[165] >> 4 & 3, q = s[166] & 65535, play = s[0], bpm = s[72], vol = s[77];
+  const part = c => { const v = q >> 4 * c & 15; return v === OWNP ? 'Yours' : st.parts[c][v] || ''; }, silent = [0, 1, 2, 3].map(c => phys[c] < .04 && !(s[166] >> 16 + c & 1)), none = silent.every(Boolean);
+  if (q !== fresh.q || n !== fresh.n) { const c = [0, 1, 2, 3].filter(c => (q ^ fresh.q) >> 4 * c & 15); if (!you && fresh.q >= 0 && n === fresh.n && c.length === 1) fresh.c = c[0], fresh.t = tick; fresh.q = q; fresh.n = n; }
+  const now = !you && !fn && tick - fresh.t < 1500;   /* this player has a new part */
+  cls(body, 'you', you); cls(body, 'func', !!fn); cls(body, 'words', you && !who); css(body, '--you', colour(who));
+  css($('show'), '--c', fn ? 'var(--cf)' : you ? colour(who) : 'var(--dark)'); css($('show'), '--hue', now ? colour(fresh.c) : 'inherit'); cls($('show'), 'word', !fn);
+  put($('who'), fn ? 'Func is down' : you ? `You play the ${YOU[who]}` : now ? `${PLAYER[fresh.c]}, new part` : `The band: ${st.about.toLowerCase()}`); put($('load'), fn ? '' : you ? st.name : `${bpm} BPM`);
+  put($('root'), fn ? bpm : you ? (part(who) === 'Yours' ? DONE : TAPS)[who] : now ? part(fresh.c) : st.name); put($('qual'), fn ? 'BPM' : '');
+  put($('sub'), fn ? 'Rocker: speed. 1 to 4: play this one yourself' : you ? part(who) === 'Yours' ? 'It repeats. Push Func: the band is back' : 'Push 1 to 4. What you tap repeats' : !play ? 'Push Play' : none ? 'Silence. Push a fader up' : 'Push 1 to 4: a new part. Func: you play');
+  if (you) notes(heard, play, who, heard[1], true); else score(heard, play, heard[1], silent);
+  lanes.forEach((l, c) => {
+    put(l.name, PLAYER[c]); put(l.val, silent[c] ? 'Off' : part(c)); const say = PLAYER[c] + ' ' + part(c); if (l.say !== say) l.slot.setAttribute('aria-valuetext', l.say = say);
+    css(l.e, '--c', colour(c)); cls(l.e, 'off', silent[c]); css(l.mark, 'display', 'none'); cls(l.e, 'loops', false); cls(l.word, 'loops', false);
+    css(l.led, '--v', (heard[16 + c] / 255) ** .6 > .02 ? ((heard[16 + c] / 255) ** .6).toFixed(2) : '0');
+    put(l.key, you && !fn ? [DRUM, st.notes, st.chords, st.notes][who][c] : c + 1); put(l.word, fn ? PLAYER[c] : you ? c + 1 : 'New'); cls(keys[c], 'idle', false);
+  });
+  side.forEach((e, i) => css(e, '--v', ((heard[20 + i] / 255) ** .6).toFixed(2)));
+  put(lv[0], 'Volume'); put(lv[1], vol); put(lr[0], fn ? 'Speed' : 'Style'); put(lr[1], fn ? bpm : st.name); put(up, fn ? 'Faster' : 'Next'); put(dn, fn ? 'Slower' : 'Back'); put(lp[0], ''); put(lp[1], play ? 'Stop' : 'Play'); put(lf[0], 'Band'); put(lf[1], 'You');
+  [4, 5, 6].forEach(b => cls(keys[b], 'idle', false)); cls(keys[7], 'idle', vol >= 16); cls(keys[8], 'idle', !!fn && bpm <= 72); cls(keys[9], 'idle', !!fn && bpm >= 160);
+  const icon = play ? 'M3 3h14v14H3z' : 'M4 2l14 8-14 8z'; if (paint.icon !== icon) $('pi').setAttribute('d', paint.icon = icon);
+  tips();
+}
+
 /* ---------- tips: each one goes away when you do it ---------- */
 const kb = () => fine && !live, hold = c => kb() ? `Hold the ${c + 1} key` : `Hold track ${c + 1}`, fnk = () => kb() ? 'Hold the F key' : 'Hold Function';
 const any = (was, k) => [0, 1, 2, 3].some(c => patch.p[c * 12 + k] !== was.p[c * 12 + k]), LANE = { [ROOT]: T_PITCH, [OCT]: T_PITCH, [CH]: T_TYPE, [RHY]: T_RHY, [TONE]: T_TONE };
@@ -495,16 +571,27 @@ const TIPS = [                               /* name, text, done when, possible 
 ];
 const HELP = { 2: '1 is kick, 2 is snare, 3 is hat, 4 is clap. Your first tap starts the loop.', 3: 'Push Play at the end of your beat. Hold a drum: it rolls.', 4: 'Each tap adds a hit. Hold a drum: it rolls. Push Play when you are done.', 5: 'Your first move of a fader starts the recording. Push Play: it repeats.', 6: 'Push Play at the end. Your moves repeat.', 7: 'It rolls until you let go. Push the rocker: faster or slower.' };
 const OLD = ['play', 'chord', 'dir', 'type', 'mode', 'turn', 'blind'];   /* the order in test version 1, to read saved progress */
+const isYou = () => (last[165] & 15) === 2, mineIn = () => [0, 1, 2, 3].some(c => (last[166] >> 4 * c & 15) === OWNP), key = () => kb() ? ' (the F key)' : '';
+const EASY = [                               /* the same for the easy mode */
+  ['b-play', () => `Push Play${kb() ? ' or the Space bar' : ''}. The band starts.`, () => last[0]],
+  ['b-fader', 'Move fader 1 down and up. The drums play less, then more.', was => Math.abs(phys[0] - was.f[0]) > .25, () => !isYou()],
+  ['b-new', 'Push button 4. The melody gets a new part.', was => (last[166] >> 12 & 15) !== (was.s[166] >> 12 & 15), () => !isYou()],
+  ['b-style', () => `Push the rocker${kb() ? ' (arrow keys)' : ''}. The band takes another style.`, was => (last[165] >> 8 & 15) !== (was.s[165] >> 8 & 15), () => !isYou()],
+  ['b-you', () => isYou() ? `You play the ${YOU[last[165] >> 4 & 3]}. Tap the four buttons: it repeats.` : `Push Func${key()}. Then you play one of the four yourself.`, was => isYou() && mineIn()],
+  ['b-back', () => `Push Func${key()} again: the band is back. It keeps your taps.`, () => !isYou(), isYou],
+  ['b-speed', () => `Hold Func${key()} and push the rocker${kb() ? ' (arrow keys)' : ''}. All gets faster or slower.`, was => last[72] !== was.s[72] && (last[165] >> 8 & 15) === (was.s[165] >> 8 & 15)]
+];
 let mark = null;
 function tips() {
-  const t = TIPS.find(t => !opt.done.includes(t[0]) && (!t[3] || t[3]())), e = $('tip');
+  const easy = easyOn(), list = easy ? EASY : TIPS, did = t => { if (t && mark && t[2](mark)) { opt.done.push(t[0]); mark = null; } }; did(list.find(t => t[0] === mark?.id));
+  const t = list.find(t => !opt.done.includes(t[0]) && (!t[3] || t[3]())), e = $('tip');
   if (e.hidden !== !t) { e.hidden = !t; size(); }
   if (!t) return;
-  const m = last ? last[144] & 15 : 0; if (m > 1) return put(e.firstElementChild, HELP[last[144] > 15 ? 7 : m === 2 && last[163] ? 3 : m === 2 ? 2 : m + 1]);   /* while you drum or record: how that works */
-  put(e.firstElementChild, typeof t[1] === 'function' ? t[1]() : t[1]); if (!mark || mark.id !== t[0]) mark = { id: t[0], t: tick, p: [...patch.p], g: [...patch.g], r: [...patch.r], s: last };
-  if (t[2](mark)) { opt.done.push(t[0]); mark = null; }
+  const m = last && !easy ? last[144] & 15 : 0; if (m > 1) return put(e.firstElementChild, HELP[last[144] > 15 ? 7 : m === 2 && last[163] ? 3 : m === 2 ? 2 : m + 1]);   /* while you drum or record: how that works */
+  put(e.firstElementChild, typeof t[1] === 'function' ? t[1]() : t[1]); if (!mark || mark.id !== t[0]) mark = { id: t[0], t: tick, p: [...patch.p], g: [...patch.g], r: [...patch.r], f: [...phys], s: last };
+  did(t);
 }
-$('tip').querySelector('button').onclick = () => { opt.done = TIPS.map(t => t[0]); keep(); };
+$('tip').querySelector('button').onclick = () => { opt.done = [...new Set([...opt.done, ...(easyOn() ? EASY : TIPS).map(t => t[0])])]; keep(); };
 
 /* ---------- a shuffle, an undo or a redo: say for a moment what changed ---------- */
 let tick = 0, shuf = -1e9, undone = -1e9, looped = -1e9, news = '', newsT = -1e9, kinds = ['', '', '', ''], asked = null;
@@ -541,16 +628,18 @@ function changes() {
 }
 
 /* ---------- the loop ---------- */
-let heard, stamp = 0, late = 0;
+let heard, stamp = 0, late = 0, shown = 0, easyT = -1e9;   /* shown: the page looks like the easy mode; easyT: when the button for it was pushed */
 function loop(now) {
   requestAnimationFrame(loop); tick = now;
   if (last) {
     const t = ctx && !live ? ctx.currentTime - Math.min(.4, ctx.outputLatency || ctx.baseLatency || 0) : 1e9;
     while (frames.length && frames[0].t <= t) heard = frames.shift().s;
-    if (send || live) { patch.p = [...last.subarray(24, 72)]; patch.g = [...last.subarray(72, 79)]; patch.r = [...last.subarray(150, 154)]; patch.s = [...last.subarray(154, 158)]; }
-    changes();
-    if (!last[0] && last[3] < 0) { const k = patch.p.filter((v, i) => [CH, RHY, MOD, DIR, SHP, RT].includes(i % 12)).concat(patch.r, last[164]).join(); if (k !== lastPatch) { lastPatch = k; preview(); } }
-    paint(last, heard || last);
+    const easy = easyOn(); if (!easy !== !shown) { shown = easy; if (easy && opt.blind) { opt.blind = false; options(); } body.classList.toggle('easy', !!easy); if (!easy) { cls(body, 'you', false); cls(body, 'func', false); lanes.forEach((l, c) => put(l.key, c + 1)); } put($('easy'), easy ? 'Leave easy mode' : 'Easy mode'); mark = null; drawn = ''; size(); }
+    if (send && !live && tick - easyT > 500) opt.easy = easy ? 1 : 0;   /* Function and Play for 3 s change the mode too */
+    if ((send || live) && !easy) { patch.p = [...last.subarray(24, 72)]; patch.g = [...last.subarray(72, 79)]; patch.r = [...last.subarray(150, 154)]; patch.s = [...last.subarray(154, 158)]; }
+    if (!easy) changes();
+    if (!easy && !last[0] && last[3] < 0) { const k = patch.p.filter((v, i) => [CH, RHY, MOD, DIR, SHP, RT].includes(i % 12)).concat(patch.r, last[164]).join(); if (k !== lastPatch) { lastPatch = k; preview(); } }
+    (easy ? paintEasy : paint)(last, heard || last);
   }
   if (now - stamp > 1000) {
     stamp = now; if (!live) keep();
@@ -571,6 +660,11 @@ $('open').onclick = () => { liftAll(); guide(true); }; $('close').onclick = () =
 addEventListener('keydown', e => { if (e.key === 'Escape' && $('guide').classList.contains('open')) guide(false); });
 $('blind').onclick = () => { opt.blind = !opt.blind; options(); keep(); };
 $('lock').onclick = () => { if (live) return; opt.lock = !opt.lock; if (!opt.lock) liftAll(); options(); keep(); };
+$('easy').onclick = () => {
+  const on = easyOn() ? 0 : 1; if (live) { const t = live.easy?.(on); if (t) note(t); return; }
+  liftAll(); opt.easy = on; easyT = tick; keep();
+  if (send) send(['easy', on]); else if (page) { page.on(['easy', on, opt.keep]); last = page.snap(); lastPatch = ''; }
+};
 $('rule').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; if (live) return live.rule(+b.dataset.r); opt.rule = +b.dataset.r; if (send) send(['catch', opt.rule]); options(); keep(); };
 $('starts').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; if (live) { const t = live.play(patchOf(+b.dataset.s)); if (t) note(t); } else load(patchOf(+b.dataset.s)); guide(false); };
 $('copy').onclick = async () => {
@@ -587,12 +681,12 @@ const watch = new ResizeObserver(size); watch.observe(roll);
 for (const w = document.createTreeWalker($('guide'), 4); w.nextNode();) if (w.currentNode.data.includes('SP-1')) w.currentNode.data = w.currentNode.data.replace(/SP-1/g, 'SP-\u20601');   /* no new line inside SP-1 */
 function begin(d) {
   let s = good(d) ? d : null; if (!s) try { const v = JSON.parse(localStorage.getItem('four-chord-1')); if (good(v)) s = v; } catch (e) {}
-  if (s) { patch = { p: s.p, g: s.g, r: nums(s.r, 4) ? s.r : [0, 0, 0, 0], s: nums(s.s, 4) ? s.s : undefined, m: movesOf(s.m) }; phys = s.f; if (s.o) opt = { ...opt, ...s.o }; if (!Array.isArray(opt.done) || !s.o?.done) opt.done = OLD.slice(0, s.o?.tip || 0); delete opt.tip; }
+  if (s) { patch = { p: s.p, g: s.g, r: nums(s.r, 4) ? s.r : [0, 0, 0, 0], s: nums(s.s, 4) ? s.s : undefined, m: movesOf(s.m) }; phys = s.f; if (s.o) opt = { ...opt, ...s.o }; if (!Array.isArray(opt.done) || !s.o?.done) opt.done = OLD.slice(0, s.o?.tip || 0); delete opt.tip; delete opt.parts; if (!nums(opt.keep, 64)) delete opt.keep; }
   let k = d?.k; if (!k) try { k = JSON.parse(localStorage.getItem('four-chord-songs')); } catch (e) {}
   if (Array.isArray(k)) songs = songs.map((v, n) => isSong(k[n]) ? k[n] : null);
   remote();
   [0, 1, 2, 3].forEach(cap); options();
-  WebAssembly.instantiate(wasm, {}).then(r => { page = wrapCore(r.instance.exports, 48000); page.on(['load', { ...patch, f: phys }]); if (!last) last = page.snap(); }).catch(() => say('This browser cannot start the synth.'));
+  WebAssembly.instantiate(wasm, {}).then(r => { page = wrapCore(r.instance.exports, 48000); page.on(['load', { ...patch, f: phys }]); if (opt.easy) page.on(['easy', 1, opt.keep]); if (!last) last = page.snap(); }).catch(() => say('This browser cannot start the synth.'));
   requestAnimationFrame(loop);
 }
 /* ---------- a real SP-1 on the display: usb.js calls these, only on the website ---------- */
@@ -603,7 +697,7 @@ window.stemless = {
     if (!live) { liftAll(); keep(); mine = { p: [...patch.p], g: [...patch.g], r: [...patch.r], s: patch.s && [...patch.s], m: patch.m, f: [...phys] }; }
     live = l; patch.m = null; frames = []; heard = null; was = 0; asked = null; mark = null; ctx?.suspend().catch(() => {}); body.classList.add('live');
   },
-  show(s, mask, pos, m) {                    /* 165 numbers as from the core; one bit for each button; faders 0 to 1; the loops */
+  show(s, mask, pos, m) {                    /* 167 numbers as from the core; one bit for each button; faders 0 to 1; the loops */
     if (!live) return;
     for (const b in keys) { const on = mask >> b & 1; if (on && !(was >> b & 1)) { if (b > 7) rocked = performance.now(); if ((b == 6 || b == 7) && mask >> FUNC & 1 && !(mask & 15)) step(+b); } cls(keys[b], 'down', !!on); }
     was = mask; pos.forEach((v, f) => { if (v !== phys[f]) { phys[f] = v; cap(f); } });

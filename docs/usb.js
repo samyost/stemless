@@ -2,7 +2,7 @@
    The version on claude.ai does not have this file, because a page there cannot use USB. */
 (() => {
 'use strict';
-const FW = { file: 'stemless-sp1.bin', version: '0.7.0', size: 133888, sha: '25e33923c798ac635044e0d126a5e0b64dbec46c9adea82dfa59a2f795fdc984' };   /* site.sh writes these */
+const FW = { file: 'stemless-sp1.bin', version: '0.8.0', size: 150048, sha: 'bd0c613fc19ac743f906cf89d240b16d9003fa54918f2e0064da1e554e864d1a' };   /* site.sh writes these */
 const UPDATER = { vendorId: 0x2367, productId: 0x1701 }, PLAYER = { vendorId: 0x1209, productId: 0x0004 };
 const page = window.stemless, sleep = ms => new Promise(r => setTimeout(r, ms)), le32 = v => [v & 255, v >>> 8 & 255, v >>> 16 & 255, v >>> 24];
 
@@ -101,7 +101,7 @@ function look(fw) {                          /* is this a firmware for the SP-1?
 /* ---------- the live link: see firmware/src/link.h ---------- */
 const crc = d => { let c = 0; for (const b of d) { c ^= b; for (let i = 0; i < 8; i++) c = c & 128 ? (c << 1 ^ 7) & 255 : c << 1; } return c; };
 class Player {
-  constructor(link) { this.link = link; this.s = new Int32Array(165); this.parts = {}; this.notes = new Int8Array(256); this.songs = [null, null, null, null]; this.rest = []; this.text = []; }
+  constructor(link) { this.link = link; this.s = new Int32Array(167); this.parts = {}; this.notes = new Int8Array(256); this.songs = [null, null, null, null]; this.rest = []; this.text = []; }
   async start() {
     await open(this.link);
     const hello = new Promise((ok, no) => { this.hello = ok; setTimeout(() => no(new Stop('It does not answer as an SP-1 with Stemless. ')), 3000); });
@@ -125,6 +125,7 @@ class Player {
       const a = many(3, 65, i16), n = f[1] & 3, m = this.parts[n]; delete this.parts[n];
       this.songs[n] = f[2] ? { p: a.slice(0, 48), g: a.slice(48, 55), s: a.slice(57, 61).map(x => x & 65535), r: a.slice(61, 65).map(x => x & 65535), m: m ? m.slice(0, 20 + m[16] + m[17] + m[18] + m[19]) : null } : null; this.changed?.();
     }
+    else if (type === 'E' && f.length === 9) { s[165] = v.getInt32(1, true); s[166] = v.getInt32(5, true); }   /* the easy mode */
     else if (type === 'T') this.text.push(new TextDecoder().decode(f.subarray(1)));
     else if (type === 'S' && f.length === 53 && this.set) {
       for (let i = 0; i < 13; i++) s[i] = v.getInt8(2 + i);
@@ -137,6 +138,7 @@ class Player {
     }
   }
 }
+const OLDER = 'This SP-1 has an old version. Load the new one first';
 const words = q => { const a = [...q.p, ...q.g, -1, 0, ...(q.s || [1, 2, 3, 4]), ...(q.r || [0, 0, 0, 0])], b = new Uint8Array(130), v = new DataView(b.buffer); a.forEach((x, i) => v.setUint16(2 * i, x & 65535, true)); return b; };
 const before = (me, n) => { const m = /^\S+ 0\.(\d+)\./.exec(me.name || ''); return !!m && +m[1] < n; };
 const tooOld = (me, q) => {                  /* the loops came with version 0.6, and the drums with 0.7 */
@@ -169,8 +171,8 @@ const css = document.createElement('style'); css.textContent = `
 #sp1 .warn{font-weight:650}
 #sp1 [role=status]{min-height:1.4em}
 #sp1 textarea{width:100%;height:110px;font:13px/1.3 monospace;margin-bottom:12px}
-.live #lock{display:none}.live #bar{grid-template-columns:1fr 1fr}
-@media (min-width:900px){.live #bar{grid-template-columns:1fr}}
+.live #lock{display:none}.live #bar{grid-template-columns:1fr 1fr 1fr}.live.easy #bar{grid-template-columns:2fr 1fr}
+@media (min-width:900px){.live #bar{grid-template-columns:1fr 1fr}.live.easy #bar{grid-template-columns:1fr}}
 .live #dev button,.live .slot{cursor:default}`;
 document.head.append(css);
 const box = document.createElement('section'); box.id = 'sp1'; box.innerHTML = `
@@ -186,7 +188,7 @@ const box = document.createElement('section'); box.id = 'sp1'; box.innerHTML = `
     <li>Push the button below and choose the SP-1 from the list. Then let go of track 1 and track 4.</li>
   </ol>
   <label><input type="checkbox" id="uYes"><span>I know that the original firmware cannot come back.</span></label>
-  <button type="button" class="do" id="uFlash" disabled>Load version 0.7.0</button>
+  <button type="button" class="do" id="uFlash" disabled>Load version 0.8.0</button>
   <div class="bar" id="uBar" hidden><i></i></div>
   <p id="uSaid" role="status"></p>
   <p id="uAlways">These steps always work, also when a firmware is broken. The updater is in a part of the memory that this page cannot change. <button type="button" id="uOther" style="text-decoration:underline">Load a different file</button> or <a id="uSave" href="${FW.file}" download="${FW.file}" style="color:inherit">download this one</a>.</p>
@@ -224,7 +226,7 @@ async function connect(link, quiet) {
   if (busy || sp1) return; busy = true; $('uGo').disabled = true; put('uState', 'The page connects.');
   const me = new Player(link);
   try {
-    await me.start(); sp1 = me; const info = { info: 'Your SP-1', rule: r => me.send('r', [r]), play: q => { sendSong(me, 4, q); return tooOld(me, q) && 'This SP-1 has an old version. Load the new one first'; } };
+    await me.start(); sp1 = me; const info = { info: 'Your SP-1', rule: r => me.send('r', [r]), play: q => { sendSong(me, 4, q); return tooOld(me, q) && OLDER; }, easy: on => before(me, 8) ? OLDER : void me.send('e', [on]) };
     page.begin(info);
     me.changed = songsShown; me.state = (s, mask, pos, m) => {
       page.show(s, mask, pos, m); const n = me.now; mv = mv ? mv + (n.mv - mv) * .05 : n.mv;

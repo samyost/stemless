@@ -125,6 +125,6 @@ for k in range(9000):
     elif u<.955: c.L.core_mark(); c.apply()
     elif u<.96: c.L.core_save(int(r.integers(4)))
     x=c.run(float(r.random())*.1); modes.add(rec(c)); assert np.isfinite(x).all(); worst=max(worst,float(abs(x).max()) if len(x) else 0)
-    if k%40==0: m=c.M.copy(); d=Core(); d.load(c.P.tolist(),c.G.tolist(),m.tolist()); check("the list of changes is always correct",(d.M==m).all(),k); P=c.P; assert (P[:,SOUND]<=8).all() and (P[:,RHY]<=12).all() and (P[:,CHORD]<=11).all() and (P[:,OCT]>0).all()
+    if k%40==0: m=c.M.copy(); d=Core(); d.load(c.P.tolist(),c.G.tolist(),m.tolist()); check("the list of changes is always correct",(d.M==m).all(),k); P=c.P; assert int(c.more()[22])&15 or (P[:,SOUND]<=8).all() and (P[:,RHY]<=12).all() and (P[:,CHORD]<=11).all() and (P[:,OCT]>0).all()
 check("wild use saw all modes",modes=={0,1,2,3,4,5},modes)
 print(f"wild use: peak {worst:.2f}"); print("drums: passed",ok,"failed",bad); sys.exit(bad>0)

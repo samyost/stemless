@@ -86,6 +86,9 @@ static void take(const struct msg *m)
 		core_live();
 		atomic_set(&song_busy, 0);
 		break;
+	case M_EASY:
+		core_easy(m->value != 0, -1);
+		break;
 	default:
 		break;
 	}

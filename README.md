@@ -4,6 +4,8 @@ A synth firmware for the Teenage Engineering SP-1. The SP-1 is a stem player, bu
 
 Each of the four channels has a root note, a chord type, a rhythm, a sound and an arpeggio. What you do with the faders can become a loop, so a song can have chord changes and melodies. A channel can also be a drum kit: you tap a beat with the four track buttons, and it repeats.
 
+If that is too much, there is an [easy mode](#easy-mode): you lead a band of four players that makes dark synth-pop, industrial, techno or trip-hop, or you play one of the four yourself.
+
 **[Play it in your browser](https://samyost.github.io/stemless/)**, without an SP-1. The same page loads the firmware into an SP-1 and shows live what you do on it.
 
 ![The page: a display, four faders, the buttons, and the panel for a real SP-1](docs/picture.png)
@@ -41,7 +43,7 @@ After the start, the side lights show the battery for one second. The levels are
 | Rocker | Two fast pushes: new arpeggio types | Arpeggio up or down; again: next type | Key up or down |
 | Minus, plus | Volume | Octave | Undo, redo |
 | Function | Tap: the four songs, a rhythm, drums, and recording | Chord, arpeggio, random | |
-| Play | Start or stop | | Channels together, or in turn |
+| Play | Start or stop | | Channels together, or in turn. Hold both for 3 s: the easy mode |
 
 ### Loops
 
@@ -65,6 +67,38 @@ The hits go to 16th steps. When you tap faster than that, they go to 32nds or tr
 
 There are four kits (deep, punch, 80s, metal) and twelve ready beats. While you drum, the rocker up takes the next kit, and the rocker down starts a new beat. When you hold the track button, the faders are tuning, kit, beat and tone.
 
+### Easy mode
+
+Hold Function and Play for 3 seconds. The side lights fill, and then you have a band of four players: drums, bass, chords and melody. All notes fit together. Your song waits unchanged. Do the same again to get back to it.
+
+There are only two states. Push Function to change between them.
+
+| State | Track buttons | Lights |
+|---|---|---|
+| Band | They are the four players. Push one, and this player gets a new part. | One side light runs with the beat. The track lights follow the players. |
+| You | You play one of the four yourself: the player that you touched last. The buttons are four drums, notes or chords. What you tap repeats. | First only the light of your player is on. Then all side lights are on, and a gap runs with the beat. |
+
+![The page in the easy mode. On the left the band plays, and the display is dark. On the right you play the bass, and the display is blue](docs/easy.png)
+
+The other controls are the same in both states:
+
+| Control | What it does |
+|---|---|
+| Faders 1 to 4 | How much each player plays. Down is silent. Up is louder and brighter, with more notes. |
+| Rocker | The next style, or the last one. For a moment, only the light of this style is on. |
+| Hold Function | The rocker is the speed. A track button chooses who you play. |
+| Minus, plus | Volume |
+| Play | Start or stop |
+
+| Style | Music |
+|---|---|
+| 1 Night | Dark synth-pop |
+| 2 Rust | Industrial, with distorted drums and bass |
+| 3 Club | Techno |
+| 4 Smoke | Trip-hop |
+
+Each player has six parts in each style. What you tap yourself stays when you change the style, and it is then one of the parts of this player. When you play the chords, the bass and the melody follow you. The SP-1 keeps it all when the power goes off, and it starts in the easy mode again. The styles are in `core/styles.py`, in a form that is easy to change.
+
 The guide on the page has all details.
 
 ## Files
@@ -72,6 +106,7 @@ The guide on the page has all details.
 | Path | What it is |
 |---|---|
 | `core/core.c` | The synth, the sequencer, the controls and the song memory. One C file without other libraries. The browser runs the same file as WebAssembly. |
+| `core/styles.py` | The four styles of the easy mode: chords, beats and parts. It writes `core/styles.h` and the names on the page. |
 | `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/link.h` describes the USB protocol. |
 | `web/` | The page. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
 | `docs/` | The finished website. `site.sh` makes it, and `stemless-sp1.html`, which is the same in one file. |
@@ -80,6 +115,7 @@ The guide on the page has all details.
 ## Build it
 
 ```sh
+python3 core/styles.py    # only after a change of a style
 ./build.sh                # core -> WebAssembly (clang) and a library for the tests (gcc)
 firmware/build.sh         # needs Zephyr 4.3.1 and its SDK 0.17.4; see the top of the script
 ./site.sh                 # makes docs/ and stemless-sp1.html
@@ -90,8 +126,8 @@ firmware/build.sh         # needs Zephyr 4.3.1 and its SDK 0.17.4; see the top o
 | Address | Use |
 |---|---|
 | `0x00000` to `0x1FFFF` | The updater of the SP-1. Never written. |
-| `0x20000` to `0xFCFFF` | This firmware (about 130 KB). |
-| `0xFD000` to `0xFEFFF` | The songs and the last settings. They stay there when you load a new version. |
+| `0x20000` to `0xFCFFF` | This firmware (about 150 KB). |
+| `0xFD000` to `0xFEFFF` | The songs, the last settings and the easy mode. They stay there when you load a new version. |
 | `0xFF000` to `0xFFFFF` | Belongs to the updater. Never written. |
 
 ## Thanks

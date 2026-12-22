@@ -314,7 +314,9 @@ static bool gestures(uint8_t l[LEDS_COUNT])
 		both_on = false;
 	}
 
-	/* Function alone: off. With any other control it is a shift key */
+	/* Function alone: off. With any other control it is a shift key, and
+	 * Function and Play for 3 s are the easy mode, see easy_lock() in core.c
+	 */
 	if (down & BIT_OF(B_FUNC)) {
 		if (!fn_on) {
 			fn_on = true;

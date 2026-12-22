@@ -22,7 +22,7 @@ void     core_late(float s);
 void     core_ease(int n);                    /* 0..3: play fewer notes, because the processor is late */
 int      core_down(void);
 int32_t *core_state(void);                   /* 24 numbers */
-int32_t *core_more(void);                    /* 22 numbers */
+int32_t *core_more(void);                    /* 24 numbers */
 int32_t *core_params(void);                  /* 48 */
 int32_t *core_globals(void);                 /* 7 */
 int8_t  *core_hist(void);                    /* 256 */
@@ -30,6 +30,7 @@ int16_t *core_io(void);                      /* CORE_SONG numbers, for core_song
 int16_t *core_moves(void);                   /* CORE_MOVES numbers: the loops that play now */
 void     core_song_in(int n);                /* core_io becomes song n, and it is saved */
 void     core_live(void);                    /* core_io plays now; undo takes it back */
+void     core_easy(int on, int parts);       /* the easy mode; parts: -1 = as before */
 int      core_slot_read(int n, int16_t *out);/* song n, CORE_SONG numbers; 0 = empty */
 /* The host gives these three. Two pages of 4096 bytes, empty = 0xFFFFFFFF */
 const uint32_t *chip_map(void);
