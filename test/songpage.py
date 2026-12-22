@@ -1,28 +1,22 @@
-import sys,json; sys.path.insert(0,'test'); from page import *
-FAKE="""(()=>{const K='fake-db',rd=()=>JSON.parse(localStorage.getItem(K)||'{}'),subs=[];const snap=()=>{const o=rd();return {metadata:{fromCache:false,hasPendingWrites:false},docs:Object.keys(o).sort().map(id=>({id,exists:true,data:()=>Object.freeze(o[id]),metadata:{fromCache:false}}))}};
+"""The page: four songs, your own rhythm, and the songs on another device."""
+from look import *
+check = Check("the page with songs")
+FAKE = """(()=>{const K='fake-db',rd=()=>JSON.parse(localStorage.getItem(K)||'{}'),subs=[];const snap=()=>{const o=rd();return {metadata:{fromCache:false,hasPendingWrites:false},docs:Object.keys(o).sort().map(id=>({id,exists:true,data:()=>Object.freeze(o[id]),metadata:{fromCache:false}}))}};
 const db={doc:p=>({set:async v=>{await new Promise(r=>setTimeout(r,60));const o=rd();o[p.split('/')[1]]=JSON.parse(JSON.stringify(v));localStorage.setItem(K,JSON.stringify(o));window.__writes=(window.__writes||0)+1;subs.forEach(f=>f(snap()))}}),collection:()=>({onSnapshot:f=>{subs.push(f);setTimeout(()=>f(snap()),150);return()=>{}}})};
 window.claude={use:async n=>n==='db'?(await new Promise(r=>setTimeout(r,120)),db):null}})()"""
+SONGS = ["Song 1", "Song 2", "Song 3", "Song 4"]
 with sync_playwright() as pw:
-    b=pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
-    def ctx(fake=False,init=""):
-        c=b.new_context(viewport=dict(width=390,height=700),device_scale_factor=2,has_touch=True,is_mobile=True)
-        if fake: c.add_init_script(FAKE)
-        if init: c.add_init_script(init)
-        return c
-    def go(c):
-        p=c.new_page(); p.errs=[]; p.on("pageerror",lambda e:p.errs.append(str(e))); p.goto(URL); p.wait_for_timeout(700); return p
-    t=lambda p,s:p.locator(s).inner_text().replace("\n"," "); B=lambda p,n:p.locator(f'[data-b="{n}"]')
-    def hold(p,n,ms):
-        r=B(p,n).bounding_box(); s=p.context.new_cdp_session(p); q=dict(x=r['x']+r['width']/2,y=r['y']+r['height']/2,id=1)
-        s.send("Input.dispatchTouchEvent",dict(type="touchStart",touchPoints=[q])); p.wait_for_timeout(ms); s.send("Input.dispatchTouchEvent",dict(type="touchEnd",touchPoints=[q])); p.wait_for_timeout(80)
-    lab=lambda p:[t(p,f".lane:nth-child({i}) .lab") for i in(1,2,3,4)]
-    c=ctx(); p=go(c); B(p,4).tap(); p.wait_for_timeout(500); B(p,5).tap(); p.wait_for_timeout(250); print("songs:",t(p,"#root"),"|",t(p,"#sub"),"|",lab(p),"|",t(p,"#lp"),"|",t(p,"#lf")); p.screenshot(path="/tmp/s_a.png")
-    B(p,2).tap(); p.wait_for_timeout(200); print("empty:",t(p,"#sub")); hold(p,0,1150); print("saved:",t(p,"#sub"))
-    p.locator("#lock").tap(); B(p,1).tap(); p.wait_for_timeout(120); B(p,7).tap(); B(p,1).tap(); p.wait_for_timeout(120); B(p,5).tap(); p.wait_for_timeout(500); print("lock, Function one time:",t(p,"#lf")); B(p,5).tap(); p.wait_for_timeout(200); print("two times:",t(p,"#root"),lab(p)); hold(p,1,1150); print("saved:",t(p,"#sub")); p.locator("#lock").tap()
-    B(p,5).tap(); p.wait_for_timeout(150); B(p,0).tap(); p.wait_for_timeout(120); print("go to 1:",t(p,"#sub")); p.wait_for_timeout(2700); B(p,5).tap(); p.wait_for_timeout(200); print("now:",lab(p)); B(p,4).tap(); p.wait_for_timeout(200); print("tapping:",t(p,"#root"),"|",t(p,"#sub"),"|",t(p,"#lp"))
-    for _ in range(5): B(p,2).tap(); p.wait_for_timeout(300)
-    p.screenshot(path="/tmp/s_b.png"); print(lab(p)); B(p,4).tap(); p.wait_for_timeout(200); print("done:",t(p,"#sub")); p.wait_for_timeout(1200); print("guide:",p.locator("#where").inner_text() if p.locator("#where").count() else "")
-    r1=p.evaluate("()=>JSON.parse(localStorage.getItem('four-chord-1')).r"); p.reload(); p.wait_for_timeout(700); r2=p.evaluate("()=>JSON.parse(localStorage.getItem('four-chord-1')).r"); B(p,4).tap(); p.wait_for_timeout(500); B(p,5).tap(); p.wait_for_timeout(200); print("after a reload:",lab(p),"own rhythm kept:",r1==r2 and any(r1),"errors",p.errs); c.close()
-    # with the page store: save on one device, then open on another one
-    c=ctx(True); p=go(c); B(p,4).tap(); p.wait_for_timeout(400); B(p,5).tap(); p.wait_for_timeout(150); hold(p,3,1150); p.wait_for_timeout(400); d=p.evaluate("()=>localStorage.getItem('fake-db')"); print("stored:",list(json.loads(d)),"writes",p.evaluate("()=>window.__writes"),"errors",p.errs); c.close()
-    c=ctx(True,"if(!localStorage.getItem('fake-db'))localStorage.setItem('fake-db',%s)"%json.dumps(d)); p=go(c); B(p,4).tap(); p.wait_for_timeout(500); B(p,5).tap(); p.wait_for_timeout(200); print("other device:",lab(p),"writes",p.evaluate("()=>window.__writes||0"),"errors",p.errs); c.close(); b.close()
+    v = Look(pw, 390, 700); hold = lambda n, ms: (v.down(n), v.wait(ms), v.up(n), v.wait(100)); v.tap(PLAY); v.wait(500); v.tap(FN); v.wait(250); check("the four songs are empty", v.names() == SONGS and v.looks() == ['empty'] * 4 and v.say() == "Now save your song." and v.small() == "Hold one of the four buttons until the four side lights are full.", v.names(), v.looks(), v.say()); v.shot("s_a")
+    v.tap(2); v.wait(200); check("an empty place", v.say() == "Song 3 is empty." and v.small() == "Hold its button to save your song there.", v.say(), v.small()); a = v.say(); hold(0, 1150); check("saved", v.say() == "You saved song 1.", a, v.say()); v.tap(FN); v.wait(200); check("the first one is full now", v.looks() == ['black', 'empty', 'empty', 'empty'] and v.say() == "Now choose a song." and v.small() == "Push a song to hear it. Hold a button to save your song there.", v.looks(), v.say(), v.small()); v.tap(FN); v.wait(200); v.tap(FN) if v.names() == SONGS else None; v.wait(150)
+    # another song, with a change; one finger: slide up
+    v.slide(1); v.tap(PLUS); v.tap(1); v.wait(300); v.tap(FN); v.wait(200); check("the songs again", v.names() == SONGS, v.names()); hold(1, 1150); check("song 2", v.say() == "You saved song 2.", v.say())
+    v.tap(FN); v.wait(150); v.tap(0); v.wait(150); check("the next bar", v.say() == "The next bar starts song 1.", v.say()); v.wait(2700); check("song 1 plays", v.say() == "You hear song 1." and v.small() == "To go back, hold Function and push (minus).", v.say(), v.small())
+    # tap a rhythm
+    v.tap(FN); v.wait(200); v.tap(PLAY); v.wait(200); check("tap a rhythm", v.say() == "Now tap a rhythm." and v.small() == "Tap one of the four buttons in time. Push (Play) when it is right." and v.looks() == ['white'] * 4 and v.icon() == 'ok' and v.tone() == 'grey', v.say(), v.small(), v.looks(), v.icon())
+    for _ in range(5): v.tap(2); v.wait(300)
+    check("it plays your rhythm", v.say() == "The pluck sound plays your rhythm." and v.tone() == 2, v.say(), v.tone()); v.shot("s_b"); v.tap(PLAY); v.wait(200); check("done", v.icon() == 'stop', v.icon()); v.wait(1300); r1 = v.state()['r']; check("it is in the settings", any(r1), r1); v.down(2); v.wait(450); v.fader(3, 1); v.wait(150); check("at the top of the third fader", v.say() == "The pluck sound plays your own rhythm.", v.say()); v.up(2)
+    v.guide(); check("the guide says where the songs are", v.text('#where') == "This page keeps your songs only in this browser.", v.text('#where')); v.guide(False); v.wait(1200); v.reload(); check("open the page again: the rhythm is still there", v.state()['r'] == r1); v.tap(PLAY); v.wait(400); v.tap(FN); v.wait(200); check("and the two songs", v.looks() == ['black', 'black', 'empty', 'empty'], v.looks()); check("no error", not v.errs, v.errs); v.close()
+    # with the store of the page: save on one device, then open it on another one
+    v = Look(pw, 390, 700, init=FAKE); v.tap(PLAY); v.wait(400); v.tap(FN); v.wait(150); hold(3, 1150); v.wait(400); d = v.p.evaluate("()=>localStorage.getItem('fake-db')"); check("the store has song 4", len(json.loads(d)) == 1 and v.p.evaluate("()=>window.__writes") == 1, list(json.loads(d))); check("no error", not v.errs, v.errs); v.close()
+    v = Look(pw, 390, 700, init=FAKE.replace("(()=>{", "(()=>{if(!localStorage.getItem('fake-db'))localStorage.setItem('fake-db',%s);" % json.dumps(d), 1)); v.tap(PLAY); v.wait(500); v.tap(FN); v.wait(200); check("the other device has it", v.looks() == ['empty'] * 3 + ['black'] and not v.p.evaluate("()=>window.__writes||0"), v.looks()); v.guide(); check("and says so", v.text('#where') == "This page keeps your songs for all your devices.", v.text('#where')); check("no error", not v.errs, v.errs); v.close()
+check.end()

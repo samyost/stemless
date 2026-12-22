@@ -1,118 +1,106 @@
 # Stemless
 
-A synth firmware for the Teenage Engineering SP-1. The SP-1 is a stem player, but Stemless needs no stems: the SP-1 makes all sound itself.
+Stemless is a synth firmware for the Teenage Engineering SP-1. The SP-1 is a stem player, but Stemless needs no stems, because the SP-1 makes all of the sound itself.
 
-Each of the four channels has a root note, a chord type, a rhythm, a sound and an arpeggio. What you do with the faders can become a loop, so a song can have chord changes and melodies. A channel can also be a drum kit: you tap a beat with the four track buttons, and it repeats.
+You have four sounds that play together. Each sound plays notes or chords in a rhythm, or it plays drums. The SP-1 can repeat what you do with the faders, so a song can have chord changes and melodies.
 
-If that is too much, there is an [easy mode](#easy-mode): you lead a band of four players that makes dark synth-pop, industrial, techno or trip-hop, or you play one of the four yourself.
+There is also an [easy mode](#the-easy-mode). In the easy mode, you lead a band of four players. The band plays dark synth-pop, industrial music, techno or trip-hop. You can also play one of the four players yourself.
 
-**[Play it in your browser](https://samyost.github.io/stemless/)**, without an SP-1. The same page loads the firmware into an SP-1 and shows live what you do on it.
+**[You can play Stemless in your browser](https://samyost.github.io/stemless/)**, and you do not need an SP-1 for that. The same page loads the firmware into an SP-1, and it shows live what you do on the SP-1.
 
-![The page: a display, four faders, the buttons, and the panel for a real SP-1](docs/picture.png)
+![The page on a computer. On the left is the drawn SP-1 with its display, four faders and buttons. On the right is the box for a real SP-1](docs/picture.png)
 
-> **Status:** an early version. It runs on a real SP-1, but only one person has tested it until now (December 2026). It also passes the tests on a simulated SP-1 chip in `test/device`.
+> This is an early version. It runs on a real SP-1, but only one person has tested it until now (December 2026). It also passes the tests on a simulated SP-1 chip in `test/device`.
 >
-> **The original firmware of the SP-1 cannot come back after you load this one.**
+> **After you load this firmware, the original firmware of the SP-1 cannot come back.**
 
-## Load it
+## How to load it
 
-1. Open [the page](https://samyost.github.io/stemless/) in Chrome or Edge on a computer. Without internet, the file `stemless-sp1.html` does the same. Chrome on an Android phone can do it too, but only a simulated phone has tested that until now.
-2. Take the USB cable out of the SP-1. Hold track 1 and track 4, and connect the cable to the computer.
-3. Open **Put the firmware on your SP-1**, set the check mark, push the button, and choose the SP-1 from the list. It takes about ten seconds.
+1. Open [the page](https://samyost.github.io/stemless/) in Chrome or Edge on a computer. If you have no internet there, use the file `stemless-sp1.html`, which is the same page in one file. Chrome on an Android phone can also load the firmware, but only a simulated phone has tested this until now.
+2. Take the USB cable out of the SP-1. Hold track button 1 and track button 4, and connect the cable to the computer while you hold them.
+3. On the page, open **Put the firmware on your SP-1**. Set the check mark, push the button, and choose the SP-1 from the list. It takes about ten seconds.
 
-The updater is in a part of the memory that neither this firmware nor the page can change. So step 2 always works, also when a firmware is broken. [Solderless](https://solderless.engineering) can load the file `stemless-sp1.bin` too.
+The updater of the SP-1 is in a part of the memory that neither this firmware nor the page can change. For this reason, these steps always work, also when a firmware is broken. [Solderless](https://solderless.engineering) can load the file `stemless-sp1.bin` too.
 
-## Power
+## How to turn it on and off
 
-| Do this | Result |
-|---|---|
-| Hold Function for 1 s | On. A short push does nothing, so it stays off in a pocket. |
-| Hold Function alone for 3 s | It saves the settings and turns off. The side lights go out one by one. |
-| Hold Function for 30 s | Off, whatever happens. |
-| Hold track 1 and track 4 for 3 s | The updater starts. |
-| Do nothing for 10 minutes | It turns off, but not while it plays or while a computer is connected. |
+- Hold Function for 1 second to turn the SP-1 on. A short push does nothing, so the SP-1 stays off in a pocket.
+- Hold only Function for 3 seconds to turn it off. The side lights go out one by one, and the SP-1 saves your settings.
+- If something is wrong, hold Function for 30 seconds. This always turns the SP-1 off.
+- Hold track button 1 and track button 4 for 3 seconds to start the updater.
+- The SP-1 turns off by itself after 10 minutes without a push. It stays on while it plays and while a computer is connected.
 
-After the start, the side lights show the battery for one second. The levels are where the faders are: if you hear nothing, push the faders up. If the side lights blink, a sound chip does not answer.
+After the start, the side lights show the battery for one second. The level of each sound is where its fader is, so move the faders up if you hear nothing. If the side lights blink, a sound chip does not answer.
 
-## Controls
+## What the controls do
 
-| | Hold nothing | Hold a track button | Hold Function |
+What a control does depends on the button that you hold. If you hold no button, you play. If you hold a track button, you change its sound. If you hold Function, you change the full song.
+
+| Control | You hold no button | You hold a track button | You hold Function |
 |---|---|---|---|
-| Faders 1 to 4 | Levels | Root note, chord type, rhythm, tone | Tempo, swing, echo, space |
-| Track buttons | Tap: on or off. Two fast pushes, and the second one stays down: record a loop | | Next sound |
-| Rocker | Two fast pushes: new arpeggio types | Arpeggio up or down; again: next type | Key up or down |
-| Minus, plus | Volume | Octave | Undo, redo |
-| Function | Tap: the four songs, a rhythm, drums, and recording | Chord, arpeggio, random | |
-| Play | Start or stop | | Channels together, or in turn. Hold both for 3 s: the easy mode |
+| Faders 1 to 4 | They change how loud the four sounds are. | They change the root note, the chord, the rhythm and the tone. | They change the tempo, the swing, the echo and the reverb. |
+| Track buttons | A push turns the sound off or on. | | A push gives the button another sound. |
+| Rocker | Two fast pushes give every arpeggio a new order of notes. | It starts an arpeggio that goes up or down. The next push gives you another arpeggio. | It moves all sounds one semitone up or down. |
+| Minus and plus | They change the volume. | They move the sound one octave down or up. | Minus takes back your last change, and plus brings it back. |
+| Function | A push opens the four songs. From there, you can also tap a rhythm, tap drums and record. | It changes between full chords, an arpeggio and random notes. | |
+| Play | It starts and stops the song. | | The four sounds play in turn, or together again. |
 
-### Loops
+### A sound can repeat what you do
 
-1. Push a track button two times, fast, and keep it down. Its light blinks.
-2. Do something with the faders: root note, chord type, rhythm or tone. The volume buttons change the octave.
-3. Let go. The channel repeats what you did, in time with the beat.
+1. Push a track button two times, fast, and hold it the second time. Its light blinks.
+2. Move a fader to change the root note, the chord, the rhythm or the tone. Minus and plus change the octave.
+3. Release the button. The sound repeats what you did, in time with the beat.
 
-A loop has one beat, half a bar, or 1 to 8 bars. The nearest length counts. Quick moves go to the beat, and slow slides stay as they were. Each fader has its own loop. To end a loop, hold the button as usual and move that fader, or use undo. Songs keep their loops.
+This is a loop. It can have one beat, half a bar, or 1 to 8 bars, and the nearest length counts. A quick change moves to the beat, and a slow change stays as you played it. Each fader has its own loop. To end a loop, hold the track button and move the same fader. You can also undo the loop. A saved song keeps its loops.
 
-To record without a button to hold: tap the track, tap Function, and push the rocker down. Your first move of a fader starts the recording. Push Play, and it repeats.
+You can also record with both hands free. Push the track button, push Function, and then push the rocker down. The SP-1 starts to record when you move a fader. Push Play, and the sound repeats what you did.
 
-### Drums
+### A sound can be drums
 
-1. Tap the track that you want to use. The drums replace its sound.
-2. Tap Function, then push the rocker up. The four track buttons are now kick, snare, hat and clap.
-3. Tap a beat. If the sound is stopped, your first tap starts it.
+1. Push the track button that you want to use. The drums replace its sound.
+2. Push Function, and then push the rocker up. The four track buttons are now a kick, a snare, a hat and a clap.
+3. Tap a beat. If the music is stopped, your first tap starts it.
 4. Push Play. The beat repeats, and each new tap adds a hit.
 5. Push Play again when you are done.
 
-The hits go to 16th steps. When you tap faster than that, they go to 32nds or triplets. Hold a drum, and it rolls until you let go: 8ths, 16ths, triplets or 32nds. Push the rocker while you hold it to change the speed.
+Each hit moves to the nearest sixteenth note. If you tap faster than that, the hits become thirty-second notes or triplets. If you hold one of the four buttons, its drum plays a roll until you release the button. While you hold it, the rocker makes the roll faster or slower.
 
-There are four kits (deep, punch, 80s, metal) and twelve ready beats. While you drum, the rocker up takes the next kit, and the rocker down starts a new beat. When you hold the track button, the faders are tuning, kit, beat and tone.
+There are four drum kits and twelve ready beats. While you tap, push the rocker up to get the next kit, or push it down to start a new beat. If you hold the track button of the drums, the faders change the tuning, the kit, the beat and the tone.
 
-### Easy mode
+### The easy mode
 
-Hold Function and Play for 3 seconds. The side lights fill, and then you have a band of four players: drums, bass, chords and melody. All notes fit together. Your song waits unchanged. Do the same again to get back to it.
+Hold Function and Play together for 3 seconds. The side lights fill, and then you have a band of four players. They are the drums, the bass, the chords and the melody. All notes fit together, so you cannot play a wrong note. Your own song waits and does not change. Do the same again to go back to it.
 
-There are only two states. Push Function to change between them.
+You can do two things with the band, and Function changes between them:
 
-| State | Track buttons | Lights |
-|---|---|---|
-| Band | They are the four players. Push one, and this player gets a new part. | One side light runs with the beat. The track lights follow the players. |
-| You | You play one of the four yourself: the player that you touched last. The buttons are four drums, notes or chords. What you tap repeats. | First only the light of your player is on. Then all side lights are on, and a gap runs with the beat. |
+- **You lead the band.** The four track buttons are the four players. Push one of them, and its player gets a new part. One side light runs with the beat.
+- **You play one of the four yourself.** You get the player that you touched last. The four track buttons are now your drums, your notes or your chords, and the band repeats what you tap. Three side lights are on, and the dark one runs with the beat.
 
-![The page in the easy mode. On the left the band plays, and the display is dark. On the right you play the bass, and the display is blue](docs/easy.png)
+![The page in the easy mode. On the left, the band plays, and the display is dark. On the right, you play the bass, and the display is blue](docs/easy.png)
 
-The other controls are the same in both states:
+The other controls do the same in both cases:
 
-| Control | What it does |
-|---|---|
-| Faders 1 to 4 | How much each player plays. Down is silent. Up is louder and brighter, with more notes. |
-| Rocker | The next style, or the last one. For a moment, only the light of this style is on. |
-| Hold Function | The rocker is the speed. A track button chooses who you play. |
-| Minus, plus | Volume |
-| Play | Start or stop |
+- A fader changes how much its player plays. If the fader is down, the player is silent. If you move it up, the player gets louder and brighter and plays more notes.
+- The rocker changes the kind of music. For a moment, one track light shows which kind you have. Light 1 is dark synth-pop, light 2 is industrial music, light 3 is techno, and light 4 is trip-hop.
+- While you hold Function, the rocker changes the tempo, and a track button chooses the player that you play yourself.
+- Minus and plus change the volume. Play starts and stops the band.
 
-| Style | Music |
-|---|---|
-| 1 Night | Dark synth-pop |
-| 2 Rust | Industrial, with distorted drums and bass |
-| 3 Club | Techno |
-| 4 Smoke | Trip-hop |
-
-Each player has six parts in each style. What you tap yourself stays when you change the style, and it is then one of the parts of this player. When you play the chords, the bass and the melody follow you. The SP-1 keeps it all when the power goes off, and it starts in the easy mode again. The styles are in `core/styles.py`, in a form that is easy to change.
+Each player has six parts in each kind of music. What you tap is one more part of this player, and it stays when you change the music. If you play the chords, the bass and the melody follow you. The SP-1 keeps all of this when the power goes off, and it starts in the easy mode again. The music of the band is in `core/styles.py`, in a form that is easy to change.
 
 The guide on the page has all details.
 
-## Files
+## What is in this repository
 
 | Path | What it is |
 |---|---|
 | `core/core.c` | The synth, the sequencer, the controls and the song memory. One C file without other libraries. The browser runs the same file as WebAssembly. |
-| `core/styles.py` | The four styles of the easy mode: chords, beats and parts. It writes `core/styles.h` and the names on the page. |
+| `core/styles.py` | The music of the easy mode, with its chords, beats and parts. It writes `core/styles.h` and the words on the page. |
 | `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/link.h` describes the USB protocol. |
 | `web/` | The page. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
 | `docs/` | The finished website. `site.sh` makes it, and `stemless-sp1.html`, which is the same in one file. |
 | `test/` | Tests of the core, of the page, and of the firmware file on a simulated SP-1 (`test/device/sim`, with Renode 1.16.1). |
 
-## Build it
+## How to build it
 
 ```sh
 python3 core/styles.py    # only after a change of a style

@@ -67,9 +67,11 @@ for st in (BAND,YOU):
     c=easy(); c.tap(PLAY); (c.tap(FUNC) if st==YOU else None); name="you play" if st==YOU else "the band"; v=[]; q=[part(c,k) for k in range(4)]
     for i in (1,2,3,0,1): c.tap(RUP); v.append((style(c),page(c)))
     for i in (0,3,2): c.tap(RDN); v.append((style(c),page(c)))
-    check(f"{name}: the rocker takes the next style or the last one",v==[(i,st) for i in (1,2,3,0,1,0,3,2)],v); c.btn(FUNC,1); c.run(.1); check("Function is not held yet",held(c)==0); c.run(.2); check("now it is",held(c)==1 and page(c)==st)
+    check(f"{name}: the rocker takes the next style or the last one",v==[(i,st) for i in (1,2,3,0,1,0,3,2)],v); c.btn(FUNC,1); c.run(.3); check("Function is not held yet",held(c)==0); c.run(.1); check("now it is",held(c)==1 and page(c)==st)
     v=[]; [(c.tap(RUP),v.append(int(c.G[BPM]))) for _ in range(6)]; [(c.tap(RDN),v.append(int(c.G[BPM]))) for _ in range(12)]; c.btn(FUNC,0); check("Function and the rocker: faster and slower",v==[136,144,152,160,160,160,152,144,136,128,120,112,104,96,88,80,72,72] and style(c)==2,v); check("after that, all is as before",page(c)==st and held(c)==0,page(c)); c.tap(VDN); check("the volume buttons are the volume",c.G[MASTER]==12)
-    c.btn(FUNC,1); c.run(1.6); c.btn(FUNC,0); check("Function held for a long time, and nothing else: nothing changes",page(c)==st); c.tap(PLAY); check("Play stops",c.st()[0]==0)
+    for t in (.4,.8,1.6): c.btn(FUNC,1); c.run(t); h=held(c); c.btn(FUNC,0); check(f"Function held for {t} s, and nothing else: you only look, and nothing changes",h==1 and page(c)==st and held(c)==0,(h,page(c)))
+    c.btn(FUNC,1); c.run(.3); h=held(c); c.btn(FUNC,0); check("a slow push is still a push",h==0 and page(c)!=st,(h,page(c))); c.tap(FUNC); check("and back",page(c)==st)
+    c.tap(PLAY); check("Play stops",c.st()[0]==0)
 
 # ---------- the styles ----------
 c=easy(); c.tap(PLAY); c.run(1); [c.tap(T2) for _ in range(2)]; v=[]

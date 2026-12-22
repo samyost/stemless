@@ -1,47 +1,24 @@
-"""The page: record a loop with two fingers, with one hand, and see it on the display."""
-import sys,json; sys.path.insert(0,'test'); from page import *
-ok=bad=0
-def check(name,good,*info):
-    global ok,bad
-    if good: ok+=1
-    else: bad+=1; print("FAILED",name,*info)
+"""The page: record a loop with two fingers, with one finger, and see it on the display."""
+from look import *
+check = Check("the page with loops")
 with sync_playwright() as pw:
-    b=pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"]); c=b.new_context(viewport=dict(width=390,height=744),device_scale_factor=2,has_touch=True,is_mobile=True); p=c.new_page(); errs=[]; p.on("pageerror",lambda e:errs.append(str(e))); p.on("console",lambda m:errs.append(m.text) if m.type=="error" and "ERR_" not in m.text else None)
-    p.goto(URL); p.wait_for_timeout(700); T=lambda s:p.locator(s).inner_text().replace("\n"," ").replace("\u2060",""); B=lambda n:p.locator(f'[data-b="{n}"]'); s=c.new_cdp_session(p); fingers={}
-    def send(kind): s.send("Input.dispatchTouchEvent",dict(type=kind,touchPoints=[dict(x=x,y=y,id=i) for i,(x,y) in fingers.items()]))
-    def put(i,x,y): fingers[i]=(x,y); send("touchStart")
-    def drag(i,x,y): fingers[i]=(x,y); send("touchMove")
-    def lift(i): fingers.pop(i); send("touchEnd")
-    mid=lambda n:(lambda r:(r['x']+r['width']/2,r['y']+r['height']/2))(B(n).bounding_box())
-    state=lambda:p.evaluate("()=>JSON.parse(localStorage.getItem('four-chord-1'))")
-    p.screenshot(path="/tmp/L0.png"); check("the new song is the first one",T("#who").startswith("Channel 4, Glass"),T("#who")); check("it says that it repeats",T("#sub").startswith("Repeats 8 bars"),T("#sub"))
-    B(4).tap(); p.wait_for_timeout(1200); seen=set()
-    for _ in range(40): seen.add(T("#root")); p.wait_for_timeout(100)
-    check("the melody on the display",{'C','F','G','Ab'}<=seen,seen); p.screenshot(path="/tmp/L1.png"); check("no error until here",not errs,errs)
-    # two fingers: two fast pushes on track 2, the second one stays down; then fader 1
-    x,y=mid(1); put(1,x,y); p.wait_for_timeout(70); lift(1); p.wait_for_timeout(90); put(1,x,y); p.wait_for_timeout(250); check("it says Recording",T("#sub").startswith("Recording. Let go now:"),T("#sub")); check("the channel is still on",True)
-    r=p.locator("#fader1").bounding_box(); fx=r['x']+r['width']/2; at=lambda v:r['y']+r['height']-14-v*(r['height']-28); now=p.evaluate("()=>+document.querySelector('#fader1').getAttribute('aria-valuenow')/100")
-    put(2,fx,at(now)); said=[]
-    for k in range(5):
-        a=fingers[2][1]; to=at([.15,.55,.35,.8,.3][k])
-        for i in range(1,9): drag(2,fx,a+(to-a)*i/8); p.wait_for_timeout(16)
-        said.append((T("#root"),T("#sub"))); p.wait_for_timeout(330)
-        if k==2: p.screenshot(path="/tmp/L2.png")
-    lift(2); check("the root note goes up and down",len({a for a,_ in said})>3,said); lift(1); p.wait_for_timeout(200); check("it says what it did",T("#sub")=="Channel 2 repeats what you did",T("#sub")); p.screenshot(path="/tmp/L3.png")
-    p.wait_for_timeout(1500); m=state()['m']; n=m[4]; check("the loop is in the page",n in(16,32) and m[17]>=4,m[:20]); check("the other loops are still there",m[0]==64 and m[12]==128 and m[14]==128,m[:20])
-    p.wait_for_timeout(1500); check("the channel says how long it repeats",T("#sub").startswith("Repeats "),T("#sub"))
-    # undo by the page
-    B(5).tap(); p.wait_for_timeout(50); B(5).tap(); p.wait_for_timeout(100); x5,y5=mid(5); put(3,x5,y5); p.wait_for_timeout(450); B6=mid(6); put(4,*B6); p.wait_for_timeout(60); lift(4); p.wait_for_timeout(200); lift(3); p.wait_for_timeout(250); check("undo says loop",T("#sub")=="Undo: loop, channel 2",T("#sub")); p.wait_for_timeout(1200); m2=state()['m']; check("the old loop is back",m2[4]==64 and m2[17]==7,m2[:20])
-    # one hand: Lock hold
-    p.locator("#lock").tap(); B(2).tap(); p.wait_for_timeout(120); B(2).tap(); p.wait_for_timeout(200); check("Lock hold: two fast pushes record",T("#sub").startswith("Recording"),T("#sub"))
-    for v in (.2,.7,.4,.9,.1):
-        q=p.locator("#fader2").bounding_box(); a=q['y']+q['height']-14-p.evaluate("()=>+document.querySelector('#fader2').getAttribute('aria-valuenow')/100")*(q['height']-28); put(5,q['x']+q['width']/2,a); to=q['y']+q['height']-14-v*(q['height']-28)
-        for i in range(1,7): drag(5,q['x']+q['width']/2,a+(to-a)*i/6); p.wait_for_timeout(16)
-        lift(5); p.wait_for_timeout(250)
-    B(2).tap(); p.wait_for_timeout(200); check("push again: it repeats",T("#sub")=="Channel 3 repeats what you did",T("#sub")); p.locator("#lock").tap(); p.wait_for_timeout(1200); m=state()['m']; check("chord types of channel 3",m[9] in (16,32,48),m[:20])
-    # save as song 1, reload the page, and go to it
-    B(5).tap(); p.wait_for_timeout(200); x,y=mid(0); put(1,x,y); p.wait_for_timeout(1200); lift(1); p.wait_for_timeout(200); check("saved",T("#sub")=="Saved as song 1",T("#sub")); q=json.loads(p.evaluate("()=>localStorage.getItem('four-chord-songs')")); check("the song has its loops",q[0]['m'][:20]==state()['m'][:20],q[0].get('m'))
-    p.reload(); p.wait_for_timeout(900); check("the loops are still there after a reload",state()['m']==q[0]['m']); B(4).tap(); p.wait_for_timeout(900); check("and it plays",T("#sub").startswith("Repeats") or T("#who")!="",T("#sub"))
-    p.locator("#open").tap(); p.wait_for_timeout(300); p.locator('#starts [data-s="6"]').tap(); p.wait_for_timeout(300); p.wait_for_timeout(1200); check("Empty has no loops",state()['m'] is None,state()['m']); p.locator("#open").tap(); p.wait_for_timeout(300); p.locator('#starts [data-s="0"]').tap(); p.wait_for_timeout(1500); check("the first song has them",state()['m'][0]==64 and state()['s']==[30113,1,9244,525] or state()['m'][0]==64,state()['m'][:20])
-    p.locator("#open").tap(); p.wait_for_timeout(350); p.screenshot(path="/tmp/L4.png"); p.locator("h2:has-text('Loop what you do')").scroll_into_view_if_needed(); p.wait_for_timeout(200); p.screenshot(path="/tmp/L5.png"); check("no errors",not errs,errs); b.close()
-print("the page with loops: passed",ok,"failed",bad); sys.exit(bad>0)
+    v = Look(pw); v.shot("L0"); check("the first song", v.say() == "This is your song." and v.names() == ["Bass", "Strings", "Pluck", "Glass"] and v.small() == "Push (Play) to hear it.", v.say(), v.names(), v.small())
+    v.tap(PLAY); v.wait(1200); check("it plays, and the first tip is there", v.say() == "You hear your song." and v.small() == "Hold Strings and move the second fader. The strings then play another chord.", v.say(), v.small()); v.shot("L1"); check("no error until here", not v.errs, v.errs)
+    # two fingers: two fast pushes on the second button, the second one stays down; then the first fader
+    v.tap(1, 70); v.wait(90); v.down(1); v.wait(250); check("it says that it records", v.say() == "Now you record the strings." and v.small() == "Move one of the four faders, and then release the button." and v.tone() == 1, v.say(), v.small()); said = []
+    for x in (.15, .55, .35, .8, .3): v.fader(1, x); v.wait(330); said.append(v.say())
+    check("it counts the bars", said[-1] in ("You record 1 bar.", "You record 2 bars.") and v.small().startswith("Release the button now, and "), said, v.small()); v.shot("L2"); v.up(1); v.wait(200); check("it says what it did", v.say() == "The strings repeat what you did." and v.small() == "If you do not like it, hold Function and push (minus).", v.say(), v.small()); v.shot("L3")
+    v.wait(1500); m = v.state()['m']; n = m[4]; check("the loop is in the page", n in (16, 32) and m[17] >= 4, m[:20]); check("the other loops are still there", m[0] == 64 and m[12] == 128 and m[14] == 128, m[:20]); v.down(1); v.wait(450); check("hold the button: the display names the loops", v.say() == "Now you change the strings." and v.small() == "Loops move the root note and the chord. Move a fader to end its loop.", v.say(), v.small()); v.up(1); v.wait(200)
+    v.down(FN); v.wait(450); v.tap(MINUS); v.wait(200); check("undo names it", v.say() == "You took back the loop." and v.small().startswith("You changed it for the strings."), v.say(), v.small()); v.up(FN); v.wait(1300); m2 = v.state()['m']; check("the old loop is back", m2[4] == 64 and m2[17] == 7, m2[:20])
+    # one finger: slide up, and the button stays down
+    v.tap(2, 60); v.wait(80); v.slide(2, 200); check("two fast pushes and a slide up: it records, and the button stays down", v.held() == [2] and v.say() == "Now you record the pluck sound." and v.small() == "Move one of the four faders, and then push the button again.", v.held(), v.say(), v.small())
+    for x in (.2, .7, .4, .9, .1): v.fader(2, x); v.wait(250)
+    check("it counts here too", v.say().startswith("You record ") and v.small().startswith("Push the button now, and "), v.say(), v.small()); v.tap(2); v.wait(200); check("push again: it repeats", v.say() == "The pluck sound repeats what you did." and v.held() == [], v.say(), v.held()); v.wait(1200); m = v.state()['m']; check("a loop of chords", m[9] in (16, 32, 48), m[:20])
+    # all buttons stay down after one push
+    v.guide(); v.p.locator("#lock").tap(); v.guide(False); v.tap(2); v.wait(120); v.tap(2); v.wait(250); check("the buttons stay down: two fast pushes record", v.say() == "Now you record the pluck sound." and v.held() == [2], v.say(), v.held()); [(v.fader(2, x), v.wait(250)) for x in (.2, .7, .4, .9, .1)]; v.tap(2); v.wait(200); check("and one push ends it", v.say() == "The pluck sound repeats what you did.", v.say()); v.guide(); v.p.locator("#lock").tap(); v.guide(False); v.wait(1200)
+    # save as song 1, open the page again, and go to it
+    v.tap(FN); v.wait(200); v.down(0); v.wait(600); check("while you hold it", v.say() == "Hold the button until it is saved.", v.say()); v.wait(700); v.up(0); v.wait(200); check("saved", v.say() == "You saved song 1." and v.small() == "Push Function and then button 1 to hear it again.", v.say(), v.small()); q = json.loads(v.p.evaluate("()=>localStorage.getItem('four-chord-songs')")); check("the song has its loops", q[0]['m'][:20] == v.state()['m'][:20], q[0].get('m'))
+    v.reload(); check("the loops are still there when you open the page again", v.state()['m'] == q[0]['m']); v.tap(PLAY); v.wait(900); check("and it plays", v.icon() == 'stop' and v.say() == "You hear your song.", v.say())
+    v.guide(); v.p.locator('#starts [data-s="6"]').tap(); v.wait(1500); check("Empty has no loops", v.state()['m'] is None, v.state()['m']); v.guide(); v.p.locator('#starts [data-s="0"]').tap(); v.wait(1800); check("the first song has them", v.state()['m'][0] == 64, v.state()['m'][:20])
+    v.guide(); v.shot("L4"); v.p.locator("h2:has-text('A sound can repeat what you do')").scroll_into_view_if_needed(); v.wait(200); v.shot("L5"); check("no errors", not v.errs, v.errs); v.close()
+check.end()

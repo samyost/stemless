@@ -1132,7 +1132,7 @@ static void easy_pad(int d) {                /* a tap on a drum, a note or a cho
 static void easy_you(int c) { me = easyLast = c; easy = E_YOU; styleTill = now; meTill = now + blocks(.6f); for (int i = 0; i < NV; i++) padFlash[i] = 0; }   /* you play this one */
 static void easy_button(int id, int dn) {
   const int fn = B[FUNC].down;
-  if (id == FUNC) { if (!dn && !B[FUNC].used && now - B[FUNC].t < blocks(1.2f)) { if (easy == E_BAND) easy_you(easyLast); else { easy = E_BAND; easyLast = me; styleTill = now; } } return; }   /* a push: you play, or the band is back */
+  if (id == FUNC) { if (!dn && !B[FUNC].used && now - B[FUNC].t < blocks(.35f)) { if (easy == E_BAND) easy_you(easyLast); else { easy = E_BAND; easyLast = me; styleTill = now; } } return; }   /* a push: you play, or the band is back */
   if (!dn) return;
   if (fn) B[FUNC].used = 1;
   if (id <= T4) { if (fn) easy_you(id); else if (easy == E_BAND) easy_new(id); else easy_pad(id); }
@@ -1667,7 +1667,7 @@ EXPORT int32_t *core_more(void) {            /* songs, tapping, tapped rhythms, 
   static int32_t m[24]; int32_t v[24] = { menu, (latch ? 3 + latch : rec) | (rollD && rec > 1 ? (rollR + 1) << 4 : 0), used, song, nextSong, saves, events, own[0], own[1], own[2], own[3], C[0].seed, C[1].seed, C[2].seed, C[3].seed, recNew };
   for (int c = 0; c < CH; c++) for (int l = 0; l < NL; l++) v[16 + c] |= (int32_t)((uint32_t)mv.len[c][l] << 8 * l);
   v[20] = rec == 2 && drumGo ? (drumC + 1) | (int)(heard_t() - drumU) << 3 : take < 0 ? 0 : (take + 1) | (int)(heard_t() - takeU) << 3; v[21] = moved;
-  v[22] = easy | (easy == E_YOU ? me : easyLast) << 4 | style << 8 | (easy && B[FUNC].down && (B[FUNC].used || now - B[FUNC].t > blocks(.25f))) << 12; for (int c = 0; c < CH; c++) v[23] |= (int32_t)(part[c] << 4 * c | (awake[c] && fpos[c] < .04f) << (16 + c) | (uint32_t)pre[c] << (20 + 3 * c));   /* the easy mode: which buttons, the player on the display, the style, Function is held; the part of each player, who plays with his fader down, and the last ready part */
+  v[22] = easy | (easy == E_YOU ? me : easyLast) << 4 | style << 8 | (easy && B[FUNC].down && (B[FUNC].used || now - B[FUNC].t >= blocks(.35f))) << 12; for (int c = 0; c < CH; c++) v[23] |= (int32_t)(part[c] << 4 * c | (awake[c] && fpos[c] < .04f) << (16 + c) | (uint32_t)pre[c] << (20 + 3 * c));   /* the easy mode: which buttons, the player on the display, the style, Function is held; the part of each player, who plays with his fader down, and the last ready part */
   for (int i = 0; i < 24; i++) m[i] = v[i];
   return m;
 }
