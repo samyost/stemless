@@ -219,6 +219,10 @@ function fit(R, list) {                      /* the chords of the list become mo
   const near = c => { let q = null, m = 1e9; for (const v of own) { const r = ((v / 12 | 0) + best.d) % 12, t = v % 12; if (r !== c.root) continue; const e = t === c.type ? 0 : FAMILY[t] === FAMILY[c.type] ? 1 : !FAMILY[t] || !FAMILY[c.type] ? 2 : 3; if (e < m) { m = e; q = { root: r, type: t }; } } return q && m < 3 ? q : c; };
   R.near = near; R.like = best.like; R.ch = best.row.map(near); R.chords = played(R); return best.d;
 }
+function where(R, t) {                       /* a moment of the recording, in seconds, as a place in the song, in sixteenth notes */
+  const { st, S } = R, f = t / R.slow * FPS; let a = 0, b = S - 1; if (f <= st[0]) return (f - st[0]) / (st[1] - st[0]) - R.phase - 16 * R.from; if (f >= st[b]) return b + (f - st[b]) / (st[b] - st[b - 1]) - R.phase - 16 * R.from;
+  while (b - a > 1) { const m = a + b >> 1; st[m] <= f ? a = m : b = m; } return a + (f - st[a]) / (st[b] - st[a]) - R.phase - 16 * R.from;
+}
 function chordText(R) {                      /* what the page heard, one line for each different part */
   const o = []; for (let b = R.from; b < R.to; b += 8) { const c = []; for (let h = 0; h < 16; h++) { const i = (b * 2 + h), on = i < R.ch.length && R.chords.act[i] > .28 * R.chords.mid; c.push(on ? name(R.ch[i]) : ''); } let n = 16; for (const p of [4, 8]) if (n === 16 && c.every((v, i) => v === c[i % p])) n = p; const l = c.slice(0, n).filter((v, i, a) => v && v !== a[i - 1]); if (l.length > 1 && l[0] === l.at(-1) && n === 16) l.length = l.length; const t = l.join(' '); if (t && !o.includes(t)) o.push(t); } return o.join('\n');
 }
@@ -245,6 +249,7 @@ async function analyze(x, wasm, N, tell = async () => {}, heard, side) {   /* he
   for (let p = 0; p < 16; p++) { const q = profile(D, F, start, p, S); let v = 0; for (let r = 0; r < 5; r++) { let m = 0; for (let k = 0; k < 16; k++) m += q[r * 16 + k] / 16; for (let k = 0; k < 16; k++) v += (q[r * 16 + k] - m) * N.phase[r * 16 + k]; } if (v > best[0]) best = [v, p]; }
   const phase = best[1], bars = Math.floor((S - phase) / 16), C = chords(N, F, phase, bars * 2), ch = harmony(C, bars * 2), bpm = 60 * FPS * (g.beats.length - 1) / (g.beats.at(-1) - g.beats[0]);
   const R = { x, N, slow, seconds: x.length / SR * slow, bpm: bpm / slow, one: g.one, st, S, phase, bars, D, F, bs, ml, C, ch, B, swing: Math.round(sw * 2000), bass: pick(bs, 0, S, 3, 45), way: habits(ml, 0, S) }; R.mel = pick(ml, 0, S, LOW, HIGH, { ...R.way, again: AGAIN });
+  if (L.V) { const { n, a, so } = L.V, on = new Float32Array(n), go = new Float32Array(2 * n); for (let t = 0; t < n; t++) on[t] = 1 - a[t * 46 + VK]; for (let t = 0; t < 2 * n; t++) for (let k = 0; k < VK; k++) if (so[t * VK + k] > go[t]) go[t] = so[t * VK + k]; R.ear = { on, go, fps: FPS / 4 / slow, seconds: R.seconds }; }   /* for the lyrics: how probable a singer is, and the start of a sung note, in the time of the recording */
   { let n = 0, v = 0; R.mel.forEach((q, i) => { if (q.p >= 0) { n++; v += Math.exp(ml.sounds[i * 89 + q.p - 21]); } }); R.sure = n ? v / n : 1; }   /* how sure the melody is, 0 to 1. It is low if somebody raps */
   R.chords = played(R);
   const busy = b => { let n = 0; for (let i = phase + b * 16; i < phase + b * 16 + 16; i++) n += (D.kick[i] > 0) + (D.snare[i] > 0) + (D.hat[i] > 0) * .5 + (R.bass[i]?.on ? 1 : 0) + (R.mel[i]?.on ? 1 : 0); return n + (R.chords.act[b * 2] > .4 * R.chords.mid ? 1 : 0) > 1.5; }; let a = 0, z = bars; while (a < z - 1 && !busy(a)) a++; while (z > a + 1 && !busy(z - 1)) z--; R.from = a; R.to = z; R.voices = voices(R); return R;
@@ -330,6 +335,6 @@ function song(R, opt = {}) {                 /* all of it, or only 8 bars from o
   const pack = q => [15 + numbers(q).length, 0, 0, 0, 0, ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => q.len[2 * i] | q.len[2 * i + 1] << 8), q.list[0].length | q.list[1].length << 8, q.list[2].length | q.list[3].length << 8, ...numbers(q)], q = parts[row[0]];
   return { p: P.flat(), g: [Math.min(180, Math.max(60, Math.round(R.bpm))), opt.swing ?? R.swing ?? 0, 200, 280, 0, 13, 0], r: [0, 0, 0, 0], s: [1, 2, 3, 4], m: [...q.len, ...q.list.map(l => l.length), ...numbers(q)], l: opt.bar === undefined ? [TAPE, n, ...row, ...parts.flatMap(pack)] : null, f: P.map(q => q[11] / 1000), parts: n, size, voices: V, row, plan: parts };
 }
-return { SR, HOP, FPS, NB, EDGE, spectrum, singer, tuning, stretch, sung, melody, swing, part, played, voices, fft, bands, onsets, tempo, tempos, beats, smooth, grid, peaks, caught, pulse, sixteenths, listen, nets, drums, slices, line, chords, follow, pick, pooled, habits, loop, harmony, chordOf, chordList, fit, chordText, profile, novelty, sig, analyze, song, beatOf, shape };
+return { SR, HOP, FPS, NB, EDGE, spectrum, singer, tuning, stretch, sung, melody, swing, part, played, voices, fft, bands, onsets, tempo, tempos, beats, smooth, grid, peaks, caught, pulse, sixteenths, listen, nets, drums, slices, line, chords, follow, pick, pooled, habits, loop, harmony, chordOf, chordList, fit, chordText, where, profile, novelty, sig, analyze, song, beatOf, shape };
 })();
 if (typeof module !== 'undefined') module.exports = Rec;

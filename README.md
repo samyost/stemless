@@ -88,6 +88,19 @@ Such a song is longer than others. It is a row of parts with 8 bars each, and a 
 
 In tests with made-up music, the page finds about 9 of 10 drum hits and chords, and 8 to 9 of 10 notes of the bass and the melody. Real recordings are harder. In four real songs with a singer, the page found 5 to 7 of 10 sung notes. If somebody raps, there is almost no melody, so most of these notes are wrong. The page tells you when the melody is not clear.
 
+### The lyrics
+
+The page can also show the lyrics of the recording. They take the place of the sentences above the SP-1, and they scroll as in a karaoke app. Each word lights up when it is sung. A button at the top of the page changes between the lyrics and the usual sentences.
+
+![The page on a phone. On the left, the lyrics are above the drawn SP-1, and the words that were sung are pink. On the right are the usual sentences](docs/lyrics.png)
+
+- The page reads the artist and the title in the sound file, and it asks [LRCLIB](https://lrclib.net) for the lyrics. LRCLIB is a free collection of lyrics on the internet. The page sends only these two names, and never the recording. You can turn this search off.
+- If the sound file has no names in it, write the artist and the title in the two fields under the song. You can also choose a lyrics file from your device.
+- Many lyrics have a time for each line, and the page moves them so that they fit your recording. The time of each word is an estimate. If all words come too early or too late, you can move them.
+- If your SP-1 is connected, the lyrics follow the real SP-1.
+
+The page keeps the lyrics of your last twelve songs in your browser. They do not go into a song file or into the SP-1.
+
 ### The easy mode
 
 Hold Function and Play together for 3 seconds. The side lights fill, and then you have a band of four players. They are the drums, the bass, the chords and the melody. All notes fit together, so you cannot play a wrong note. Your own song waits and does not change. Do the same again to go back to it.
@@ -118,7 +131,7 @@ The guide on the page has all details.
 | `core/styles.py` | The music of the easy mode, with its chords, beats and parts. It writes `core/styles.h` and the words on the page. |
 | `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/link.h` describes the USB protocol. |
 | `listen/` | The part of the page that listens to a recording: the note network of Basic Pitch in C, small networks for the drums, the bass, the chords, the singer and the melody, and the programs that trained them. |
-| `web/` | The page. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
+| `web/` | The page. `lyrics.js` finds the lyrics of a recording and the time of each word. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
 | `docs/` | The finished website. `site.sh` makes it, and `stemless-sp1.html`, which is the same in one file. |
 | `test/` | Tests of the core, of the page, and of the firmware file on a simulated SP-1 (`test/device/sim`, with Renode 1.16.1). |
 

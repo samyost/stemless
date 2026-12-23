@@ -80,6 +80,15 @@ with sync_playwright() as pw:
         ok('a song from a recording goes to the SP-1', plain() == made + 'It is on your SP-1 now, so push Play there.', said()); wait(300); own = keys_(); ok('the SP-1 has its sounds', own[:2] == ['Drums', 'Bass'], own)
         if icon() != 'stop': d.tap('PLAY')
         wait(700); ok('the page shows the part', say() == 'You hear part 1 of 3.', say()); d.tap('RUP', hold=.05, after=.06); d.tap('RUP', hold=.05, after=.06); wait(300); ok('two fast pushes: the next part', say() == 'The next bar starts part 2.', say()); wait(2300); ok('part 2', say() == 'You hear part 2 of 3.', say()); p.screenshot(path='/tmp/l10.png')
+        # lyrics from a file: they follow the real SP-1. Each part has four rows
+        bar = 240 / 122; open('/tmp/rows.lrc', 'w').write('\n'.join(f'[00:{.35 + (8 * n + 2 * k) * bar:05.2f}]Part {"one two three".split()[n]} and row {"one two three four".split()[k]}' for n in range(3) for k in range(4))); p.locator('#lyrIn').set_input_files('/tmp/rows.lrc'); wait(300); now = lambda: T('#sing .now') if p.locator('#sing').is_visible() else ''; ok('lyrics from a file', T('#lyrSaid').startswith('Your file has the lyrics in it.') and now().startswith('Part two and row'), (T('#lyrSaid'), now()))
+        def reach(t, most=40):
+            t0 = d.t
+            while now() != t and d.t - t0 < most: wait(30)
+            return now() == t
+        ok('they go on with the next part', reach('Part three and row one'), now()); t0 = d.t; ok('the second row comes after two bars', reach('Part three and row two') and abs(d.t - t0 - 2 * bar) < .5, (now(), d.t - t0, 2 * bar)); d.tap('RDN', hold=.05, after=.06); d.tap('RDN', hold=.05, after=.06); ok('the part before', reach('Part two and row one', 4), now()); p.screenshot(path='/tmp/l11.png')
+        d.press('T3'); wait(500); ok('a held button of the SP-1 shows the sentence', not now() and say().startswith('Now you change'), (now(), say())); d.release('T3'); wait(200); ok('and then the lyrics', now().startswith('Part two'), now())
+        p.locator('#uGo').click(); wait(500); p.locator('#uGo').click(); wait(900); ok('a page that comes in the middle waits', p.locator('#lyr').is_visible() and not now(), now()); ok('until the next part', reach('Part three and row one'), now()); p.locator('#lyr').click(); wait(200); p.locator('#uSongs summary').click()
         d.tap('FUNC'); wait(150); d.press('T2'); t0 = d.t; heard = ''
         while d.t - t0 < 2.5 and 'You saved' not in heard: wait(40); heard = say()
         d.release('T2'); wait(900); ok('saved on the SP-1 as song 2', heard == 'You saved song 2.' and '2' in T('#uList') + p.locator('#uList').text_content(), (heard, p.locator('#uList').text_content())); mine = p.evaluate("window.stemless.mine().l"); p.locator('[data-u=get]').click(); wait(200)
