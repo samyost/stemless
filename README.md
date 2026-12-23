@@ -6,9 +6,9 @@ You have four sounds that play together. Each sound plays notes or chords in a r
 
 There is also an [easy mode](#the-easy-mode). In the easy mode, you lead a band of four players. The band plays dark synth-pop, industrial music, techno or trip-hop. You can also play one of the four players yourself.
 
-**[You can play Stemless in your browser](https://samyost.github.io/stemless/)**, and you do not need an SP-1 for that. The same page loads the firmware into an SP-1, and it shows live what you do on the SP-1.
+**[You can play Stemless in your browser](https://samyost.github.io/stemless/)**, and you do not need an SP-1 for that. The page draws the SP-1 with larger buttons, and the notes fall into its faders. The same page loads the firmware into an SP-1, and it shows live what you do on the SP-1.
 
-![The page on a computer. On the left is the drawn SP-1 with its display, four faders and buttons. On the right is the box for a real SP-1](docs/picture.png)
+![The page on a computer. On the left is the drawn SP-1. Above its four faders is a display, and the notes fall into the faders. On the right is the box for a real SP-1](docs/picture.png)
 
 > This is an early version. It runs on a real SP-1, but only one person has tested it until now (December 2026). It also passes the tests on a simulated SP-1 chip in `test/device`.
 >
@@ -45,6 +45,14 @@ What a control does depends on the button that you hold. If you hold no button, 
 | Function | A push opens the four songs. From there, you can also tap a rhythm, tap drums and record. | It changes between full chords, an arpeggio and random notes. | |
 | Play | It starts and stops the song. | | The four sounds play in turn, or together again. |
 
+### What the page shows
+
+The page draws the SP-1. The buttons on its edges are larger than the real ones, so they are easy to push. Above the faders is a display, and a real SP-1 does not have one.
+
+The notes fall into the faders of their own sounds, so you see what comes next. Tap the display to see one full bar with a line that moves over it. Tap it again, and the notes fall.
+
+If your SP-1 is connected, the page cannot know what comes next. The notes then rise from the faders after you hear them.
+
 ### A sound can repeat what you do
 
 1. Push a track button two times, fast, and hold it the second time. Its light blinks.
@@ -78,7 +86,7 @@ The page can make a song from a recording, for example an MP3 file. Use music th
 
 Such a song is longer than others. It is a row of parts with 8 bars each, and a verse or a chorus can come back. Push the rocker two times, fast, to go to the next part or to the part before it. You can change everything as in other songs, and you can save it as one of the four songs.
 
-In tests with made-up music, the page finds about 9 of 10 drum hits, bass notes and chords. It finds about 8 of 10 notes of a melody, and 7 of 10 if somebody sings. Real recordings are harder.
+In tests with made-up music, the page finds about 9 of 10 drum hits, bass notes and chords. It finds about 8 of 10 notes of a melody, and 9 of 10 if somebody sings. Real recordings are harder. In a real song with a singer, the page found about half of the sung notes.
 
 ### The easy mode
 
@@ -109,7 +117,7 @@ The guide on the page has all details.
 | `core/core.c` | The synth, the sequencer, the controls and the song memory. One C file without other libraries. The browser runs the same file as WebAssembly. |
 | `core/styles.py` | The music of the easy mode, with its chords, beats and parts. It writes `core/styles.h` and the words on the page. |
 | `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/link.h` describes the USB protocol. |
-| `listen/` | The part of the page that listens to a recording: the note network of Basic Pitch in C, small networks for the drums, the bass, the chords and the melody, and the programs that trained them. |
+| `listen/` | The part of the page that listens to a recording: the note network of Basic Pitch in C, small networks for the drums, the bass, the chords, the singer and the melody, and the programs that trained them. |
 | `web/` | The page. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
 | `docs/` | The finished website. `site.sh` makes it, and `stemless-sp1.html`, which is the same in one file. |
 | `test/` | Tests of the core, of the page, and of the firmware file on a simulated SP-1 (`test/device/sim`, with Renode 1.16.1). |

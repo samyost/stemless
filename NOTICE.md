@@ -41,7 +41,7 @@ The part of the page that listens to a recording uses this:
 
 `listen/weights.h` has the numbers of its network, rounded to 16 bits. `listen/notes.c` runs the network and is a new program in C. Both are also inside `web/listen.js`, `docs/listen.js` and `stemless-sp1.html`.
 
-The other networks, in `listen/nets.js`, learned from music that the programs in `listen/train` made up. These programs used the sound fonts FluidR3 GM and TimGM6mb, the voice of eSpeak NG, and the WORLD vocoder. No sound from them is in this project.
+The other networks, in `listen/nets.js`, learned from music that the programs in `listen/train` made up. These programs used the sound fonts FluidR3 GM, TimGM6mb and MuseScore General, the voices of eSpeak NG, Flite and SVOX Pico, the singing engine Sinsy with the voice of the Nagoya Institute of Technology (CC BY 3.0), two recordings of singers from [Vocadito](https://zenodo.org/record/5578807) (CC BY 4.0), and the WORLD vocoder. No sound from them is in this project.
 
 The file `stemless-sp1.bin` also contains:
 

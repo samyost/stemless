@@ -9,16 +9,19 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..850&display=swap">
 <style>
 /* four channel colours lead; all other parts are ink on the ground colour.
-   One rule for the words: the display says in a full sentence what is true now, and below it what is possible next. A control has only its name.
+   The page is a drawn SP-1. The buttons on its edges are larger than the real ones, so that a finger finds them, and the free space above the faders is the display.
+   One rule for the words: the sentence at the top says what is true now, and the small text says what is possible next. A control has only its name.
    One rule for the colour of the display: dark = the music plays, a colour = this one is in your hands, grey = the full song. Function has the colour of the display that it gives */
-:root{color-scheme:light;--ground:#fff;--ink:#17141c;--soft:#e0dbe3;--key:#17141c;--c0:#ff5b3d;--c1:#58a6ff;--c2:#ffc72e;--c3:#ff9fd0;--cf:#c9c3cc;--dark:#17141c;
-  --show:clamp(256px,35.5vh,300px);--side:20px;--l1:23px;--l2:46px;--s:17px;--sl:25px;--pic:62px;--edge:12px;--rock:46px;--right:58px;--g:10px;--lg:6px;--vol:44px;--head:18px;--pad:82px;--led:18px;--foot:122px;--name:15px;--fine:75%;--nav:42px;--safe:14px}
-@media (max-width:379px),(max-height:679px){:root{--show:clamp(222px,36vh,234px);--side:16px;--l1:21px;--l2:40px;--s:16px;--sl:23px;--pic:42px;--edge:10px;--rock:44px;--right:54px;--g:8px;--lg:5px;--vol:40px;--head:17px;--pad:70px;--foot:106px;--fine:70%;--nav:40px;--safe:12px}}
-@media (max-height:599px){:root{--show:184px;--pic:0px;--pad:56px;--foot:88px;--vol:36px;--safe:8px}}
-@media (max-width:339px){:root{--l1:19px;--l2:35px;--s:14.5px;--sl:20px;--name:13px;--edge:7px;--rock:40px;--right:50px;--g:6px;--lg:4px}}
-@media (min-width:900px) and (min-height:760px){:root{--show:300px;--side:24px;--l1:27px;--l2:58px;--s:18px;--sl:27px;--pic:74px;--edge:16px;--rock:58px;--right:72px;--g:14px;--lg:8px;--pad:92px;--foot:134px;--name:17px}}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--ground:#141216;--ink:#f6f3f7;--soft:#2a262e;--key:#3d3744}}
-:root[data-theme=dark]{color-scheme:dark;--ground:#141216;--ink:#f6f3f7;--soft:#2a262e;--key:#3d3744}
+:root{color-scheme:light;--ground:#fff;--ink:#17141c;--soft:#e0dbe3;--c0:#ff5b3d;--c1:#58a6ff;--c2:#ffc72e;--c3:#ff9fd0;--cf:#c9c3cc;--dark:#17141c;
+  --case:#17141c;--tab:#ddd7e1;--tabt:#17141c;--dim:#453e50;   /* the body, the buttons on its edges, and a light that is off */
+  --show:194px;--side:20px;--l1:22px;--l2:45px;--s:17px;--sl:25px;--nav:46px;
+  --out:6px;--rock:44px;--right:56px;--vol:38px;--face:clamp(104px,25.5vh,232px);--rad:30px;--in:9px;--lg:6px;--drop:28px;--rkh:196px;--play:88px;--strip:22px;--dot:11px;--lamp:26px;--led:13px;--pad:80px;--name:15px;--fine:75%;--safe:10px}
+@media (max-width:379px),(max-height:679px){:root{--show:172px;--side:16px;--l1:20px;--l2:39px;--s:16px;--sl:23px;--nav:42px;--out:4px;--rock:42px;--right:53px;--vol:34px;--face:clamp(84px,24vh,170px);--rad:26px;--in:8px;--lg:5px;--drop:26px;--rkh:150px;--play:72px;--lamp:23px;--pad:68px;--fine:70%;--safe:8px}}
+@media (max-height:599px){:root{--show:152px;--l1:18px;--l2:32px;--s:15px;--sl:21px;--nav:38px;--vol:32px;--face:clamp(64px,19vh,110px);--drop:22px;--rkh:112px;--play:56px;--lamp:19px;--led:11px;--pad:54px;--safe:6px}}
+@media (max-width:339px){:root{--l1:19px;--l2:35px;--s:14.5px;--sl:20px;--name:13px;--out:3px;--rock:40px;--right:50px;--in:6px;--lg:4px}}
+@media (min-width:900px) and (min-height:760px){:root{--show:222px;--side:26px;--l1:26px;--l2:56px;--s:18px;--sl:27px;--nav:54px;--out:16px;--rock:54px;--right:70px;--vol:42px;--rad:34px;--in:11px;--lg:8px;--drop:32px;--strip:26px;--dot:12px;--led:14px;--pad:88px;--name:17px}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--ground:#141216;--ink:#f6f3f7;--soft:#2a262e;--case:#302b36;--tab:#5a5263;--tabt:#fff;--dim:#57505f}}
+:root[data-theme=dark]{color-scheme:dark;--ground:#141216;--ink:#f6f3f7;--soft:#2a262e;--case:#302b36;--tab:#5a5263;--tabt:#fff;--dim:#57505f}
 *{box-sizing:border-box;min-width:0;min-height:0}
 html,body{height:100%}
 body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.45 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
@@ -28,63 +31,69 @@ button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cu
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #rig{height:100%;min-height:480px;display:grid;grid-template-rows:var(--show) minmax(0,1fr)}
 
-/* ---------- the display ---------- */
-#show{--d:var(--dark);--t:#fff;background:var(--d);color:var(--t);padding:0 var(--side) 14px;display:grid;grid-template-rows:var(--nav) auto auto minmax(0,1fr) var(--pic);overflow:hidden;transition:background-color .12s}
+/* ---------- the sentence ---------- */
+#show{padding:0 var(--side);display:grid;grid-template-rows:var(--nav) auto auto minmax(0,1fr);overflow:hidden}
 #show nav{display:flex;justify-content:space-between;align-items:center;margin:0 -10px}
-#show nav button{height:30px;padding:0 10px;font-size:15px;font-weight:550;font-stretch:88%;border-radius:9px;background:color-mix(in srgb,var(--t) 13%,transparent);position:relative;white-space:nowrap}
+#show nav button{height:32px;padding:0 11px;font-size:15px;font-weight:600;font-stretch:88%;border-radius:10px;background:var(--soft);position:relative;white-space:nowrap}
 #show nav button::after{content:"";position:absolute;inset:-7px -8px}
-#show nav button:focus-visible{outline-color:var(--t)}
-#say{margin:3px 0 0;font-weight:400}
+#say{margin:0;font-weight:400}
 #say span{display:block;font-size:var(--l1);line-height:1.18;font-weight:450;letter-spacing:-.005em;white-space:nowrap}
-#say b{display:block;margin-top:2px;font-size:var(--l2);line-height:calc(var(--l2)*1.13);height:calc(var(--l2)*1.13);white-space:nowrap}
-#heavy{font-style:normal;display:inline-block;line-height:0;font-weight:800;letter-spacing:-.028em;margin-left:-.03em;color:var(--hue,inherit)}
-#small{margin:4px 0 0;font-size:var(--s);line-height:var(--sl);font-weight:450}#small span{display:inline-block}
-/* a control in a sentence looks like the control on the SP-1: the same colour, the same name */
-#small kbd{font:inherit;font-size:15px;line-height:1;font-weight:700;font-stretch:78%;display:inline-grid;place-items:center;height:21px;min-width:22px;padding:0 6px;border-radius:6px;background:var(--k,#17141c);color:var(--kt,#fff);box-shadow:0 0 0 2px var(--kr,transparent);margin:0 2px;vertical-align:.02em;white-space:nowrap}
+#say b{display:block;margin-top:1px;font-size:var(--l2);line-height:calc(var(--l2)*1.13);height:calc(var(--l2)*1.13);white-space:nowrap}
+#heavy{font-style:normal;display:inline-block;line-height:0;font-weight:800;letter-spacing:-.028em;margin-left:-.03em}
+/* one sound, or one that is in your hands: its name has its colour, as a marker pen does it */
+#heavy.pen{color:#17141c;background:linear-gradient(var(--hue),var(--hue)) no-repeat 0 50%/100% .98em;padding:.56em .13em;margin:-.56em 0 -.56em -.06em;border-radius:.16em}
+#small{margin:5px 0 0;font-size:var(--s);line-height:var(--sl);font-weight:450}#small span{display:inline-block}
+/* a control in a sentence looks like the control on the drawn SP-1: the same colour, the same name */
+#small kbd{font:inherit;font-size:15px;line-height:1;font-weight:700;font-stretch:78%;display:inline-grid;place-items:center;height:21px;min-width:22px;padding:0 6px;border-radius:6px;background:var(--k,#17141c);color:var(--kt,#fff);box-shadow:inset 0 0 0 2px var(--kr,transparent);margin:0 2px;vertical-align:.02em;white-space:nowrap}
 #small kbd svg{height:11px;width:auto;fill:currentColor;display:block}
-#roll{grid-row:5;display:block;width:100%;height:var(--pic)}
 #see{display:none}.blind #see{display:block}.blind #easy,.blind #roll{display:none}
 
-/* ---------- the drawn SP-1 ---------- */
-#dev{padding:10px var(--edge) var(--safe);display:grid;grid-template:var(--vol) var(--head) minmax(0,1fr)/var(--rock) minmax(0,1fr) var(--right);column-gap:var(--g);row-gap:5px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+/* ---------- the drawn SP-1. A part of each button on an edge is behind the body ---------- */
+#dev{padding:0 var(--out) var(--safe);display:grid;grid-template:var(--vol) minmax(0,1fr)/var(--rock) minmax(0,1fr) var(--right);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #dev button,#dev .slot{touch-action:none;-webkit-tap-highlight-color:transparent}
-.key{background:var(--key);color:#fff;border-radius:12px;display:grid;place-items:center;align-content:center;font-weight:700;font-size:var(--name);line-height:1.05;font-stretch:var(--fine);text-align:center;transition:background-color .1s}
+.key{background:var(--tab);color:var(--tabt);display:grid;place-items:center;align-content:center;font-weight:700;font-size:var(--name);line-height:1.05;font-stretch:var(--fine);text-align:center;transition:background-color .1s}
 .key svg{width:20px;height:20px;fill:currentColor;display:block}
-.key.soft{background:var(--soft);color:var(--ink)}
-.key.down{transform:translateY(2px);filter:brightness(1.35)}.key.soft.down{filter:brightness(.88)}
-.key.idle{opacity:.26}
-.vol{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:18px}
-.vol .key{width:64px;height:var(--vol);border-radius:22px}
-#mid{width:78px;text-align:center}#mid i{display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ink) calc(var(--v,0)*100%),color-mix(in srgb,var(--ink) 18%,transparent) 0)}#mid.on i,#mid:not(.on) .head{display:none}
-.head{font-size:var(--name);line-height:var(--head);font-weight:650;font-stretch:var(--fine);white-space:nowrap;display:flex;justify-content:center}
+.key.down{filter:brightness(.86)}
+.key.idle{opacity:.3}
+.head{font-size:var(--name);line-height:18px;font-weight:650;font-stretch:var(--fine);white-space:nowrap;display:flex;justify-content:center}
+.vol{grid-area:1/2;display:flex;justify-content:center;gap:var(--lg)}
+.vol .key{width:clamp(56px,29%,104px);height:calc(var(--vol) + 8px);padding-bottom:8px;border-radius:var(--vol) var(--vol) 0 0}
+#mid{width:72px;height:var(--vol);display:grid;align-items:center;text-align:center}#mid i{display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ink) calc(var(--v,0)*100%),color-mix(in srgb,var(--ink) 18%,transparent) 0)}#mid.on i,#mid:not(.on) .head{display:none}
+.rock{grid-area:2/1;position:relative;margin:var(--drop) -8px 0 0;height:min(var(--rkh),52%);display:grid;grid-template-rows:1fr 1fr;gap:3px}.rock .key{gap:9px;font-weight:650;padding-right:8px}.rock small{font-size:inherit;width:min-content}.rock small:empty{display:none}
+.rock .key:first-of-type{border-radius:18px 0 0 3px}.rock .key:last-of-type{border-radius:3px 0 0 18px}
+#hr{position:absolute;left:-4px;right:6px;bottom:calc(100% + 3px)}
+.right{grid-area:2/3;margin-left:-8px;display:grid;grid-template-rows:var(--drop) var(--play) minmax(0,1fr) 24px var(--pad);padding-bottom:var(--in)}
+.right .key{border-radius:0 18px 18px 0;padding-left:8px}
+#hp,#hf{align-self:end;padding:0 0 3px 6px}
+.leds{align-self:center;width:calc(var(--strip) + 8px);height:min(168px,100% - 12px);padding:6px 0 6px 8px;border-radius:0 calc(var(--strip)/2) calc(var(--strip)/2) 0;background:color-mix(in srgb,var(--case) 88%,#fff);display:flex;flex-direction:column-reverse;justify-content:space-around;align-items:center}
+.leds i{width:var(--dot);height:var(--dot);border-radius:50%;background:color-mix(in srgb,#fff calc(var(--v,0)*100%),var(--dim))}
+[data-b="5"]{font-stretch:calc(var(--fine) - 9%);background:var(--door,var(--tab));color:var(--doort,var(--tabt))}
+.key.held{box-shadow:inset 0 0 0 3px var(--dark)}
+#body{grid-area:2/2;position:relative;z-index:1;background:var(--case);border-radius:var(--rad);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 14px 22px -16px rgba(23,20,28,.6)}
+#face{--d:var(--case);--t:#fff;position:relative;flex:none;height:var(--face);background:var(--d);color:var(--t);transition:background-color .12s}
+#roll{position:absolute;inset:0;width:100%;height:100%;display:block}
+#swap{position:absolute;inset:0;width:100%}#swap:focus-visible{outline:3px solid var(--t);outline-offset:-6px;border-radius:var(--rad)}
+.heads{position:absolute;left:var(--in);right:var(--in);bottom:3px;pointer-events:none}
 .heads,#lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--lg)}
-.rock{display:grid;grid-template-rows:1fr 1fr;gap:3px}.rock .key{gap:9px;font-weight:650}.rock small{font-size:inherit;width:min-content}.rock small:empty{display:none}
-.rock .key:first-child{border-radius:14px 14px 4px 4px}.rock .key:last-child{border-radius:4px 4px 14px 14px}
-#lanes{position:relative}
-.lane{--c:var(--c0);display:grid;grid-template-rows:minmax(0,1fr) var(--foot)}
-.slot{position:relative;background:color-mix(in srgb,var(--c) 32%,var(--ground));border-radius:16px 16px 0 0;overflow:hidden;cursor:grab;transition:background-color .12s}
-.slot:focus-visible{outline-offset:-3px}
+#lanes{position:relative;flex:1;padding:6px var(--in) var(--in)}
+.lane{--c:var(--c0);--o:var(--c0);display:grid;grid-template-rows:minmax(0,1fr) calc(var(--lamp) + var(--pad))}
+.slot{position:relative;background:color-mix(in srgb,var(--c) 30%,var(--case));border-radius:14px;overflow:hidden;cursor:grab;transition:background-color .12s}
+.slot:focus-visible{outline-color:#fff;outline-offset:-4px}
 .fill{position:absolute;inset:auto 0 0;height:calc(var(--q,var(--p))*(100% - 28px) + 14px);background:var(--c);transition:background-color .12s}
-.fill.at{border-top:3px solid var(--dark)}   /* the value, when the fader is at another place */
-.cap{position:absolute;left:5px;right:5px;height:28px;bottom:calc(var(--p)*(100% - 28px));background:var(--dark);border-radius:8px}
-.cap::after{content:"";position:absolute;inset:12.5px 18%;border-radius:2px;background:#fff}
-.foot{display:grid;grid-template-rows:1fr var(--pad);justify-items:center;padding:0 3px 3px;background:var(--c);border-radius:0 0 16px 16px;margin-top:-1px;position:relative;transition:background-color .12s}
-.led,.leds i{width:var(--led);height:var(--led);border-radius:50%;border:2px solid var(--dark);background:color-mix(in srgb,#fff calc(var(--v,0)*100%),var(--dark));align-self:center;display:block}
-.leds i{border-color:var(--key);background:color-mix(in srgb,#fff calc(var(--v,0)*100%),var(--key))}
-.trk{width:100%;border-radius:13px;background:var(--dark);position:relative}
-.trk::after{content:"";position:absolute;inset:calc(var(--pad) - var(--foot)) calc(var(--lg)/-2 - 3px) calc(-1*var(--safe))}   /* the finger can miss a little */
-.trk.white,.trk.held,.key.held{background:#fff;color:#17141c}.trk.held,.key.held{box-shadow:inset 0 0 0 3px var(--dark)}.trk.white.down{background:var(--dark);color:#fff;filter:none}.trk.held.down,.key.held.down{filter:none}
-.trk.gone{visibility:hidden}.trk.empty{background:none;color:#17141c;box-shadow:inset 0 0 0 2px #17141c}
-.off .slot{background:color-mix(in srgb,var(--c) 16%,var(--ground))}.off .fill,.off .foot{background:color-mix(in srgb,var(--c) 42%,var(--ground))}
-/* you play: the four buttons are one keyboard, apart from the faders */
-.board .slot{border-radius:16px;margin-bottom:8px}.board #lanes::before{content:"";position:absolute;inset:auto 0 0;height:var(--foot);background:var(--mine);border-radius:18px}
-.board .foot{padding:0 0 4px;background:none!important;margin:0;transform:translateX(calc((1.5 - var(--i))*(var(--lg)/4 + 1px)))}
-.board .trk{width:calc(100% + var(--lg)*.75 - 5px);border-radius:12px;font-size:calc(var(--name) + 8px);font-stretch:80%;font-weight:750;letter-spacing:-.02em}
+.fill.at{border-top:3px solid #fff}   /* the value, when the fader is at another place */
+.cap{position:absolute;left:5px;right:5px;height:28px;bottom:calc(var(--p)*(100% - 28px));background:#fff;border-radius:9px;box-shadow:0 3px 0 rgba(23,20,28,.28)}
+.cap::after{content:"";position:absolute;inset:12.5px 20%;border-radius:2px;background:var(--dark)}
+.foot{display:grid;grid-template-rows:var(--lamp) var(--pad);justify-items:center;position:relative}
+.led{width:var(--led);height:var(--led);border-radius:50%;background:color-mix(in srgb,#fff calc(var(--v,0)*100%),var(--dim));align-self:center;display:block}
+.trk{width:100%;border-radius:15px;background:var(--o);color:#17141c;position:relative}
+.trk::after{content:"";position:absolute;inset:calc(-1*var(--lamp)) calc(var(--lg)/-2) calc(-1*var(--in))}   /* the finger can miss a little */
+.trk.white,.trk.held{background:#fff}.trk.held{box-shadow:inset 0 0 0 3px var(--c)}.trk.white.down{background:var(--dim);color:#fff;filter:none}.trk.held.down{filter:none}
+.trk.gone,.wait .trk.black,.off .trk.black{background:color-mix(in srgb,var(--o) 40%,var(--case));color:#fff}.trk.empty{background:none;color:#fff;box-shadow:inset 0 0 0 2px var(--o)}
+.off .slot{background:color-mix(in srgb,var(--c) 18%,var(--case))}.off .fill{background:color-mix(in srgb,var(--c) 44%,var(--case))}
+/* you play: the four buttons are one keyboard */
+.board #lanes::before{content:"";position:absolute;inset:auto 0 0;height:calc(var(--pad) + 2*var(--in));background:var(--mine)}
+.board .trk{border-radius:12px;font-size:calc(var(--name) + 8px);font-stretch:80%;font-weight:750;letter-spacing:-.02em}
 .board.words .trk{font-size:calc(var(--name) + 1px);font-stretch:78%;letter-spacing:0}
-.right{display:grid;grid-template-rows:var(--pad) minmax(0,1fr) calc(var(--pad) + 3px);position:relative}
-.leds{display:flex;flex-direction:column-reverse;justify-content:space-evenly;align-items:center;padding:6px 0}.right.word .leds{padding-bottom:26px}
-#hf{position:absolute;left:-6px;right:-6px;bottom:calc(var(--pad) + 8px)}
-[data-b="5"]{font-stretch:calc(var(--fine) - 6%);background:var(--door,var(--key));color:var(--doort,#fff)}
 .blind .head,.blind .rock small{visibility:hidden}
 
 .plain{--name:12px}.plain .key,.plain .head{letter-spacing:-.03em}
@@ -110,52 +119,55 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
 #guide .bar{height:14px;border-radius:7px;background:var(--soft);overflow:hidden;margin:0 0 8px;max-width:480px}#guide .bar i{display:block;height:100%;width:calc(var(--done,0)*100%);background:var(--ink)}
 .easy #guide>:not(header):not(#simple):not(#sp1),body:not(.easy) #simple{display:none}
 
-/* ---------- a computer: the guide stays beside the SP-1. A phone on its side: the display stays beside it ---------- */
+/* ---------- a computer: the guide stays beside the SP-1. A phone on its side: the sentence stays beside it ---------- */
 @media (min-width:900px) and (min-height:540px){
-  body{display:grid;grid-template:minmax(480px,100%)/minmax(400px,600px) minmax(340px,1fr)}
+  body{display:grid;grid-template:minmax(480px,100%)/minmax(400px,560px) minmax(340px,1fr)}
   #guide{position:static;visibility:visible;transform:none;opacity:1;padding:8px clamp(24px,4vw,56px) 40px;height:100%}
   #close,#open{display:none}
 }
 @media (max-height:539px) and (min-width:600px){
-  :root{--pic:112px;--pad:52px;--foot:80px;--vol:36px;--safe:8px;--fine:70%}
+  :root{--face:clamp(60px,24vh,112px);--pad:50px;--lamp:18px;--vol:32px;--drop:20px;--rkh:120px;--play:56px;--safe:6px;--fine:70%}
   #rig{min-height:300px;grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1.15fr)}
 }
 </style>
 </head>
 <body>
 <main id="rig">
-<section id="show" aria-label="This is the display. The real SP-1 does not have one.">
-  <nav><button type="button" id="easy">Easy mode</button><button type="button" id="see">Show the display</button><button type="button" id="open" aria-expanded="false" aria-controls="guide">Guide</button></nav>
+<section id="show" aria-label="What is true now, and what you can do next">
+  <nav><button type="button" id="easy">Easy mode</button><button type="button" id="see">Show the notes and the names</button><button type="button" id="open" aria-expanded="false" aria-controls="guide">Guide</button></nav>
   <p id="say" aria-live="polite"><span id="light">This is</span> <b><em id="heavy">your song.</em></b></p>
   <p id="small"></p>
-  <canvas id="roll" aria-hidden="true"></canvas>
 </section>
-<section id="dev" aria-label="Controls of the SP-1">
+<section id="dev" aria-label="The drawn SP-1">
   <div class="vol">
-    <button type="button" class="key soft" data-b="6" aria-label="Minus button"><svg viewBox="0 0 20 20"><path id="pm" d="M3 8.5h14v3H3z"/></svg></button>
+    <button type="button" class="key" data-b="6" aria-label="Minus button"><svg viewBox="0 0 20 20"><path id="pm" d="M3 8.5h14v3H3z"/></svg></button>
     <span id="mid"><i></i><span class="head"></span></span>
-    <button type="button" class="key soft" data-b="7" aria-label="Plus button"><svg viewBox="0 0 20 20"><path id="pp" d="M3 8.5h5.5V3h3v5.5H17v3h-5.5V17h-3v-5.5H3z"/></svg></button>
+    <button type="button" class="key" data-b="7" aria-label="Plus button"><svg viewBox="0 0 20 20"><path id="pp" d="M3 8.5h5.5V3h3v5.5H17v3h-5.5V17h-3v-5.5H3z"/></svg></button>
   </div>
-  <span class="head" id="hr"></span><div class="heads"><span class="head"></span><span class="head"></span><span class="head"></span><span class="head"></span></div><span class="head" id="hp"></span>
   <div class="rock">
-    <button type="button" class="key soft" data-b="9" aria-label="Rocker, up"><svg viewBox="0 0 20 20"><path d="M10 4l8 11H2z"/></svg><small></small></button>
-    <button type="button" class="key soft" data-b="8" aria-label="Rocker, down"><small></small><svg viewBox="0 0 20 20"><path d="M10 16L2 5h16z"/></svg></button>
+    <span class="head" id="hr"></span>
+    <button type="button" class="key" data-b="9" aria-label="Rocker, up"><svg viewBox="0 0 20 20"><path d="M10 4l8 11H2z"/></svg><small></small></button>
+    <button type="button" class="key" data-b="8" aria-label="Rocker, down"><small></small><svg viewBox="0 0 20 20"><path d="M10 16L2 5h16z"/></svg></button>
   </div>
-  <div id="lanes"></div>
   <div class="right">
+    <span class="head" id="hp"></span>
     <button type="button" class="key" data-b="4" aria-label="Play button"><svg viewBox="0 0 20 20"><path id="pi" d="M4 2l14 8-14 8z"/></svg></button>
     <div class="leds" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <span class="head" id="hf"></span>
     <button type="button" class="key" data-b="5" aria-label="Function button">Function</button>
   </div>
+  <div id="body">
+    <div id="face"><canvas id="roll" aria-hidden="true"></canvas><button type="button" id="swap" aria-label="Change the picture of the notes"></button><div class="heads"><span class="head"></span><span class="head"></span><span class="head"></span><span class="head"></span></div></div>
+    <div id="lanes"></div>
+  </div>
 </section>
 </main>
 
 <aside id="guide" aria-label="Guide">
-  <header><h1>Stemless, test version 10</h1><button type="button" class="act" id="close">Close</button></header>
+  <header><h1>Stemless, test version 11</h1><button type="button" class="act" id="close">Close</button></header>
   <section id="simple">
     <h2>You have a band of four players</h2>
-    <p>The four players are the drums, the bass, the chords and the melody. You can do two things with them. You can lead the band, or you can play one of the four yourself. Push Function to change between the two.</p>
+    <p>The four players are the drums, the bass, the chords and the melody. The display above the faders shows their notes. You can do two things with the players. You can lead the band, or you can play one of the four yourself. Push Function to change between the two.</p>
     <h2>When the display is dark, you lead the band</h2>
     <p>The four buttons are your four players. Push one of them, and its player gets a new part. Each player has six parts in each kind of music. Push the same button again to hear the next one.</p>
     <h2>When the display has a color, you play yourself</h2>
@@ -176,8 +188,11 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
     <p>A real SP-1 has no display, so look at the four side lights. When you lead the band, one light runs with the beat. When you play yourself, three lights are on, and the dark one runs with the beat.</p>
   </section>
   <p>Stemless makes the SP-1 a synth with four sounds that play together. A sound plays notes or chords in a rhythm, or it plays drums. The SP-1 makes all of this itself, without recordings. On this page, you can play it without an SP-1.</p>
+  <h2>This page draws the SP-1 for you</h2>
+  <p>The buttons on the edges are larger here than on the real SP-1, so they are easy to push. Above the faders is a display, and the real SP-1 does not have one.</p>
+  <p>The display shows the notes of your song. They fall into the faders of their own sounds, so you see what comes next. Tap the display to see a full bar with a line that moves over it. Tap it again, and the notes fall.</p>
   <h2>There is also an easy mode</h2>
-  <p>In the easy mode, you have a band of four players. The band plays dark synth-pop, industrial music, techno or trip-hop. You lead the band, or you play one of the four players yourself. To start it, push Easy mode at the top of the display. You can also hold Function and Play together for 3 seconds. The easy mode does not change your own song.</p>
+  <p>In the easy mode, you have a band of four players. The band plays dark synth-pop, industrial music, techno or trip-hop. You lead the band, or you play one of the four players yourself. To start it, push Easy mode at the top of the page. You can also hold Function and Play together for 3 seconds. The easy mode does not change your own song.</p>
   <h2>You can make a song from a recording</h2>
   <p>Choose a recording, for example an MP3 file. The page finds its beat, its drums, its bass, its chords and its melody. From these, it makes a song that Stemless plays with its own sounds. If somebody sings, the voice becomes a melody without words.</p>
   <p>Your recording stays on this device. Use music that you made yourself, or music that you are allowed to use.</p>
@@ -266,7 +281,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
   <h2>You often hold a button and move a fader</h2>
   <p id="how">Use one thumb for the button and the other thumb for the fader. If you have only one hand free, slide your finger up while you hold the button. The button then stays down until you push it again.</p>
   <p>You can also choose that every track button and Function stay down after one push. To open the songs then, push Function two times.</p>
-  <div class="pick"><button type="button" id="lock" aria-pressed="false">The buttons stay down</button><button type="button" id="blind" aria-pressed="false">Hide the display, as on the real SP-1</button></div>
+  <div class="pick"><button type="button" id="lock" aria-pressed="false">The buttons stay down</button><button type="button" id="blind" aria-pressed="false">Hide the notes and the names</button></div>
   </div>
   <h2>You can start from one of these songs</h2>
   <div class="pick" id="starts"></div>
@@ -471,9 +486,9 @@ const chip = (t, k, kt, kr) => `<kbd style="--k:${k};--kt:${kt};--kr:${kr || 'tr
 const text = (list, v) => list.filter(Boolean).map(t => `<span>${t.replace(/\{(\S+?)\}/g, (m, k) => {
   if (k[0] === 'h' && kb()) return k === 'hfn' ? 'the F key' : `the ${k[1]} key`;
   const n = k.replace(/^h/, '');
-  if (n === 'fn') { const d = v.door, on = d === 'held' || d === 'black' || d === 'idle'; return chip('Function', on ? INK : d === 'grey' ? 'var(--cf)' : colour(d), on ? '#fff' : INK, on && v.tone === 'dark' ? '#fff' : ''); }
-  if (n > 0) { const c = n - 1, w = (Array.isArray(v.trk) ? v.trk[c] : v.trk) === 'white' || v.lane === c; return chip(v.names[c], w ? '#fff' : INK, w ? INK : '#fff', v.tone === 'dark' ? colour(c) : ''); }
-  const soft = !['play', 'stop', 'ok', 'loop'].includes(n); return `<span role="img" aria-label="${SIGN[n]}" style="display:contents">${chip(SVG(ICON[n]), soft ? '#e0dbe3' : INK, soft ? INK : '#fff', !soft && v.tone === 'dark' ? '#fff' : '')}</span>`;
+  if (n === 'fn') { const d = v.door, dark = d === 'black' || d === 'idle'; return chip('Function', d === 'held' ? '#fff' : dark ? 'var(--case)' : d === 'grey' ? 'var(--cf)' : colour(d), dark ? '#fff' : INK, d === 'held' ? INK : ''); }
+  if (n > 0) { const c = n - 1, w = (Array.isArray(v.trk) ? v.trk[c] : v.trk) === 'white' || v.lane === c; return chip(v.names[c], w ? '#fff' : v.keys || colour(c), INK, w ? INK : ''); }
+  return `<span role="img" aria-label="${SIGN[n]}" style="display:contents">${chip(SVG(ICON[n]), 'var(--tab)', 'var(--tabt)', '')}</span>`;
 })}</span>`).join(' ');
 
 /* one name for each sound, and its grammar */
@@ -544,7 +559,7 @@ function view(s) {
     else if (is('none')) put('There is', `nothing to ${n.x}`);
     else put('Now you change', 'the full song', 'Move one of the four faders.', latched[FUNC] ? 'Push {fn} again to release it.' : keepIt('Function') || (undos ? 'Push {undo} to take back your last change.' : 'Push a button to give it another sound.'));
   } else if (L === 3) {
-    const used = s[145], b = [0, 1, 2, 3].find(c => keys[c]._down && tick - (downAt[c] || 0) > 350); v.tone = 'grey'; v.names = [1, 2, 3, 4].map(n => 'Song ' + n); v.trk = [0, 1, 2, 3].map(c => used >> c & 1 ? 'black' : 'empty'); v.hp = 'Rhythm'; v.icon = 'tap'; v.up = 'Drums'; v.dn = 'Record'; v.door = 'black'; v.off = [];
+    const used = s[145], b = [0, 1, 2, 3].find(c => keys[c]._down && tick - (downAt[c] || 0) > 350); v.tone = 'grey'; v.keys = 'var(--cf)'; v.names = [1, 2, 3, 4].map(n => 'Song ' + n); v.trk = [0, 1, 2, 3].map(c => used >> c & 1 ? 'black' : 'empty'); v.hp = 'Rhythm'; v.icon = 'tap'; v.up = 'Drums'; v.dn = 'Record'; v.door = 'black'; v.off = [];
     if (b === undefined && (is('empty') || is('failed'))) put(...is('empty') ? [`Song ${n.c + 1}`, 'is empty', 'Hold its button', 'to save your song there.'] : ['The memory did not keep', `song ${n.c + 1}`, 'Hold its button to try again.']); else if (b !== undefined) used >> b & 1 ? put('This place has', 'a song already', 'Hold the button longer,', 'and your song takes its place.') : put('Hold the button', 'until it is saved', 'The four side lights are full then.');
     else used ? put('Now choose', 'a song', 'Push a song to hear it.', 'Hold a button to save your song there.') : put('Now save', 'your song', 'Hold one of the four buttons', 'until the four side lights are full.');
   } else if (L === 4) {
@@ -601,37 +616,69 @@ function viewEasy(s) {
   return v;
 }
 
-/* ---------- the picture ---------- */
-const roll = $('roll'), rc = roll.getContext('2d'); let rw = 0, rh = 0, drawn = '';
-function size() { const d = Math.min(3, devicePixelRatio || 1); rw = roll.clientWidth; rh = roll.clientHeight; roll.width = rw * d; roll.height = rh * d; rc.setTransform(d, 0, 0, d, 0, 0); drawn = ''; fitted = ''; }
+/* ---------- the picture above the faders. There are two of the full song: the notes fall into their own faders, or a line moves over the bar. A tap on the picture changes it ---------- */
+const roll = $('roll'), rc = roll.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)'); let rw = 0, rh = 0, drawn = '', inner = 9, between = 6;
+function size() { const d = Math.min(3, devicePixelRatio || 1), q = getComputedStyle(document.documentElement); rw = roll.clientWidth; rh = roll.clientHeight; roll.width = rw * d; roll.height = rh * d; rc.setTransform(d, 0, 0, d, 0, 0); inner = parseFloat(q.getPropertyValue('--in')) || 9; between = parseFloat(q.getPropertyValue('--lg')) || 6; drawn = ''; fitted = ''; }
 const mark = (x, y, w, h, r) => { rc.beginPath(); rc.roundRect ? rc.roundRect(x, y, w, h, r) : rc.rect(x, y, w, h); rc.fill(); };
-/* While it plays, the picture is the bar of now. Up to the line are the notes that you heard, and they get a little weaker. After the line are the notes that come,
-   and the nearest ones are the strongest. A real SP-1 does not say what comes: then the notes of the last bar stay there as shadows, the oldest ones the weakest, after a gap. */
-const barOf = (s, live, step) => { const H = new Int8Array(s.buffer, 79 * 4, 256); if (!live || !s[0] || !s.next) return H; const o = H.slice(); for (let c = 0; c < 4; c++) o.set(s.next.subarray((c * 16 + step + 1) * 4, (c * 16 + 16) * 4), (c * 16 + step + 1) * 4); return o; };
-const light = (i, step, live, next) => !live || i === step ? 1 : i < step ? Math.max(.62, 1 - .06 * (step - i)) : next ? Math.max(.2, .6 - .1 * (i - step - 1)) : i - step < 3 ? 0 : .03 * (i - step);
-function score(s, live, step, v) {           /* one bar of all four. The rows from the bottom to the top are the buttons from left to right. The higher the fader, the thicker the marks */
-  const H = barOf(s, live, step), ink = v.tone !== 'dark', a = v.q && !v.lane ? v.q : phys, key = ['all', step, live, rw, v.off.join(''), v.focus, ink, a.map(x => Math.round(x * 20))].join() + H.join('');
-  if (key === drawn || !rw || rh < 8) return; drawn = key; const w = rw / 16, h = rh / 4; rc.clearRect(0, 0, rw, rh);
-  if (live) { rc.globalAlpha = .16; rc.fillStyle = ink ? INK : '#fff'; mark(step * w, 0, w, rh, 4); }
-  for (let c = 0; c < 4; c++) for (let i = 0; i < 16; i++) {
-    const n = H.subarray((c * 16 + i) * 4, (c * 16 + i) * 4 + 4); if (v.off[c] || !n.some(v => v >= 0)) continue;
-    const drums = easyOn() ? !c : patch.p[c * 12 + SND] === DRUMS, small = drums && n[0] < 0 && n[1] < 0 && n[3] < 0, t = small ? Math.max(3, h * (.2 + .16 * a[c])) : h * (.3 + .56 * a[c]), l = small ? t : w * .8;   /* a hat is a small mark */
-    rc.globalAlpha = light(i, step, live && s[0], s.next) * (v.focus !== undefined && v.focus !== c ? .34 : 1) * (live ? 1 : .6); rc.fillStyle = ink ? INK : HUE[c]; mark(i * w + (w - l) / 2, rh - (c + .5) * h - t / 2, l, t, Math.min(3, t / 2));
+/* s has the notes of the last 16 steps, and s.next has the 15 steps that come. A real SP-1 does not say what comes */
+const past = s => new Int8Array(s.buffer, 79 * 4, 256), SIDES = 12, FLOOR = 11;
+const barOf = (s, live, step) => { const H = past(s); if (!live || !s[0] || !s.next) return H; const o = H.slice(); for (let c = 0; c < 4; c++) o.set(s.next.subarray((c * 16 + step + 1) * 4, (c * 16 + 16) * 4), (c * 16 + step + 1) * 4); return o; };
+const isDrums = c => easyOn() ? !c : patch.p[c * 12 + SND] === DRUMS, holds = c => easyOn() ? c === 2 : [4, 5, 6].includes(patch.p[c * 12 + SND]);   /* organ, strings and brass sound until the next note */
+/* The line moves over the bar of now. Before the line are the notes that you heard, and they get a little weaker. After the line are the notes that come, and the nearest ones are the strongest.
+   With a real SP-1, the notes of the last bar stay there as shadows, the oldest ones the weakest, after a gap */
+const light = (i, step, live, next) => !live || i === step ? 1 : i < step ? Math.max(.6, 1 - .06 * (step - i)) : next ? Math.max(.2, .6 - .08 * (i - step - 1)) : i - step < 3 ? 0 : .03 * (i - step);
+const beatLines = (x0, w, h, ink) => { rc.fillStyle = ink ? INK : '#fff'; rc.globalAlpha = .12; for (let i = 4; i < 16; i += 4) rc.fillRect(Math.round(x0 + i * w) - .5, 9, 1, h - 9); };
+function score(s, live, step, v) {           /* one bar of all four. The rows from the bottom to the top are the buttons from left to right. The higher the fader, the larger the marks */
+  const H = barOf(s, live, step), ink = v.tone !== 'dark', a = v.q && !v.lane ? v.q : phys, foot = v.heads.some(Boolean) ? 24 : 9, key = ['all', step, live, rw, rh, foot, v.off.join(''), v.focus, ink, a.map(x => Math.round(x * 20))].join() + H.join('');
+  if (key === drawn || !rw || rh < 40) return; drawn = key; const w = (rw - 2 * SIDES) / 16, bottom = rh - foot, top = 13, h = (bottom - top) / 4; rc.clearRect(0, 0, rw, rh); beatLines(SIDES, w, bottom, ink);
+  if (live) { rc.globalAlpha = .16; mark(SIDES + step * w, 7, w, bottom - 5, 7); }
+  for (let c = 0; c < 4; c++) {
+    if (v.off[c]) continue; const drums = isDrums(c), long = !drums && holds(c), n = i => H.subarray((c * 16 + i) * 4, (c * 16 + i) * 4 + 4), size = Math.min(10, Math.max(3, h * (.13 + .1 * a[c]))), base = bottom - c * h - 3, room = h - 6 - size; rc.fillStyle = ink ? INK : HUE[c];
+    const dim = (v.focus !== undefined && v.focus !== c ? .34 : 1) * (live ? 1 : .75), y = p => base - size - Math.min(1, p) * room;
+    for (let i = 0; i < 16; i++) {
+      const q = n(i); if (!q.some(p => p >= 0)) continue; const l = light(i, step, live && s[0], s.next) * dim, x = SIDES + i * w; let end = i + 1; if (long) while (end < 16 && !n(end).some(p => p >= 0)) end++;
+      for (let k = 0; k < 4; k++) { const p = q[k]; if (p < 0) continue; if (drums) PART.forEach((t, j) => { if (p >> j & 1) { rc.globalAlpha = l; mark(x + 1 + t * w, y(ROW[k] / 23), Math.max(3, w * (p === 1 ? .62 : .3)), size * .8, size * .4); } });
+        else { const t = q[2] >= 0 ? size * .62 : size; if (end > i + 1) for (let m = i + 1; m < end; m++) { rc.globalAlpha = light(m, step, live && s[0], s.next) * dim * .62; rc.fillRect(SIDES + m * w - 1.5, y(p / 20) + (size - t) / 2, w + (m === end - 1 ? -1 : .5), t); } rc.globalAlpha = l; mark(x + 1.5, y(p / 20) + (size - t) / 2, w - 3, t, t / 2); } }
+    }
+  }
+  rc.globalAlpha = 1;
+}
+/* The notes fall into their own faders: what comes next is right above each fader. pos: where the music is, in steps, as a smooth number between the steps that the synth reports */
+let pos = 0, posAt = 0, count = 0, countAt = 0, lastStep = -1;
+function glide(s, now) {
+  if (!s[0]) { lastStep = -1; pos = count = 0; return; }
+  const d = 15000 / Math.max(40, s[72]), swing = s[73] / 2000, i = s[1]; if (lastStep < 0) { count = pos = i; countAt = posAt = now; } else if (i !== lastStep) { count += i - lastStep + 16 & 15; countAt = now; } lastStep = i;
+  const want = count + (count & 1 ? swing : 0) + Math.min(1.3, (now - countAt) / d), dt = now - posAt; posAt = now; if (calm.matches) { pos = count; return; } pos += dt / d; const e = want - pos; pos = Math.abs(e) > 1.5 ? want : pos + e * (1 - Math.exp(-dt / 110)); if (count > 1e6) { count -= 8e5; pos -= 8e5; }
+}
+function fall(s, live, v) {
+  const play = live && s[0], up = play && !s.next, H = past(s), at = play ? pos : 0, zero = play ? count : 0, swing = play ? s[73] / 2000 : 0, key = play ? 0 : ['fall', rw, rh, v.off.join(''), v.focus, phys.map(x => Math.round(x * 20))].join() + H.join('');
+  if (key && key === drawn || !rw || rh < 40) return; drawn = key; rc.clearRect(0, 0, rw, rh); const n = 16, sh = (rh - 2) / (n - .6), lw = (rw - 2 * inner - 3 * between) / 4, y = q => rh - (q + (q & 1 ? swing : 0) - at) * sh * (up ? -1 : 1), pale = y => Math.max(0, 1 - .86 * Math.max(0, (rh - y) / rh) ** .75);
+  const notes = (c, q) => { const j = q - zero; return !play ? (j >= 0 && j < 16 ? H.subarray((c * 16 + j) * 4, (c * 16 + j) * 4 + 4) : null) : j <= 0 ? (j > -16 ? H.subarray((c * 16 + (s[1] + j & 15)) * 4, (c * 16 + (s[1] + j & 15)) * 4 + 4) : null) : j < 16 && s.next ? s.next.subarray((c * 16 + (s[1] + j & 15)) * 4, (c * 16 + (s[1] + j & 15)) * 4 + 4) : null; }, some = q => q && q.some(p => p >= 0);
+  const from = zero - 15, to = zero + 15; rc.fillStyle = '#fff'; for (let q = Math.ceil((up ? from : zero) / 4) * 4; q <= to + 1; q += 4) { const t = y(q); if (t < 2 || t > rh - 1) continue; rc.globalAlpha = (q - zero + (play ? s[1] : 0) & 15 ? .16 : .4) * pale(t); rc.fillRect(inner, Math.round(t) - 1, rw - 2 * inner, q - zero + (play ? s[1] : 0) & 15 ? 1 : 2); }
+  for (let c = 0; c < 4; c++) {
+    if (v.off[c]) continue; const drums = isDrums(c), long = !drums && !up && holds(c), x0 = inner + c * (lw + between), big = .62 + .38 * phys[c], dim = v.focus !== undefined && v.focus !== c ? .34 : 1; rc.fillStyle = HUE[c];
+    for (let q = long ? from : up ? from : zero - 1; q <= to; q++) {
+      const p = notes(c, q); if (!some(p)) continue; const many = p[1] >= 0, w = Math.max(4, lw * (drums ? .2 : many ? .11 : .25) * big), room = lw - w - 8; let end = q + 1; if (long) while (end <= to && !some(notes(c, end))) end++;
+      const b = y(q), h = (long ? end - q : 1) * sh - 2.5, t = up ? b : b - h; if (t > rh || t + h < 0) continue;
+      for (let k = 0; k < 4; k++) { if (p[k] < 0) continue; if (drums) { PART.forEach((z, j) => { if (p[k] >> j & 1) { const r = (p[k] === 1 ? 1 : .42) * sh - 2.5, a = up ? b + z * sh : b - z * sh - r; rc.globalAlpha = dim * pale(a + r); mark(x0 + 4 + ROW[k] / 23 * room, a, w, r, Math.min(4, r / 2)); } }); continue; }
+        const x = x0 + 4 + Math.min(1, p[k] / 20) * room; if (long && h > sh * 1.5) { const g = rc.createLinearGradient(0, Math.max(0, t), 0, Math.min(rh, t + h)); g.addColorStop(0, HUE[c] + Math.round(255 * pale(Math.max(0, t))).toString(16).padStart(2, '0')); g.addColorStop(1, HUE[c] + Math.round(255 * pale(Math.min(rh, t + h))).toString(16).padStart(2, '0')); rc.globalAlpha = dim * .85; rc.fillStyle = g; mark(x, t, w, h, w / 2); rc.fillStyle = HUE[c]; } else { rc.globalAlpha = dim * pale(t + h); mark(x, t, w, h, Math.min(4, h / 2)); } }
+    }
   }
   rc.globalAlpha = 1;
 }
 function notes(s, live, step, v) {           /* one channel: its notes, or its drums */
-  const sel = v.sel, easy = easyOn(), drums = easy ? !sel : patch.p[sel * 12 + SND] === DRUMS, H = barOf(s, live, step).subarray(sel * 64, sel * 64 + 64), hits = drums || easy || patch.p[sel * 12 + RHY] > 12 ? H.reduce((m, v, i) => v < 0 ? m : m | 1 << (i >> 2), 0) : patch.p[sel * 12 + RHY] < 12 ? HITS[patch.p[sel * 12 + RHY]] : patch.r[sel] || HITS[4], key = [sel, step, live, hits, rw, v.bars, v.ghost].join() + H.join('');
-  if (key === drawn || !rw || rh < 8) return; drawn = key;
-  const w = rw / 16, foot = v.bars ? 14 : 0, h = rh - foot, base = h - (foot ? 1 : 9), r = drums ? Math.min(5, w * .21, h * .09) : Math.min(7, w * .3, h * .12), top = drums ? 24 : Math.max(24, ...H); rc.clearRect(0, 0, rw, rh); rc.fillStyle = rc.strokeStyle = INK; rc.lineWidth = 2;
+  const sel = v.sel, easy = easyOn(), drums = isDrums(sel), H = barOf(s, live, step).subarray(sel * 64, sel * 64 + 64), hits = drums || easy || patch.p[sel * 12 + RHY] > 12 ? H.reduce((m, v, i) => v < 0 ? m : m | 1 << (i >> 2), 0) : patch.p[sel * 12 + RHY] < 12 ? HITS[patch.p[sel * 12 + RHY]] : patch.r[sel] || HITS[4], names = v.heads.some(Boolean), key = [sel, step, live, hits, rw, rh, v.bars, v.ghost, names].join() + H.join('');
+  if (key === drawn || !rw || rh < 40) return; drawn = key;
+  const w = (rw - 2 * SIDES) / 16, bottom = rh - (names ? 25 : 10), h = bottom - (v.bars ? 14 : 0), base = h - (v.bars ? 1 : 9), r = drums ? Math.min(6, w * .24, h * .07) : Math.min(8, w * .36, h * .08), top = drums ? 24 : Math.max(24, ...H); rc.clearRect(0, 0, rw, rh); beatLines(SIDES, w, h - 6, true); rc.fillStyle = rc.strokeStyle = INK; rc.lineWidth = 2;
   for (let i = 0; i < 16; i++) {
-    const x = i * w + w / 2;
-    if (live && i === step) { rc.globalAlpha = .15; mark(i * w, 0, w, h, 4); }
-    if (!foot) { rc.globalAlpha = hits >> i & 1 ? 1 : i % 4 ? .24 : .6; rc.fillRect(x - w * .4, rh - 3, w * .8, 3); }
-    const dot = (x, n) => { rc.globalAlpha = (v.ghost ? .8 : 1) * light(i, step, live && s[0], s.next); rc.beginPath(); rc.arc(x, base - r - n / top * (base - 2 * r - 1), v.ghost ? r - 1 : r, 0, 7); v.ghost ? rc.stroke() : rc.fill(); };
-    for (let k = 0; k < 4; k++) { const n = H[i * 4 + k]; if (n < 0) continue; if (drums) PART.forEach((t, j) => { if (n >> j & 1) dot((i + .25 + t) * w, ROW[k]); }); else dot(x, n); }
+    const x = SIDES + i * w + w / 2;
+    if (live && i === step) { rc.globalAlpha = .16; mark(x - w / 2, 7, w, h - 6, 7); }
+    if (!v.bars) { rc.globalAlpha = hits >> i & 1 ? 1 : i % 4 ? .24 : .6; rc.fillRect(x - w * .4, bottom - 3, w * .8, 3); }
+    const dot = (x, n) => { rc.globalAlpha = (v.ghost ? .8 : 1) * light(i, step, live && s[0], s.next); rc.beginPath(); rc.arc(x, base - r - n / top * (base - 2 * r - 12), v.ghost ? r - 1 : r, 0, 7); v.ghost ? rc.stroke() : rc.fill(); };
+    let end = i + 1; if (!drums && !v.ghost && holds(sel)) while (end < 16 && !H.subarray(end * 4, end * 4 + 4).some(p => p >= 0)) end++;
+    for (let k = 0; k < 4; k++) { const n = H[i * 4 + k]; if (n < 0) continue; if (drums) PART.forEach((t, j) => { if (n >> j & 1) dot(SIDES + (i + .25 + t) * w, ROW[k]); }); else { for (let m = i; m < end && end > i + 1; m++) { rc.globalAlpha = .7 * light(m, step, live && s[0], s.next); rc.fillRect(m === i ? x : SIDES + m * w, base - r - n / top * (base - 2 * r - 12) - r * .5, m === i ? w / 2 + .5 : w + (m === end - 1 ? -2 : .5), r); } dot(x, n); } }
   }
-  if (foot) for (let b = 0; b < 8; b++) { rc.globalAlpha = .2; mark(b * rw / 8 + 2, rh - 7, rw / 8 - 4, 7, 3.5); const f = Math.min(1, v.bars - b); if (f > 0) { rc.globalAlpha = 1; mark(b * rw / 8 + 2, rh - 7, (rw / 8 - 4) * f, 7, 3.5); } }   /* a take: up to eight bars */
+  if (v.bars) for (let b = 0; b < 8; b++) { const t = (rw - 2 * SIDES) / 8, x = SIDES + b * t + 2; rc.globalAlpha = .2; mark(x, bottom - 7, t - 4, 7, 3.5); const f = Math.min(1, v.bars - b); if (f > 0) { rc.globalAlpha = 1; mark(x, bottom - 7, (t - 4) * f, 7, 3.5); } }   /* a take: up to eight bars */
   rc.globalAlpha = 1;
 }
 function preview() {                         /* one bar, not heard, to draw the notes while the sound is stopped */
@@ -657,15 +704,15 @@ function fit(v) {                            /* a long line gets narrow first, a
 function face() { fitted = ''; rc.save(); const w = f => { rc.font = '700 40px ' + f; return rc.measureText('Function').width; }; cls(body, 'plain', w('Archivo,monospace') === w('monospace')); rc.restore(); }   /* without the font from the web, the names on the buttons must be smaller */
 document.fonts?.ready.then(face); document.fonts?.addEventListener?.('loadingdone', face);
 function paint(s, heard) {
-  const easy = easyOn(), v = easy ? viewEasy(s) : view(s), show = $('show'), rig = $('dev'), play = s[0], held = s[3], on = play || held >= 0;
-  if (opt.blind) { v.tone = 'grey'; v.a = 'This page hides'; v.b = 'its display'; v.c = ['The real SP-1 has no display.', 'Play by ear and by the lights.']; delete v.hue; delete v.amt; }
-  const back = v.tone === 'dark' ? 'var(--dark)' : v.tone === 'grey' ? 'var(--cf)' : colour(v.tone); css(show, '--d', back); css(show, '--t', v.tone === 'dark' ? '#fff' : INK); css(show, '--hue', v.hue === undefined ? 'inherit' : colour(v.hue));
+  const easy = easyOn(), v = easy ? viewEasy(s) : view(s), rig = $('dev'), plate = $('face'), play = s[0], held = s[3], on = play || held >= 0;
+  if (opt.blind) { v.tone = 'dark'; v.a = 'The page hides'; v.b = 'the notes'; v.c = ['The real SP-1 shows no notes either.', 'Play by ear and by the lights.']; delete v.hue; delete v.amt; }
+  const back = v.tone === 'dark' ? 'var(--case)' : v.tone === 'grey' ? 'var(--cf)' : colour(v.tone), pen = v.hue !== undefined ? v.hue : v.tone; css(plate, '--d', back); css(plate, '--t', v.tone === 'dark' ? '#fff' : INK); cls(heavy, 'pen', pen >= 0); css(heavy, '--hue', pen >= 0 ? colour(pen) : 'transparent');
   put($('light'), v.a); put(heavy, v.b + '.'); fit(v);
-  const c = v.c.filter(Boolean).join('|') + v.door + v.names + v.tone + live + kb(); if (paint.c !== c) { paint.c = c; $('small').innerHTML = text(v.c, v); }
-  if (!opt.blind) { const src = on ? heard : sketch || heard; v.pic === 'lane' ? notes(src, on, heard[1], v) : score(src, on, heard[1], v); }
-  cls(rig, 'board', !!v.board); cls(rig, 'words', !!v.words); css(rig, '--mine', back);
+  paint.dark = v.tone === 'dark'; const c = v.c.filter(Boolean).join('|') + v.door + v.names + v.tone + live + kb(); if (paint.c !== c) { paint.c = c; $('small').innerHTML = text(v.c, v); }
+  if (!opt.blind) { const src = on ? heard : sketch || heard; glide(heard, tick); v.pic === 'lane' ? notes(src, on, heard[1], v) : opt.fall !== false && v.tone === 'dark' ? fall(src, on, v) : score(src, on, heard[1], v); }
+  cls(rig, 'board', !!v.board); cls(rig, 'words', !!v.words); cls(rig, 'wait', v.lane >= 0 && !opt.blind); css(rig, '--mine', back);
   lanes.forEach((l, i) => {
-    css(l.e, '--c', v.lane === undefined || opt.blind ? colour(i) : back); cls(l.e, 'off', !opt.blind && !!v.off[i] && v.lane === undefined);
+    css(l.e, '--c', v.lane === undefined || opt.blind ? colour(i) : back); css(l.e, '--o', v.keys && !opt.blind ? v.keys : colour(i)); cls(l.e, 'off', !opt.blind && !!v.off[i] && v.lane === undefined);
     const far = v.q && Math.abs(v.q[i] - phys[i]) > (v.lane !== undefined && v.tone !== 'grey' && i < 3 ? .055 : .03) && !opt.blind; css(l.slot, '--q', far ? v.q[i].toFixed(3) : 'var(--p)'); cls(l.fill, 'at', !!far);
     css(l.led, '--v', ((heard[16 + i] / 255) ** .6).toFixed(2)); put(heads[i], v.heads[i] || '');
     const t = Array.isArray(v.trk) ? v.trk[i] : v.trk === 'held' ? i === held ? 'held' : 'gone' : v.trk, k = keys[i]; if (k._t !== t) { k._t = t; k.className = `key trk ${t}${k._down ? ' down' : ''}`; }
@@ -675,7 +722,7 @@ function paint(s, heard) {
   side.forEach((e, i) => css(e, '--v', ((heard[20 + i] / 255) ** .6).toFixed(2)));
   put($('hr'), v.hr || ''); put($('hp'), v.hp || ''); put($('hf'), v.hf || ''); cls($('hf').parentNode, 'word', !!v.hf); put(up, v.up || ''); put(dn, v.dn || '');
   cls($('mid'), 'on', !!v.mid); put(mid, v.mid || ''); css($('mid'), '--v', (patchVol(s) / 16).toFixed(3));
-  const d = v.door, dark = d === 'black' || d === 'idle'; cls(keys[5], 'held', d === 'held'); css(keys[5], '--door', d === 'held' ? '#fff' : dark ? 'var(--key)' : d === 'grey' ? 'var(--cf)' : colour(d)); css(keys[5], '--doort', dark ? '#fff' : INK);
+  const d = v.door, dark = d === 'black' || d === 'idle'; cls(keys[5], 'held', d === 'held'); css(keys[5], '--door', d === 'held' ? '#fff' : dark ? 'var(--case)' : d === 'grey' ? 'var(--cf)' : colour(d)); css(keys[5], '--doort', dark ? '#fff' : INK);
   for (let b = 4; b < 10; b++) cls(keys[b], 'idle', !opt.blind && v.idle.includes(b));
   if (paint.icon !== v.icon) $('pi').setAttribute('d', ICON[paint.icon = v.icon]); if (paint.back !== !!v.back) { paint.back = !!v.back; $('pm').setAttribute('d', ICON[v.back ? 'undo' : '-']); $('pp').setAttribute('d', ICON[v.back ? 'redo' : '+']); }
 }
@@ -809,6 +856,7 @@ const guide = open => { $('guide').classList.toggle('open', open); $('open').set
 $('open').onclick = () => { liftAll(); guide(true); }; $('close').onclick = () => guide(false);
 addEventListener('keydown', e => { if (e.key === 'Escape' && $('guide').classList.contains('open')) guide(false); });
 $('blind').onclick = $('see').onclick = () => { opt.blind = !opt.blind; options(); keep(); if (opt.blind) guide(false); };
+$('swap').onclick = () => { if (opt.blind) return; opt.fall = opt.fall === false; drawn = ''; keep(); if (paint.dark) opt.fall ? note('Now the notes', 'fall', 'Each one falls into the fader of its sound.', 'Tap them again to see the full bar.') : note('Now you see', 'the full bar', 'The line moves over its notes.', 'Tap them again, and the notes fall.'); };
 $('lock').onclick = () => { if (live) return; opt.lock = !opt.lock; if (!opt.lock) liftAll(); options(); keep(); };
 $('easy').onclick = () => {
   const on = easyOn() ? 0 : 1; if (live) { const t = live.easy?.(on); if (t) note(...t); return; }
@@ -847,9 +895,9 @@ async function listen(file) {
   try {
     await tell(0, 'beat'); if (!window.Rec) await new Promise((ok, no) => { const s = $('listen'); if (s) { const e = document.createElement('script'); e.textContent = s.textContent; document.head.append(e); return ok(); } const e = document.createElement('script'); e.src = 'listen.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); });
     const bytes = await file.arrayBuffer(); let a; try { a = await new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 22050).decodeAudioData(bytes); } catch (e) { throw new Error('open'); }
-    if (a.duration < 8) throw new Error('short'); if (a.duration > 720) throw new Error('long'); const x = new Float32Array(a.length), n = Math.min(2, a.numberOfChannels); for (let c = 0; c < n; c++) { const d = a.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] += d[i] / n; }
-    if (!x.some(v => Math.abs(v) > .01)) throw new Error('silent'); const w = await WebAssembly.instantiate(Uint8Array.from(atob(REC_NOTES), c => c.charCodeAt(0)), { m: { log: Math.log, exp: Math.exp } }), R = await Rec.analyze(x, w.instance, Rec.nets(REC_NETS), tell), q = Rec.song(R);
-    const name = file.name.replace(/\.[^.]*$/, ''), m = new Audio(); m.src = URL.createObjectURL(file); m.onended = m.onpause = () => $('recOld').setAttribute('aria-pressed', 'false'); old = { m, at: Array.from({ length: q.parts }, (_, k) => R.st[Math.min(R.S - 1, R.phase + 16 * (R.from + 8 * k))] / Rec.FPS), file };
+    if (a.duration < 8) throw new Error('short'); if (a.duration > 720) throw new Error('long'); const l = a.getChannelData(0), r = a.numberOfChannels > 1 ? a.getChannelData(1) : l, x = new Float32Array(a.length), side = r === l ? null : new Float32Array(a.length); for (let i = 0; i < x.length; i++) { x[i] = (l[i] + r[i]) / 2; if (side) side[i] = (l[i] - r[i]) / 2; }   /* a singer is mostly in the middle of the stereo sound, so the page listens to both */
+    if (!x.some(v => Math.abs(v) > .01)) throw new Error('silent'); const w = await WebAssembly.instantiate(Uint8Array.from(atob(REC_NOTES), c => c.charCodeAt(0)), { m: { log: Math.log, exp: Math.exp } }), R = await Rec.analyze(x, w.instance, Rec.nets(REC_NETS), tell, undefined, side), q = Rec.song(R);
+    const name = file.name.replace(/\.[^.]*$/, ''), m = new Audio(); m.src = URL.createObjectURL(file); m.onended = m.onpause = () => $('recOld').setAttribute('aria-pressed', 'false'); old = { m, at: Array.from({ length: q.parts }, (_, k) => R.st[Math.min(R.S - 1, R.phase + 16 * (R.from + 8 * k))] / Rec.FPS * R.slow), file };
     const t = newSong(q, name); talk(`The page made a song from ${name}. It has ${q.parts > 1 ? q.parts + ' parts' : 'one part'} of 8 bars, and ${q.g[0]} beats in each minute. ${t || 'Play both to compare them. If you like the song, push Function and save it.'}`); $('recBoth').hidden = $('recMore').hidden = false; ear = R; R.x = R.B = R.F.X = null; $('recChords').value = Rec.chordText(R);
   } catch (e) { talk(({ open: `This browser cannot open the file ${file.name}. Choose an MP3 file or a WAV file.`, short: 'This recording is too short. It must have at least 8 seconds.', long: 'This recording is too long. It can have 12 minutes at most.', silent: 'This recording is silent.', load: 'The page cannot load the part that listens. Make sure that you are online, and then try again.' })[e.message] || `The page cannot make a song from this recording. The browser gave this message. ${e.message}`); }
   $('recBar').hidden = true; $('recGo').disabled = false; busyRec = false;

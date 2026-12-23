@@ -1,4 +1,4 @@
-"""All sentences of the page at seven screen sizes: every line fits, the big line stays big, the small text does not run into the picture, and the display never jumps.
+"""All sentences of the page at seven screen sizes: every line fits, the big line stays big, the small text does not run into the SP-1, and the display never jumps.
 First it plays through both modes and collects each sentence that the display says. Then it adds all words of the lists in the page, and measures them all at each size."""
 from look import *; import re, time
 check = Check("words and sizes"); SIZES = ((390, 744), (390, 560), (360, 640), (412, 820), (1200, 900), (1200, 630), (800, 400)); quick = 'quick' in sys.argv
@@ -38,9 +38,9 @@ with sync_playwright() as pw:
     if 'show' in sys.argv: [print(a, b, '|', re.sub('<[^>]+>', '', c)) for a, b, c in sorted(said.values())]
     for w, h in SIZES:
         v = Look(pw, w, h, mobile=w < 600); v.wait(300)
-        r = v.p.evaluate("""(all)=>{const q=s=>document.querySelector(s),A=q('#light'),B=q('#heavy'),C=q('#small'),R=q('#roll'),S=q('#show'),was=[A.textContent,B.textContent,B.style.cssText,C.innerHTML],bad=[],small=[]; let low=1;
+        r = v.p.evaluate("""(all)=>{const q=s=>document.querySelector(s),A=q('#light'),B=q('#heavy'),C=q('#small'),S=q('#show'),was=[A.textContent,B.textContent,B.style.cssText,C.innerHTML],bad=[],small=[]; let low=1;
           for(const [a,b,c] of all){A.textContent=a;B.textContent=b;C.innerHTML=c;B.style.cssText='font-stretch:75%';const m=B.parentNode.clientWidth,k=Math.min(1,m/B.offsetWidth);if(k<.86)small.push(b+' '+Math.round(k*100)+'%');low=Math.min(low,k);if(A.scrollWidth>A.parentNode.clientWidth+1)bad.push('light: '+a);
-            const end=R.offsetParent&&R.getBoundingClientRect().height>8?R.getBoundingClientRect().top:S.getBoundingClientRect().bottom,over=C.getBoundingClientRect().bottom-end;if(c&&over>1)bad.push('small: '+C.textContent+' +'+Math.round(over))}
+            const end=S.getBoundingClientRect().bottom,over=C.getBoundingClientRect().bottom-end;if(c&&over>1)bad.push('small: '+C.textContent+' +'+Math.round(over))}
           [A.textContent,B.textContent]=was;B.style.cssText=was[2];C.innerHTML=was[3];return {bad:[...new Set(bad)],small:[...new Set(small)],low}}""", ALL)
         check(f"{w} x {h}: every sentence has its place", not r['bad'], r['bad'][:10], len(r['bad'])); check(f"{w} x {h}: the big line is never much smaller", not r['small'], r['small'][:10], len(r['small'])); print(f"{w} x {h}: the longest big line is at {r['low'] * 100:.0f} % of its size")
         n = v.p.evaluate("""(all)=>{const dev=document.querySelector('#dev'),e=document.querySelector('.trk span'),t=e.textContent,c=dev.className,bad=[];for(const x of all){const [w,k]=x.split('|');dev.className=k==='big'?'board':k==='words'?'board words':'';e.textContent=w;const a=e.getBoundingClientRect().width,b=e.parentNode.getBoundingClientRect().width;if(a>b+.5)bad.push(x+' '+Math.round(a-b))}e.textContent=t;dev.className=c;return bad}""", sorted(named)); check(f"{w} x {h}: the names fit on the buttons", not n, n[:10]); v.close()

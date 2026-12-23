@@ -1,5 +1,5 @@
-"""nets.npz -> ../nets.js: each block as 16-bit numbers with one scale"""
-import numpy as np, base64
-z = dict(np.load('nets.npz')); o = []; n = 0
+"""All small networks -> ../nets.js: each block as 16-bit numbers with one scale. python3 exportnets.py nets.npz melnet.npz vnet.npz"""
+import numpy as np, base64, sys, exportvoice
+z = {k: v for k, v in np.load(sys.argv[1]).items() if not k.startswith('mel_')}; z.update(dict(np.load(sys.argv[2]))); z.update({f'vo_{i:02d}': b.ravel() for i, b in enumerate(exportvoice.flat(sys.argv[3]))}); o = []; n = 0; out = sys.argv[4] if len(sys.argv) > 4 else '../nets.js'
 for k, v in z.items(): v = np.asarray(v, np.float32); s = float(np.abs(v).max() or 1) / 32767; q = np.round(v / s).astype('<i2'); n += q.size; o.append(f"  {k}: [{s:.8g}, [{', '.join(map(str, v.shape))}], '{base64.b64encode(q.tobytes()).decode()}']")
-open('../nets.js', 'w').write('/* Seven small networks for the page: the drums (dr), the bass, the melody (mel), the chords (ch), the start of the bar (phase), usual beats (pt) and the start of a chord (hi). They learned from music that a program made up, see train/README.md */\nconst REC_NETS = {\n' + ',\n'.join(o) + '\n};\nif (typeof module !== \'undefined\') module.exports = REC_NETS;\n'); print(n, 'numbers', len(open('../nets.js').read()), 'bytes')
+open(out, 'w').write('/* Small networks for the page: the drums (dr), the bass, the melody (mel), the chords (ch), the start of the bar (phase), usual beats (pt), the start of a chord (hi), and the singer (vo). They learned from music that a program made up, see train/README.md */\nconst REC_NETS = {\n' + ',\n'.join(o) + '\n};\nif (typeof module !== \'undefined\') module.exports = REC_NETS;\n'); print(n, 'numbers', len(open(out).read()), 'bytes')

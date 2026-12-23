@@ -1,20 +1,41 @@
 # How the small networks are made
 
-`../nets.js` has the numbers of seven small networks: the drums, the bass, the melody, the chords, the start of the bar, the usual beats and the start of a chord. They learned from made-up music only. No real song is in it.
+`../nets.js` has the numbers of eight small networks: the drums, the bass, the melody, the chords, the start of the bar, the usual beats, the start of a chord, and the singer. They learned from made-up music only. No real song is in it.
 
 You need Python with numpy, scipy, jax and pyworld, and the programs fluidsynth (with the sound fonts FluidR3 and TimGM6mb), ffmpeg and espeak-ng.
 
 ```sh
-sh ../build.sh test              # makes ../notes.so, the note network as a library
+sh ../build.sh test              # makes ../notes.so, the networks of notes.c as a library
 python3 voice.py                 # the syllables that the made-up singers use
 python3 gen.py 0 1660            # songs with instruments; each one is in train/N.npz
 python3 genvoice.py 10000 10800  # songs in which somebody sings
 python3 prep.py                  # all of it in one file, /tmp/prep.npz
-STEPS=30000 python3 train.py     # drums, bass, melody and chords
+STEPS=30000 python3 train.py drums bass chords
 python3 phase.py                 # where the bar starts
 python3 pattern.py               # how beats usually look
 python3 hits.py                  # when the chords start
-python3 exportnets.py            # writes ../nets.js; then run ../build.sh
 ```
 
-`songs.py 0 40 data`, `songs_voice.py` and `songs_long.py` make the test songs. They come from another program than the training music, and other voices sing. `../test/evalsong.cjs`, `../test/evallong.cjs 200 201 202 203 204 205 206 207` and `../test/tune.cjs` compare the finished songs with the truth.
+## The singer and the melody
+
+A singer in a full mix is harder to hear than an instrument, so there is a network only for this. It sees the spectrum of the middle of the stereo sound, and how wide each part of it is. Its training music is nearer to real recordings: voices that come from real people, a synthesizer, stereo, a room, compression, and recordings that are a little out of tune.
+
+For this, you also need the programs flite and pico2wave, the sound font MuseScore General, the Python package pysinsy, and the test files of the source package of Basic Pitch.
+
+```sh
+gcc -O3 -march=native -ffast-math -shared -fPIC -o part.so part.c -lm
+VOCADITO=.../basic_pitch-0.4.0/tests/resources python3 voices.py
+python3 live.py 0 4400           # each piece is in live/N.npz. You can run several at the same time
+SUNG=.3 python3 live.py 5000 5800
+python3 pack.py                  # all of it in one long file
+python3 vnet.py 4000             # the singer: vnet.npz
+python3 melprep.py vnet.npz mel.npz
+python3 melnet.py mel.npz melnet.npz       # it chooses the melody from what the other networks hear
+python3 exportnets.py nets.npz melnet.npz vnet.npz      # writes ../nets.js; then run ../build.sh
+```
+
+## Tests
+
+`songs.py 0 40 data`, `songs_voice.py`, `songs_long.py` and `songs_live.py 0 12` make the test songs. Other voices sing in them. In the songs of `songs_live.py`, the singer changes some notes each time, as a real one does.
+
+`../test/evalsong.cjs`, `../test/evallong.cjs 200 201 202 203 204 205 206 207` and `../test/tune.cjs` compare the finished songs with the truth, and `../test/melody.cjs 300 301 302 303 304 305 306 307 308 309 310 311` does this for the melody alone.

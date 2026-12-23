@@ -246,7 +246,7 @@ async function connect(link, quiet) {
 }
 function state(n) {
   const v = sp1.name.split(' ')[1]?.replace(',', '') || '?';
-  return `Your SP-1 is connected, and it has version ${v}. The display shows what you do on it.` + (n.flags & 16 ? '' : ' A sound chip in the SP-1 does not answer. Copy the fault text below.') + (n.flags & 64 ? ' The processor of the SP-1 is at its limit, so some chords have fewer notes.' : '') + (v !== FW.version ? ` This page has version ${FW.version}. To load it, restart the SP-1 in its updater.` : '') + (n.flags & 4 ? ' The sound comes from the headphones.' : '');
+  return `Your SP-1 is connected, and it has version ${v}. The drawn SP-1 shows what you do on it, and the notes rise from the faders after you hear them.` + (n.flags & 16 ? '' : ' A sound chip in the SP-1 does not answer. Copy the fault text below.') + (n.flags & 64 ? ' The processor of the SP-1 is at its limit, so some chords have fewer notes.' : '') + (v !== FW.version ? ` This page has version ${FW.version}. To load it, restart the SP-1 in its updater.` : '') + (n.flags & 4 ? ' The sound comes from the headphones.' : '');
 }
 async function over(text) {
   if (!sp1) return; const l = sp1.link; sp1 = null; mv = 0; ask(null); page.end(); $('uNow').hidden = true; for (const i of ['uSongs', 'uHelp']) { $(i).hidden = true; $(i).open = false; } $('uLoad').hidden = false; $('uGo').textContent = 'Connect my SP-1'; put('uState', text); await l.close();
@@ -324,6 +324,6 @@ const DO = {
 box.addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (b && (sp1 || b.dataset.u === 'no')) { if (!['yes', 'no'].includes(b.dataset.u)) { ask(null); put('uDid', ''); } Promise.resolve(DO[b.dataset.u]()).catch(x => put('uState', why(x, 'live'))); } });
 $('uBack').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !sp1) return; try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.songs) || !d.songs.slice(0, 4).some(isSong)) throw 0; toSp1([0, 1, 2, 3].map(n => isSong(d.songs[n]) ? d.songs[n] : null), 'This file'); } catch (x) { put('uDid', 'This is not a file with SP-1 songs.'); } };
 
-if (can) { put('uState', 'If your SP-1 has this firmware already, connect it with a USB cable and turn it on. The display then shows what you do on the SP-1.'); navigator[can].addEventListener?.('connect', () => setTimeout(known, 600)); known(); }
+if (can) { put('uState', 'If your SP-1 has this firmware already, connect it with a USB cable and turn it on. The drawn SP-1 then shows what you do on the real one.'); navigator[can].addEventListener?.('connect', () => setTimeout(known, 600)); known(); }
 else { put('uState', nousb); const a = $('uSave'); a.textContent = 'You can also download the firmware file.'; $('uState').after(a); a.style.display = 'inline-block'; a.style.marginBottom = '12px'; $('uCan').hidden = $('uLoad').hidden = true; }
 })();
