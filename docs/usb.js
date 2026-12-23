@@ -101,7 +101,7 @@ function look(fw) {                          /* is this a firmware for the SP-1?
 /* ---------- the live link: see firmware/src/link.h ---------- */
 const crc = d => { let c = 0; for (const b of d) { c ^= b; for (let i = 0; i < 8; i++) c = c & 128 ? (c << 1 ^ 7) & 255 : c << 1; } return c; };
 class Player {
-  constructor(link) { this.link = link; this.s = new Int32Array(167); this.parts = {}; this.notes = new Int8Array(256); this.songs = [null, null, null, null]; this.tapes = {}; this.rest = []; this.text = []; }
+  constructor(link) { this.link = link; this.s = new Int32Array(167); this.parts = {}; this.notes = new Int8Array(256); this.songs = [null, null, null, null]; this.got = 0; this.tapes = {}; this.rest = []; this.text = []; }
   async start() {
     await open(this.link);
     const hello = new Promise((ok, no) => { this.hello = ok; setTimeout(() => no(new Stop('This device does not answer like an SP-1 with Stemless. ')), 3000); });
@@ -126,7 +126,7 @@ class Player {
     }
     else if (type === 'G' && f.length === 133) {
       const a = many(3, 65, i16), n = f[1] & 3, m = this.parts[n], t = this.tapes[n]; delete this.parts[n]; delete this.tapes[n];
-      this.songs[n] = f[2] ? { p: a.slice(0, 48), g: a.slice(48, 55), s: a.slice(57, 61).map(x => x & 65535), r: a.slice(61, 65).map(x => x & 65535), m: m ? m.slice(0, 20 + m[16] + m[17] + m[18] + m[19]) : null, l: t?.length ? page.text(whole(t)) : null } : null; this.changed?.();
+      this.songs[n] = f[2] ? { p: a.slice(0, 48), g: a.slice(48, 55), s: a.slice(57, 61).map(x => x & 65535), r: a.slice(61, 65).map(x => x & 65535), m: m ? m.slice(0, 20 + m[16] + m[17] + m[18] + m[19]) : null, l: t?.length ? page.text(whole(t)) : null } : null; this.got |= 1 << n; this.changed?.();
     }
     else if (type === 'E' && f.length === 9) { s[165] = v.getInt32(1, true); s[166] = v.getInt32(5, true); }   /* the easy mode */
     else if (type === 'T') this.text.push(new TextDecoder().decode(f.subarray(1)));
@@ -232,9 +232,10 @@ async function connect(link, quiet) {
   if (busy || sp1) return; busy = true; $('uGo').disabled = true; put('uState', 'The page connects to your SP-1.');
   const me = new Player(link);
   try {
-    await me.start(); sp1 = me; const info = { rule: r => me.send('r', [r]), play: q => { sendSong(me, 4, q); return tooOld(me, q) && OLDER; }, easy: on => before(me, 8) ? OLDER : void me.send('e', [on]) };
+    await me.start(); sp1 = me; const info = { rule: r => me.send('r', [r]), play: q => { sendSong(me, 4, q); return tooOld(me, q) && OLDER; }, easy: on => before(me, 8) ? OLDER : void me.send('e', [on]), songs: () => me.songs, ready: () => me.got === 15,
+      async save(n, q) { const no = tooOld(me, q); if (no) return no; const old = me.songs[n]; await sendSong(me, n, q); await sleep(120); await me.send('h'); for (let k = 0; k < 50; k++) { await sleep(80); if (me.songs[n] && me.songs[n] !== old && me.songs[n].l === (q.l || null)) return ''; } return 'The SP-1 did not keep the song. Try it again.'; } };
     page.begin(info);
-    me.changed = songsShown; me.state = (s, mask, pos, m) => {
+    me.changed = () => { songsShown(); page.slots(); }; me.state = (s, mask, pos, m) => {
       page.show(s, mask, pos, m); const n = me.now; mv = mv ? mv + (n.mv - mv) * .05 : n.mv;
       if (performance.now() - told > 1000) { told = performance.now(); page.ruleShown(n.flags >> 5 & 1); put('uState', state(n)); put('uNow', `The processor of the SP-1 is ${n.load}% busy, and its battery is ${battery(mv)}% full.`); $('uNow').hidden = false; }
     };

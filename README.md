@@ -77,29 +77,45 @@ There are four drum kits and twelve ready beats. While you tap, push the rocker 
 
 ### A song from a recording
 
-The page can make a song from a recording, for example an MP3 file. Use music that you made yourself, or music that you are allowed to use.
+The page can make a song from a recording, for example an MP3 file or a video file. Use music that you made yourself, or music that you are allowed to use.
 
-1. Open the guide on the page and push **Choose a recording**. The recording stays on your device.
+1. Push the plus button above the text, and then push **Choose a recording**. The recording stays on your device.
 2. The page finds the beat, the drums, the bass, the chords and the melody. If somebody sings, the voice becomes a melody without words. A song of four minutes takes about one minute.
 3. Play the recording and the song to compare them. The page shows the chords that it heard. You can change them, or paste the chords that you have, also in another key.
-4. Connect your SP-1 and push **Play this page's settings on the SP-1**, or save the song in a file.
+4. If your SP-1 is connected, the song goes to it directly. You can also save the song in a file.
 
 Such a song is longer than others. It is a row of parts with 8 bars each, and a verse or a chorus can come back. Push the rocker two times, fast, to go to the next part or to the part before it. You can change everything as in other songs, and you can save it as one of the four songs.
 
 In tests with made-up music, the page finds about 9 of 10 drum hits and chords, and 8 to 9 of 10 notes of the bass and the melody. Real recordings are harder. In four real songs with a singer, the page found 5 to 7 of 10 sung notes. If somebody raps, there is almost no melody, so most of these notes are wrong. The page tells you when the melody is not clear.
 
+### The tabs and the history
+
+Each song from a recording has a tab above the text. The tab shows the name of the song and the time since you made it, for example "2d ago". Push a tab to open its song. Push it again to change the lyrics, the length or the chords of this song.
+
+To save a song on a track button, push the small arrow on its tab or in the history. You then see four lights, and a light is on if its button has a song. An empty button takes the song at once. For another one, the page shows the name of its song first. The tab then shows the number and the colour of the button. If your SP-1 is connected, these are the buttons of the real SP-1.
+
+The tab keeps what you change in its song, and the button keeps the song as you saved it. A small mark on the number shows that the two are different. You can then save the song again, or go back to the saved version. The page also keeps the original that it made from the recording, so you can always go back to that one too.
+
+The tabs show the last eight songs, and the history shows all of them. The browser keeps the notes and the lyrics of these songs on your device. It does not keep the recordings.
+
 ### The lyrics
 
-The page can also show the lyrics of the recording. They take the place of the sentences above the SP-1, and they scroll as in a karaoke app. Each word lights up when it is sung. A button at the top of the page changes between the lyrics and the usual sentences.
+The page can also show the lyrics of the recording. They take the place of the sentences above the SP-1, and they scroll as in a karaoke app. Each word lights up when it is sung. The Lyrics button at the top of the page changes between the lyrics and the usual sentences.
 
-![The page on a phone. On the left, the lyrics are above the drawn SP-1, and the words that were sung are pink. On the right are the usual sentences](docs/lyrics.png)
+![The page on a phone. On the left, the lyrics are above the drawn SP-1, and the words that were sung are pink. On the right are the sections of the short version](docs/lyrics.png)
 
 - The page reads the artist and the title in the sound file, and it asks [LRCLIB](https://lrclib.net) for the lyrics. LRCLIB is a free collection of lyrics on the internet. The page sends only these two names, and never the recording. You can turn this search off.
-- If the sound file has no names in it, write the artist and the title in the two fields under the song. You can also choose a lyrics file from your device.
+- If the sound file has no names in it, write the artist and the title in the two fields. You can also choose a lyrics file from your device.
 - Many lyrics have a time for each line, and the page moves them so that they fit your recording. The time of each word is an estimate. If all words come too early or too late, you can move them.
 - If your SP-1 is connected, the lyrics follow the real SP-1.
 
-The page keeps the lyrics of your last twelve songs in your browser. They do not go into a song file or into the SP-1.
+### The short version for karaoke
+
+Most songs are too long for karaoke. The page can make a short version of a song, usually with a length of about two minutes. Push the tab of the song two times, and then push **The short version**.
+
+The page first finds the sections of the song. It uses the lines of the lyrics that come back, the parts in which nobody sings, and the places where the music changes. Then it keeps a short start, the first verse, the first chorus and the last chorus. If there is time, it adds other sections, for example the lines before the last chorus. The short version has a real end, and then the music stops. A real SP-1 plays some silence there and starts again, so push Play to stop it.
+
+These rules are only a guess about what people like. All sections are in a list with check marks, and you can choose others. You can also make the song shorter or longer with one push.
 
 ### The easy mode
 

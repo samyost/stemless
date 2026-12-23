@@ -7,8 +7,9 @@
 | Loops and beats from simulated hands with timing errors: is the loop what the person meant? | `python3 hands.py`, `beats.py` | the same |
 | The notes that come, on the display: are they what the synth plays later? | `node ahead.cjs` | `../build.sh` first, node |
 | The first song: the same in the core and on the page, its loudness and its load | `python3 firstsong.py` | the same, and node |
-| The page, with simulated fingers: what the display says and what the controls show | `python3 touch.py`, `undopage.py`, `songpage.py`, `looppage.py`, `drumpage.py`, `easypage.py`, `recpage.py`, `lyricspage.py`, `tall.py` | Playwright with Chromium. `FONT` can be a copy of the font Archivo |
+| The page, with simulated fingers: what the display says and what the controls show | `python3 touch.py`, `undopage.py`, `songpage.py`, `looppage.py`, `drumpage.py`, `easypage.py`, `recpage.py`, `lyricspage.py`, `historypage.py`, `savepage.py`, `tall.py` | Playwright with Chromium. `FONT` can be a copy of the font Archivo |
 | All sentences of the page: does each one fit on all screens? | `python3 fits.py` (add `quick` for a shorter one, and `show` to print them) | the same |
+| The sections of a song and its short version for karaoke: does each bar go to the right place, and is there a real end? | `node short.cjs` | node |
 | The lyrics: the names in sound files, texts with times, the choice between the answers of LRCLIB, the time of each word | `node lyrics.cjs` | node, ffmpeg |
 | How well does a recording become a song? | See `../listen/train/README.md` | node, ffmpeg, fluidsynth, espeak-ng |
 | The button reader with 160,000 random movements | `gcc -O2 -DDEV=.03 -DNOISE=5 -I../firmware/src device/buttons_test.c ../firmware/src/buttons.c -lm` | gcc |

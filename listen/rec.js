@@ -217,11 +217,24 @@ function fit(R, list) {                      /* the chords of the list become mo
   if (!list.length) return null; const own = new Set(list.map(c => c.root * 12 + c.type)); let best = null;
   for (let d = 0; d < 12; d++) { const like = new Float32Array(144); for (const v of own) { const r = ((v / 12 | 0) + d) % 12, t = v % 12; for (let k = 0; k < 12; k++) { const g = k === t ? 4 : FAMILY[k] === FAMILY[t] ? 3.2 : !FAMILY[k] || !FAMILY[t] ? 2 : 0; like[r * 12 + k] = Math.max(like[r * 12 + k], g); } } const row = harmony(R.C, R.bars * 2, like); if (d) row.sum -= 1; if (!best || row.sum > best.row.sum) best = { row, d, like }; }
   const near = c => { let q = null, m = 1e9; for (const v of own) { const r = ((v / 12 | 0) + best.d) % 12, t = v % 12; if (r !== c.root) continue; const e = t === c.type ? 0 : FAMILY[t] === FAMILY[c.type] ? 1 : !FAMILY[t] || !FAMILY[c.type] ? 2 : 3; if (e < m) { m = e; q = { root: r, type: t }; } } return q && m < 3 ? q : c; };
-  R.near = near; R.like = best.like; R.ch = best.row.map(near); R.chords = played(R); return best.d;
+  R.near = near; R.like = best.like; R.notes = null; R.ch = best.row.map(near); R.chords = played(R); return best.d;
 }
 function where(R, t) {                       /* a moment of the recording, in seconds, as a place in the song, in sixteenth notes */
   const { st, S } = R, f = t / R.slow * FPS; let a = 0, b = S - 1; if (f <= st[0]) return (f - st[0]) / (st[1] - st[0]) - R.phase - 16 * R.from; if (f >= st[b]) return b + (f - st[b]) / (st[b] - st[b - 1]) - R.phase - 16 * R.from;
   while (b - a > 1) { const m = a + b >> 1; st[m] <= f ? a = m : b = m; } return a + (f - st[a]) / (st[b] - st[a]) - R.phase - 16 * R.from;
+}
+function when(R, x) {                       /* the other way: a place in the song as a moment of the recording */
+  const { st, S } = R, i = x + R.phase + 16 * R.from, k = Math.max(0, Math.min(S - 2, Math.floor(i))); return (st[k] + (i - k) * (st[k + 1] - st[k])) / FPS * R.slow;
+}
+function moved(map, x) {                     /* a place of the full song in the short version, or null if this part is not there */
+  if (!map) return x; for (const m of map) if (x >= m.a - m.pick && x < m.z - (m.away || 0)) return x - m.a + m.at; return null;
+}
+function lite(R) {                           /* what the history keeps of a recording: enough to choose other sections or other lyrics later */
+  if (R.lite) return R; const small = v => Uint8Array.from(v, x => Math.round(Math.max(0, Math.min(1, x)) * 255)), { S, phase, bars, bpm, slow, swing, seconds, from, to, voices, sure, parts } = R;
+  return { lite: true, S, phase, bars, bpm, slow, swing, seconds, from, to, voices, sure, parts, st: Float32Array.from(R.st), ear: { on: small(R.ear.on), go: small(R.ear.go), fps: R.ear.fps, seconds: R.ear.seconds }, look: { change: R.look.change }, notes: R.notes = R.notes || notes(R), text: chordText(R) };
+}
+function full(R) {                           /* the same again, ready for use */
+  const big = v => v instanceof Uint8Array ? Float32Array.from(v, x => x / 255) : v; return R.lite ? { ...R, ear: { ...R.ear, on: big(R.ear.on), go: big(R.ear.go) } } : R;
 }
 function chordText(R) {                      /* what the page heard, one line for each different part */
   const o = []; for (let b = R.from; b < R.to; b += 8) { const c = []; for (let h = 0; h < 16; h++) { const i = (b * 2 + h), on = i < R.ch.length && R.chords.act[i] > .28 * R.chords.mid; c.push(on ? name(R.ch[i]) : ''); } let n = 16; for (const p of [4, 8]) if (n === 16 && c.every((v, i) => v === c[i % p])) n = p; const l = c.slice(0, n).filter((v, i, a) => v && v !== a[i - 1]); if (l.length > 1 && l[0] === l.at(-1) && n === 16) l.length = l.length; const t = l.join(' '); if (t && !o.includes(t)) o.push(t); } return o.join('\n');
@@ -252,7 +265,7 @@ async function analyze(x, wasm, N, tell = async () => {}, heard, side) {   /* he
   if (L.V) { const { n, a, so } = L.V, on = new Float32Array(n), go = new Float32Array(2 * n); for (let t = 0; t < n; t++) on[t] = 1 - a[t * 46 + VK]; for (let t = 0; t < 2 * n; t++) for (let k = 0; k < VK; k++) if (so[t * VK + k] > go[t]) go[t] = so[t * VK + k]; R.ear = { on, go, fps: FPS / 4 / slow, seconds: R.seconds }; }   /* for the lyrics: how probable a singer is, and the start of a sung note, in the time of the recording */
   { let n = 0, v = 0; R.mel.forEach((q, i) => { if (q.p >= 0) { n++; v += Math.exp(ml.sounds[i * 89 + q.p - 21]); } }); R.sure = n ? v / n : 1; }   /* how sure the melody is, 0 to 1. It is low if somebody raps */
   R.chords = played(R);
-  const busy = b => { let n = 0; for (let i = phase + b * 16; i < phase + b * 16 + 16; i++) n += (D.kick[i] > 0) + (D.snare[i] > 0) + (D.hat[i] > 0) * .5 + (R.bass[i]?.on ? 1 : 0) + (R.mel[i]?.on ? 1 : 0); return n + (R.chords.act[b * 2] > .4 * R.chords.mid ? 1 : 0) > 1.5; }; let a = 0, z = bars; while (a < z - 1 && !busy(a)) a++; while (z > a + 1 && !busy(z - 1)) z--; R.from = a; R.to = z; R.voices = voices(R); return R;
+  const busy = b => { let n = 0; for (let i = phase + b * 16; i < phase + b * 16 + 16; i++) n += (D.kick[i] > 0) + (D.snare[i] > 0) + (D.hat[i] > 0) * .5 + (R.bass[i]?.on ? 1 : 0) + (R.mel[i]?.on ? 1 : 0); return n + (R.chords.act[b * 2] > .4 * R.chords.mid ? 1 : 0) > 1.5; }; let a = 0, z = bars; while (a < z - 1 && !busy(a)) a++; while (z > a + 1 && !busy(z - 1)) z--; R.from = a; R.to = z; R.voices = voices(R); R.look = look(R); return R;
 }
 /* ---------- a Stemless song from it: the drums, the bass, the chords and the melody are the four sounds. Each part has 8 bars ---------- */
 const REST = 127, FREE = 13, OWNR = 12, TAPE = 0x5354, NTAPE = 2040, PART = 128;   /* 2040: a long song has one page of the SP-1's memory */
@@ -314,11 +327,11 @@ function notesOf(row) {                      /* steps -> [step, value]: a new no
 function part(q, max) {                      /* one part of 8 bars: the loops of the four sounds. q: from shape() */
   const len = new Array(16).fill(0), list = [[], [], [], []], put = (c, l, ev, n) => { if (!ev.length) return; const [e, k] = shorter(ev, n); e.forEach(([i, v]) => list[c].push([i, l, v])); len[c * 4 + l] = k; };
   put(0, 2, q.beat.map((m, i) => [i, 64 + m]).filter(e => e[1] > 64), q.beat.length); put(1, 0, notesOf(q.bass), q.bass.length);
-  const { row, on, where } = q.chord, many = where.filter(Boolean).length > 1, root = [], type = []; let last = 52, was = null, quiet = false;
+  const { row, on, where } = q.chord, W = (h, i) => (where[h >> 1].length ? where[h >> 1] : where)[(h % 2) * 8 + i], rows = where[0].length ? where : [where], root = [], type = []; let last = 52, was = null, quiet = false;
   for (let h = 0; h < 16; h++) {
     const c = row[h % row.length]; if (!on[h]) { if (!quiet) root.push([h * 8, REST]); quiet = true; was = null; continue; }
     const m = [36, 48, 60].map(b => b + c.root).filter(m => m > 44 && m < 61).sort((x, y) => Math.abs(x - last) - Math.abs(y - last))[0], neu = !was || c.root !== was.root || c.type !== was.type; last = m; quiet = false;
-    const at = many ? [0, 1, 2, 3, 4, 5, 6, 7].filter(i => where[(h % 2) * 8 + i]) : []; if (neu && (!at.length || at[0] > 3)) at.unshift(0); at.forEach(i => root.push([h * 8 + i, m - 24])); if (neu && (!type.length || type.at(-1)[1] !== c.type)) type.push([h * 8 + at[0], c.type]); was = c;
+    const many = rows[(h >> 1) % rows.length].filter(Boolean).length > 1, at = many ? [0, 1, 2, 3, 4, 5, 6, 7].filter(i => W(h, i)) : []; if (neu && (!at.length || at[0] > 3)) at.unshift(0); at.forEach(i => root.push([h * 8 + i, m - 24])); if (neu && (!type.length || type.at(-1)[1] !== c.type)) type.push([h * 8 + at[0], c.type]); was = c;
   }
   put(2, 0, root, PART); put(2, 1, type, PART); put(3, 0, notesOf(q.mel), q.mel.length);
   /* not too many changes: first the drums get one bar, then the shortest notes go: first of the chords, then of the bass, and of the melody last */
@@ -328,13 +341,99 @@ function part(q, max) {                      /* one part of 8 bars: the loops of
 }
 const pit = v => [v % 12, (v / 12 | 0) + 1], numbers = q => q.list.flat().map(([s, l, v]) => s << 9 | l << 7 | v);
 function song(R, opt = {}) {                 /* all of it, or only 8 bars from opt.bar */
-  const V = { ...R.voices, ...opt }, row = [], parts = [], keys = [], bars = opt.bar === undefined ? Array.from({ length: Math.min(64, Math.max(1, Math.ceil((R.to - R.from - 2) / 8))) }, (_, k) => R.from + k * 8) : [opt.bar], n = bars.length; let plan, max = 178, size, tight = 1;
-  do { if (max === 178) plan = shape(R, bars, tight); row.length = parts.length = keys.length = 0; size = 2 + n; for (let k = 0; k < n; k++) { const q = part(plan[k], max), key = JSON.stringify(q); let i = keys.indexOf(key); if (i < 0) { i = keys.push(key) - 1; parts.push(q); size += 15 + numbers(q).length; } row.push(i); } if (tight < 6 && size > NTAPE) tight *= 1.45; else max -= 12; } while (size > NTAPE && max > 40);
+  const bars = opt.bar === undefined ? Array.from({ length: Math.min(64, Math.max(1, Math.ceil((R.to - R.from - 2) / 8))) }, (_, k) => R.from + k * 8) : [opt.bar]; return tape(R, tight => shape(R, bars, tight), bars.length, opt);
+}
+function tape(R, planOf, n, opt = {}) {      /* planOf: what the four sounds do in each part of 8 bars. If it is too much for one page of the memory, more parts must be alike, and then the shortest notes go */
+  const V = { ...R.voices, ...opt }, row = [], parts = [], keys = []; let plan, max = 178, size, tight = 1;
+  do { if (max === 178) plan = planOf(tight); row.length = parts.length = keys.length = 0; size = 2 + n; for (let k = 0; k < n; k++) { const q = part(plan[k], max), key = JSON.stringify(q); let i = keys.indexOf(key); if (i < 0) { i = keys.push(key) - 1; parts.push(q); size += 15 + numbers(q).length; } row.push(i); } if (tight < 6 && size > NTAPE) tight *= 1.45; else max -= 12; } while (size > NTAPE && max > 40);
   const first = (c, l, d) => { for (const q of parts) { const e = q.list[c].find(e => e[1] === l && !(l === 0 && e[2] === REST)); if (e) return e[2]; } return d; }, has = c => parts.some(q => q.list[c].some(e => e[1] || e[2] !== REST) && q.list[c].length); const P = [[0, 2, V.kit, OWNR, 500, 8, 0, 1, 0, 0, has(0) ? 0 : 1, 780]];
   let [r, o] = pit(first(1, 0, 12)); P.push([r, o, 0, FREE, 460, V.bass, 0, 1, 0, 0, has(1) ? 0 : 1, 800]); [r, o] = pit(first(2, 0, 28)); P.push([r, o, first(2, 1, 4), FREE, 430, V.ch, 0, 1, 0, 0, has(2) ? 0 : 1, 560]); [r, o] = pit(first(3, 0, 48)); P.push([r, o, 0, FREE, 480, V.mel, 0, 1, 0, 0, has(3) ? 0 : 1, 700]);
   const pack = q => [15 + numbers(q).length, 0, 0, 0, 0, ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => q.len[2 * i] | q.len[2 * i + 1] << 8), q.list[0].length | q.list[1].length << 8, q.list[2].length | q.list[3].length << 8, ...numbers(q)], q = parts[row[0]];
   return { p: P.flat(), g: [Math.min(180, Math.max(60, Math.round(R.bpm))), opt.swing ?? R.swing ?? 0, 200, 280, 0, 13, 0], r: [0, 0, 0, 0], s: [1, 2, 3, 4], m: [...q.len, ...q.list.map(l => l.length), ...numbers(q)], l: opt.bar === undefined ? [TAPE, n, ...row, ...parts.flatMap(pack)] : null, f: P.map(q => q[11] / 1000), parts: n, size, voices: V, row, plan: parts };
 }
-return { SR, HOP, FPS, NB, EDGE, spectrum, singer, tuning, stretch, sung, melody, swing, part, played, voices, fft, bands, onsets, tempo, tempos, beats, smooth, grid, peaks, caught, pulse, sixteenths, listen, nets, drums, slices, line, chords, follow, pick, pooled, habits, loop, harmony, chordOf, chordList, fit, chordText, where, profile, novelty, sig, analyze, song, beatOf, shape };
+/* ---------- the sections of a song: the start, the verses, the chorus, the parts without singing, the end. All places are in bars from the first bar ---------- */
+function look(R) {                           /* what each bar is like: how loud, the drums, the chords, the bass, a singer; and how much the music changes at its start, about 0 to 1 */
+  const n = R.bars, S = R.S, at = b => R.phase + b * 16, tm = b => R.st[Math.min(S - 1, Math.max(0, at(b)))], o = { loud: new Float32Array(n), on: new Float32Array(n), like: new Float32Array(n * 120), change: new Float32Array(n + 1) }, tone = new Float32Array(n * NB), e = R.ear;
+  for (let b = 0; b < n; b++) {
+    const t0 = Math.round(tm(b)), t1 = Math.max(t0 + 1, Math.round(tm(b + 1))), T = o.like.subarray(b * 120, b * 120 + 120); let all = 0; for (let t = t0; t < t1; t++) for (let k = 0; k < NB; k++) { const v = R.B.o[t * NB + k] ** 2; tone[b * NB + k] += v; all += v; }
+    for (let k = 0; k < NB; k++) tone[b * NB + k] = Math.log10(tone[b * NB + k] / (t1 - t0) + 1e-9); o.loud[b] = 10 * Math.log10(all / (t1 - t0) + 1e-9); [R.D.kick, R.D.snare, R.D.hat].forEach((d, j) => { for (let i = 0; i < 16; i++) T[j * 16 + i] = sig(d[at(b) + i] ?? -5); });
+    for (let q = 0; q < 2; q++) for (let k = 0; k < 144; k++) T[48 + q * 12 + (k / 12 | 0)] += Math.exp(R.C[(b * 2 + q) * 144 + k] || -9); for (let i = 0; i < 16; i++) for (let p = 3; p < 46; p++) T[72 + (i >> 2) * 12 + (p + 9) % 12] += Math.exp(R.bs.sounds[(at(b) + i) * 89 + p] ?? -30) / 4;
+    if (e) { const f = e.fps * R.slow / FPS, i = Math.round(t0 * f), j = Math.max(i + 1, Math.round(t1 * f)); for (let k = i; k < j; k++) o.on[b] += (e.on[k] || 0) / (j - i); }
+  }
+  for (const [X, w, a, z, g] of [[tone, NB, 0, NB, 1], [o.like, 120, 0, 48, 1.4], [o.like, 120, 48, 72, .7], [o.like, 120, 72, 120, .7]]) for (const far of [2, 4]) {   /* two and four bars before each place against the bars after it */
+    const v = new Float32Array(n + 1), mean = (i, j) => { const m = new Float64Array(z - a); let c = 0; for (let b = Math.max(0, i); b < Math.min(n, j); b++) { c++; for (let k = a; k < z; k++) m[k - a] += X[b * w + k]; } return m.map(x => x / Math.max(1, c)); }; for (let b = 1; b < n; b++) { const x = mean(b - far, b), y = mean(b, b + far); let d = 0; for (let k = 0; k < x.length; k++) d += (x[k] - y[k]) ** 2; v[b] = Math.sqrt(d); }
+    const l = Array.from(v).sort((x, y) => x - y), mid = l[n >> 1], top = l[Math.floor(n * .93)] - mid || 1; for (let b = 1; b < n; b++) o.change[b] += g * Math.max(-.5, Math.min(1.6, (v[b] - mid) / top)) / 7.6;
+  } o.change[0] = o.change[n] = 1; return o;
+}
+const word = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['\u2018\u2019`\u00b4]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+function blocks(L) {                         /* lines [{ x, e, text }] -> blocks of lines. back: the part of a block whose words come back at another place, as in a chorus */
+  const n = L.length, key = L.map(l => word(l.text)), alike = (i, j) => { if (i < 0 || j < 0 || i >= n || j >= n || !key[i] || !key[j]) return false; if (key[i] === key[j]) return true; const a = new Set(key[i].split(' ')), b = new Set(key[j].split(' ')); let c = 0; for (const w of a) if (b.has(w)) c++; return a.size > 2 && c >= .7 * Math.max(a.size, b.size); };
+  const M = key.map((k, i) => key.map((_, j) => j).filter(j => j !== i && Math.abs(L[i].x - L[j].x) > 5 && alike(i, j) && (alike(i - 1, j - 1) || alike(i + 1, j + 1) || k.split(' ').length > 3))), back = M.map(m => m.length > 0), first = M.map((m, i) => m.some(j => !alike(i - 1, j - 1))); let o = [], b = null;
+  L.forEach((l, i) => { const p = L[i - 1]; if (!p || l.x - p.e > 2.4 || l.x - L[b.i].x > 2.5 && (back[i] !== back[i - 1] || back[i] && first[i])) o.push(b = { i, j: i }); b.j = i + 1; });
+  for (let k = 0; k < o.length && o.length > 1; k++) { const q = o[k]; if (q.j - q.i > 1 && L[q.j - 1].e - L[q.i].x > 2.2) continue; const p = o[k - 1], z = o[k + 1], g0 = p ? L[q.i].x - L[p.j - 1].e : 99, g1 = z ? L[z.i].x - L[q.j - 1].e : 99; if (Math.min(g0, g1) > 4) continue; if (g0 <= g1) p.j = q.j; else z.i = q.i; o.splice(k--, 1); }   /* one short line goes to the block that is nearer */
+  for (const q of o) { let r = 0, all = 0; for (let i = q.i; i < q.j; i++) { const d = L[i].e - L[i].x + .5; all += d; if (back[i]) r += d; } q.back = r / all; }
+  for (let k = 1; k < o.length; k++) { const p = o[k - 1], q = o[k]; if (p.back < .5 || q.back < .5 || L[q.i].x - L[p.j - 1].e > 2.4 || L[q.j - 1].e - L[p.i].x > 17) continue; let same = 0; for (let i = q.i; i < q.j; i++) for (let j = p.i; j < p.j; j++) if (alike(i, j)) { same++; break; } if (same >= .5 * (q.j - q.i) && L[q.i].x - L[p.i].x > 6.5) continue; p.j = q.j; p.back = (p.back + q.back) / 2; o.splice(k--, 1); }   /* neighbours that both come back are one chorus, but not if the second one starts the first one again */
+  return o.length > 2 ? o.filter(b => b.j - b.i > 1 || L[b.i].e - L[b.i].x > 1.1) : o;
+}
+const eights = d => { d = ((d % 8) + 8) % 8; return d === 0 ? 0 : d === 4 ? .12 : d % 2 ? .5 : .32; };   /* most sections have 8 bars, or 4 */
+function sections(R, L) {                    /* L: the lines with their places in bars: { x, e, text } */
+  const N = R.look.change, n = R.bars, from = R.from, to = R.to, o = blocks(L); if (!o.length) return []; const X = o.map(b => L[b.i].x), E = o.map(b => L[b.j - 1].e);
+  /* the music of a block starts at the bar line near its first line, where the music changes, and 4 or 8 bars after the last one */
+  let best = null; o.forEach((_, k) => { const lo = Math.max(from, Math.floor(Math.max(k ? E[k - 1] - .35 : from, X[k] - 2.5))), hi = Math.max(lo, Math.min(n - 1, Math.ceil(X[k] + .9))), c = []; for (let v = lo; v <= hi; v++) { const d = X[k] - v, cost = (d < -1.1 ? .9 : d < -.75 ? .4 : d < -.5 ? .15 : d <= .35 ? 0 : d <= 1.25 ? .2 : .36) - N[v]; let m = { v, s: cost + .5 * eights(v - from), p: null }; if (best) { m = null; for (const q of best) { const s = q.s + cost + (X[k] - E[k - 1] > 4 ? .5 : 1) * eights(v - q.v) + (v <= q.v ? 9 : 0); if (!m || s < m.s) m = { v, s, p: q }; } } c.push(m); } best = c; });
+  let e = best.reduce((x, y) => y.s < x.s ? y : x); const st = [], out = [], add = (a, z, kind, i, j, of = -1) => { if (z > a) out.push({ a, z, kind, i, j, of }); }; while (e) { st.unshift(e.v); e = e.p; }
+  { const d = o.map((b, k) => X[k] - st[k]), c = d.filter((_, k) => o[k].back > .5).sort((x, y) => x - y), mid = c[c.length >> 1]; if (c.length > 2) o.forEach((b, k) => { const v = Math.round(X[k] - mid); if (b.back > .5 && Math.abs(d[k] - mid) > .6 && v >= from && (!k || v > Math.max(st[k - 1] + 2, E[k - 1] - .5)) && (k + 1 === o.length || v < st[k + 1] - 1)) st[k] = v; }); }   /* all choruses start in the same way */
+  add(from, st[0], 'start', 0, 0);
+  o.forEach((b, k) => { const last = k + 1 === o.length, next = last ? Math.max(to, st[k] + 1) : st[k + 1], kind = b.back > .5 ? 'chorus' : 'verse'; let z = next;
+    if (last || next - E[k] > 3.2) { let m = null; for (let v = Math.max(st[k] + 1, Math.ceil(E[k] - .25)); v <= Math.min(next, Math.ceil(E[k]) + 4); v++) { const s = eights(v - st[k]) - .6 * N[v] + .09 * (v - E[k]); if (!m || s < m.s) m = { v, s }; } if (m && (last || next - m.v >= 4)) z = m.v; }
+    let p = st[k], i = b.i; while (z - p > 12) {   /* a long block: two or more pieces, at a multiple of 8 bars where a line starts */
+      let m = null; for (let v = p + 7; v <= Math.min(z - 6, p + 17); v++) { let j = i + 1; while (j < b.j && L[j].x <= v - .9) j++; if (j >= b.j) continue; const d = L[j].x - v, s = eights(v - p) - .5 * N[v] + (Math.abs(d) > .85 ? .5 : 0) + (L[j - 1].e > v + .4 ? .8 : 0) + .03 * Math.abs(v - p - 8); if (s < .6 && (!m || s < m.s)) m = { v, j, s }; } if (!m) break; add(p, m.v, kind, i, m.j, k); p = m.v; i = m.j; }
+    add(p, z, kind, i, b.j, k); if (next > z) add(z, next, last ? 'end' : 'play', b.j, b.j); });
+  return out;
+}
+function sectionsByEar(R) {                 /* the same without lyrics: sections of about 8 bars that start where the music changes. If somebody sings in them, the loudest kind that comes back is the chorus */
+  const { change, on, loud, like } = R.look, a = R.from, z = R.to, n = z - a, S = new Float64Array(n + 1).fill(-1e9), P = new Int16Array(n + 1), N = R.notes = R.notes || notes(R); S[0] = 0;
+  for (let e = 2; e <= n; e++) for (let l = 2; l <= Math.min(20, e); l++) { const b = e - l, v = S[b] + (e < n ? change[a + e] : 0) - eights(l) - .05 * Math.abs(l - 8) - .22 - (l > 12 ? .3 : 0); if (v > S[e]) { S[e] = v; P[e] = b; } }
+  const cut = [n]; while (cut[0] > 0) cut.unshift(P[cut[0]]); const o = cut.slice(1).map((e, k) => ({ a: a + cut[k], z: a + e, i: 0, j: 0, of: -1 })), mean = (v, s) => { let x = 0; for (let b = s.a; b < s.z; b++) x += v[b] || 0; return x / (s.z - s.a); };
+  const all = Array.from(on.subarray(a, z)).sort((x, y) => x - y), hi = all[Math.floor(n * .8)] || 0, lo = all[Math.floor(n * .1)] || 0, th = Math.max(.3, lo + .5 * (hi - lo)); o.forEach(s => { s.on = mean(on, s); s.loud = mean(loud, s); s.sung = s.on > th; });
+  /* how alike are two sections? The notes of the melody, and the chords and the bass */
+  const pair = (x, y) => { const l = Math.min(x.z - x.a, y.z - y.a) * 16; let hit = 0, m = 0, c = 0, u = 1e-9, v = 1e-9; for (let i = 0; i < l; i++) { const p = N.mel[(x.a - a) * 16 + i] >> 1, q = N.mel[(y.a - a) * 16 + i] >> 1; if (p || q) m++; if (p && p === q) hit++; } for (let b = 0; b < l / 16; b++) for (let k = 48; k < 120; k++) { const p = like[(x.a + b) * 120 + k], q = like[(y.a + b) * 120 + k]; c += p * q; u += p * p; v += q * q; } return .6 * (m > 20 ? hit / m : 0) + .4 * c / Math.sqrt(u * v); };
+  const V = o.filter(s => s.sung), G = []; for (const s of V) { let b = null; for (const g of G) { const v = Math.max(...g.map(t => pair(s, t))); if (v > .5 && (!b || v > b.v)) b = { v, g }; } if (b) b.g.push(s); else G.push([s]); }
+  const back = G.filter(g => g.length > 1), rank = g => g.reduce((x, s) => x + s.loud, 0) / g.length + 1.2 * Math.min(4, g.length) + (g[0] === V[0] ? -2.5 : 0), best = back.length ? back.reduce((x, y) => rank(y) > rank(x) ? y : x) : null; if (V.length) V.forEach((s, k) => { s.i = k; s.j = k + 1; s.of = k; });
+  const f = o.findIndex(s => s.sung), l = o.length - 1 - [...o].reverse().findIndex(s => s.sung); o.forEach((s, k) => { s.kind = s.sung ? best && best.includes(s) ? 'chorus' : 'verse' : k < f ? 'start' : k > l ? 'end' : 'play'; });
+  const m = []; for (const s of o) { const p = m.at(-1); if (p && p.kind === s.kind && !s.sung) p.z = s.z; else m.push(s); } R.lines = V.map(s => ({ x: s.a, e: s.z - .3, text: '' })); return m;
+}
+/* ---------- the short version for karaoke ---------- */
+function choose(R, list, want = 110) {       /* which sections stay, so that the song has about so many seconds? A short start, the first verse, the first chorus, the last chorus and the end. If there is time, more of them come back, the best ones first */
+  const bar = 240 / R.bpm, sung = list.map((s, k) => k).filter(k => list[k].i < list[k].j), len = k => (list[k].z - list[k].a) * bar, keep = list.map(() => false), units = [], cho = sung.filter(k => list[k].kind === 'chorus'); if (!sung.length) return list.map(() => true);
+  for (const k of cho) { const u = units.at(-1); if (u && u.at(-1) === k - 1 && (list[k].of === list[k - 1].of || (list[k - 1].z - list[u[0]].a) < 7)) u.push(k); else units.push([k]); }   /* a short chorus takes its neighbour */
+  const c0 = units[0] || [], c1 = units.length > 1 ? units.at(-1) : [], v0 = sung.filter(k => !c0.length || k < c0[0]), rest = sung.filter(k => !v0.includes(k) && !c0.includes(k) && !c1.includes(k)); let total = head(R, list) * bar + 1.5 * bar; const take = l => l.forEach(k => { if (!keep[k]) { keep[k] = true; total += len(k); } });
+  /* the first verse has its first lines and the lines before the chorus, about 40 seconds at most */
+  if (list[0].kind === 'start') keep[0] = true; const most = Math.max(40, want * .36); if (v0.length) { take([v0[0]]); const l = [v0.at(-1), ...v0.slice(1, -1)]; let t = len(v0[0]); for (const k of l) if (!keep[k] && t + len(k) <= most) { take([k]); t += len(k); } }
+  take(c0); if (c1.length) take(c1); else if (rest.length) take([rest.at(-1)]);
+  const end = c1[0] ?? sung.at(-1) + 1, second = units[1] && units[1] !== c1 ? units[1][0] : end, between = rest.filter(k => list[k].kind === 'verse' && k > (c0.at(-1) ?? -1) && k < second), late = rest.filter(k => list[k].kind === 'verse' && k >= second && k < end);
+  const more = [late.at(-1), between.at(-1), ...(units.length > 2 && units.at(-2).at(-1) === end - 1 ? units.at(-2) : []), ...between.slice(0, -1).reverse(), ...late.slice(0, -1).reverse(), ...units.slice(1, -1).reverse().flat(), ...v0, ...rest].filter(k => k !== undefined);
+  for (const k of more) if (!keep[k] && total < want * .92 && total + len(k) < want * 1.28) take([k]); return keep;
+}
+function head(R, list) { return list[0].kind === 'start' ? Math.min(list[0].z - list[0].a, 240 / R.bpm > 2.3 ? 2 : 4) : 0; }   /* the bars of the start that stay */
+function notes(R) {                          /* the full song step by step, as the four sounds play it. bass and mel: 0 = nothing, else 2 * (note + 1) + 1 if it starts here */
+  const w = Array.from({ length: Math.min(64, Math.max(1, Math.ceil((R.to - R.from) / 8))) }, (_, k) => R.from + k * 8), plan = shape(R, w, 1), n = w.length * 8, o = { n, bass: new Uint8Array(n * 16), mel: new Uint8Array(n * 16), drum: new Uint8Array(n * 16), root: new Int8Array(n * 2).fill(-1), type: new Uint8Array(n * 2), hits: new Uint16Array(n) }, code = v => v.p < 0 ? 0 : 2 * (v.p + 1) + (v.on ? 1 : 0);
+  plan.forEach((q, k) => { const at = k * PART; for (let i = 0; i < PART; i++) { o.bass[at + i] = code(q.bass[i % q.bass.length]); o.mel[at + i] = code(q.mel[i % q.mel.length]); o.drum[at + i] = q.beat[i % q.beat.length]; } for (let h = 0; h < 16; h++) if (q.chord.on[h]) { const c = q.chord.row[h % q.chord.row.length]; o.root[k * 16 + h] = c.root; o.type[k * 16 + h] = c.type; } let m = 0; q.chord.where.forEach((v, i) => { if (v) m |= 1 << i; }); for (let b = 0; b < 8; b++) o.hits[k * 8 + b] = m; }); return o;
+}
+function short(R, list, keep) {              /* a song from the sections that stay. map: [{ a, z, at, pick }]: these steps of the full song are at this step now, and the voice starts so many steps before it. end: where the song is over */
+  const N = R.notes = R.notes || notes(R), from = R.from, L = R.lines || [], map = []; let at = 0; const first = keep.indexOf(true); if (first < 0) return null; const count = list[0].kind === 'start' && keep[0] ? 0 : 240 / R.bpm < 1.7 ? 2 : 1; at = count * 16;   /* no start: a hat counts one bar, or two */
+  const pick = k => { const s = list[k], l = s && s.i < s.j && L[s.i]; return l && l.x < s.a ? Math.min(15, Math.ceil((s.a - l.x) * 16) + 1) : 0; };   /* the first words can come before the bar line */
+  list.forEach((s, k) => { if (!keep[k]) return; const a = ((k || s.kind !== 'start' ? s.a : s.z - head(R, list)) - from) * 16, z = (s.z - from) * 16, p = map.at(-1); if (p && p.k === k - 1) { p.z = z; p.k = k; } else map.push({ a, z, at, pick: p || count ? pick(k) : 0, k }); at += z - a; });
+  /* the last word, and one more bar line where the song ends */
+  const last = map.at(-1), s = list[last.k], word_ = s.i < s.j ? (L[s.j - 1].e - from) * 16 : last.z, over = Math.ceil((word_ - 5) / 16) * 16; if (s.i < s.j && over > last.a + 16 && last.z - over >= 32) { at -= last.z - over; last.z = over; } const stop = last.z, end = at, total = Math.ceil((end + 28) / PART) * PART;
+  const o = { bass: new Uint8Array(total), mel: new Uint8Array(total), drum: new Uint8Array(total), root: new Int8Array(total / 8).fill(-1), type: new Uint8Array(total / 8), hits: new Uint16Array(total / 16) }, S = N.n * 16;
+  for (let i = 0; i < count * 4; i++) o.drum[i * 4] = 4;
+  map.forEach((m, j) => { const next = map[j + 1], away = m.away = next ? pick(m.k + 1) : 0; for (let i = m.a; i < m.z && i < S; i++) { const t = m.at + i - m.a; o.bass[t] = N.bass[i] | (i === m.a && N.bass[i] ? 1 : 0); o.drum[t] = N.drum[i]; if (i < m.z - away) o.mel[t] = N.mel[i]; if (!(i % 8)) { o.root[t / 8] = N.root[i / 8]; o.type[t / 8] = N.type[i / 8]; } if (!(i % 16)) o.hits[t / 16] = N.hits[i / 16]; }
+    if (m.pick) { let on = false; for (let i = m.a - m.pick; i < m.a; i++) { const v = i >= 0 ? N.mel[i] : 0, t = m.at + i - m.a; if (v & 1) on = true; if (t >= 0) o.mel[t] = on ? v : 0; } } else if (o.mel[m.at] && !(o.mel[m.at] & 1)) for (let t = m.at; t < total && o.mel[t] && !(o.mel[t] & 1); t++) o.mel[t] = 0; });   /* a note of another section does not go on here */
+  /* the end: everything plays once more on the bar line, and the bass and the chord sound for one bar */
+  const e = stop < S ? stop : last.a; o.drum[end] = 1; let b = 0; for (let i = e; i < Math.min(S, e + 8) && !b; i++) b = N.bass[i]; const root = N.root[Math.min(N.n * 2 - 1, e / 8)]; if (!b && root >= 0) b = 2 * (root + 36 + (root < 4 ? 12 : 0) + 1); for (let i = 0; i < 16; i++) o.bass[end + i] = b ? (b & 254) | (i ? 0 : 1) : 0; if (root >= 0) { for (let h = 0; h < 2; h++) { o.root[end / 8 + h] = root; o.type[end / 8 + h] = N.type[e / 8]; } o.hits[end / 16] = 1; }
+  const line = (v, k) => Array.from(v.subarray(k * PART, k * PART + PART), c => ({ p: (c >> 1) - 1, on: !!(c & 1) })), plan = Array.from({ length: total / PART }, (_, k) => ({ bass: line(o.bass, k), mel: line(o.mel, k), beat: Array.from(o.drum.subarray(k * PART, k * PART + PART)), chord: { row: Array.from({ length: 16 }, (_, h) => ({ root: Math.max(0, o.root[k * 16 + h]), type: o.type[k * 16 + h] })), on: Array.from({ length: 16 }, (_, h) => o.root[k * 16 + h] >= 0), where: Array.from({ length: 8 }, (_, b) => Array.from({ length: 16 }, (_, i) => !!(o.hits[k * 8 + b] >> i & 1))) } }));
+  const song = tape(R, () => plan, plan.length); return { ...song, map, end: end + 20, count };
+}
+return { SR, HOP, FPS, NB, EDGE, spectrum, singer, tuning, stretch, sung, melody, swing, part, played, voices, fft, bands, onsets, tempo, tempos, beats, smooth, grid, peaks, caught, pulse, sixteenths, listen, nets, drums, slices, line, chords, follow, pick, pooled, habits, loop, harmony, chordOf, chordList, fit, chordText, where, when, moved, lite, full, profile, novelty, sig, analyze, song, tape, beatOf, shape, look, blocks, sections, sectionsByEar, choose, head, notes, short };
 })();
 if (typeof module !== 'undefined') module.exports = Rec;

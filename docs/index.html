@@ -18,9 +18,9 @@
 :root{color-scheme:light;--ground:#fff;--ink:#17141c;--soft:#e0dbe3;--c0:#ff5b3d;--c1:#58a6ff;--c2:#ffc72e;--c3:#ff9fd0;--cf:#c9c3cc;--dark:#17141c;
   --case:#17141c;--tab:#ddd7e1;--tabt:#17141c;--dim:#453e50;   /* the body, the buttons on its edges, and a light that is off */
   --show:194px;--side:20px;--l1:22px;--l2:45px;--s:17px;--sl:25px;--nav:46px;
-  --out:6px;--rock:44px;--right:56px;--vol:38px;--rad:30px;--in:9px;--lg:6px;--drop:28px;--rkh:196px;--play:88px;--strip:22px;--dot:11px;--lamp:26px;--led:13px;--pad:80px;--name:15px;--fine:75%;--safe:10px;--ly:24px;--above:var(--show)}
-@media (max-width:379px),(max-height:679px){:root{--show:172px;--side:16px;--l1:20px;--l2:39px;--s:16px;--sl:23px;--nav:42px;--out:4px;--rock:42px;--right:53px;--vol:34px;--rad:26px;--in:8px;--lg:5px;--drop:26px;--rkh:150px;--play:72px;--lamp:23px;--pad:68px;--fine:70%;--safe:8px;--ly:21px}}
-@media (max-height:599px){:root{--show:152px;--l1:18px;--l2:32px;--s:15px;--sl:21px;--nav:38px;--vol:32px;--drop:22px;--rkh:112px;--play:56px;--lamp:19px;--led:11px;--pad:54px;--safe:6px;--ly:19px}}
+  --out:6px;--rock:44px;--right:56px;--vol:38px;--rad:30px;--in:9px;--lg:6px;--drop:28px;--rkh:196px;--play:88px;--strip:22px;--dot:11px;--lamp:26px;--led:13px;--pad:80px;--name:15px;--fine:75%;--safe:10px;--ly:24px;--tabs:50px;--above:calc(var(--show) + var(--tabs))}
+@media (max-width:379px),(max-height:679px){:root{--show:172px;--side:16px;--l1:20px;--l2:39px;--s:16px;--sl:23px;--nav:42px;--out:4px;--rock:42px;--right:53px;--vol:34px;--rad:26px;--in:8px;--lg:5px;--drop:26px;--rkh:150px;--play:72px;--lamp:23px;--pad:68px;--fine:70%;--safe:8px;--ly:21px;--tabs:46px}}
+@media (max-height:599px){:root{--show:152px;--l1:18px;--l2:32px;--s:15px;--sl:21px;--nav:38px;--vol:32px;--drop:22px;--rkh:112px;--play:56px;--lamp:19px;--led:11px;--pad:54px;--safe:6px;--ly:19px;--tabs:42px}}
 @media (max-width:339px){:root{--l1:19px;--l2:35px;--s:14.5px;--sl:20px;--name:13px;--out:3px;--rock:40px;--right:50px;--in:6px;--lg:4px}}
 @media (min-width:900px) and (min-height:760px){:root{--show:222px;--side:26px;--l1:26px;--l2:56px;--s:18px;--sl:27px;--nav:54px;--out:16px;--rock:54px;--right:70px;--vol:42px;--rad:34px;--in:11px;--lg:8px;--drop:32px;--strip:26px;--dot:12px;--led:14px;--pad:88px;--name:17px;--ly:30px}}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--ground:#141216;--ink:#f6f3f7;--soft:#2a262e;--case:#302b36;--tab:#5a5263;--tabt:#fff;--dim:#57505f}}
@@ -37,11 +37,35 @@ button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cu
 #show,#dev{--W:calc(100cqw - 2*var(--out) - var(--rock) - var(--right));--H:calc(100cqh - var(--above) - var(--vol) - var(--safe));--w:min(var(--W),var(--H)/1.45);--h:min(var(--H),var(--w)*1.55);--room:calc(100cqh - var(--above) - var(--vol) - var(--safe) - var(--h))}
 
 /* ---------- the sentence ---------- */
-#show{flex:1 0 var(--show);padding:0 var(--side);display:grid;grid-template-rows:var(--nav) calc(var(--room)*.36) auto auto minmax(0,1fr);overflow:hidden}
-#say{grid-row:3}#small{grid-row:4}
+#show{flex:1 0 var(--above);padding:0 var(--side);display:grid;grid-template-rows:var(--nav) auto calc(var(--room)*.36) auto auto minmax(0,1fr);overflow:hidden}
+#say{grid-row:4}#small{grid-row:5}
 #show nav{display:flex;justify-content:space-between;align-items:center;margin:0 -10px}
 #show nav button{height:32px;padding:0 11px;font-size:15px;font-weight:600;font-stretch:88%;border-radius:10px;background:var(--soft);position:relative;white-space:nowrap}
 #show nav button::after{content:"";position:absolute;inset:-7px -8px}
+#show nav button[aria-pressed=true]{background:var(--ink);color:var(--ground)}
+/* one tab for each of the last songs. Its arrow saves the song on a track button, and then the tab has the number and the colour of this button */
+#tabs{grid-row:2;height:var(--tabs);display:flex;gap:6px;align-items:start;margin:0 -10px}
+#tabs button{flex:none;height:calc(var(--tabs) - 6px);border-radius:12px;background:var(--soft);font-stretch:88%;white-space:nowrap}
+#tabs button[aria-current=true]{background:var(--ink);color:var(--ground)}
+#more{width:calc(var(--tabs) - 6px);display:grid;place-items:center;font-size:15px;font-weight:600}#more svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+#more.wide{width:auto;grid-auto-flow:column;gap:9px;padding:0 16px 0 13px}#more:not(.wide) span{display:none}
+#last{flex:1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x proximity}#last::-webkit-scrollbar{display:none}
+.pair{flex:none;height:calc(var(--tabs) - 6px);display:flex;border-radius:12px;background:var(--soft);scroll-snap-align:start}#tabs .pair button{background:none}#tabs .now{background:var(--ink);color:var(--ground)}
+.tab{padding:0 3px 0 12px;text-align:start;display:grid;align-content:center}.tab:last-child{padding-inline-end:12px}.tab b{font-size:15px;line-height:1.16;font-weight:650;letter-spacing:-.005em}.tab small{font-size:12.5px;line-height:1.2;font-weight:500;display:flex;align-items:center;gap:4px;color:color-mix(in srgb,currentColor 76%,transparent)}
+.save{display:flex;align-items:center;justify-content:center;gap:3px;min-width:38px;padding:0 10px 0 7px}.save svg,.off svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;opacity:.74}.save:hover svg,.off:hover svg,.save[aria-expanded=true] svg{opacity:1}
+.on{position:relative;font-style:normal;display:grid;place-items:center;width:19px;height:19px;border-radius:6px;background:var(--c);color:#17141c;font-size:13px;font-weight:750;font-stretch:88%;line-height:1}.on.old::after{content:"";position:absolute;top:-4px;inset-inline-end:-4px;width:8px;height:8px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--soft)}.now .on.old::after{background:var(--ground);box-shadow:0 0 0 2px var(--ink)}.on.fresh{animation:pop .5s cubic-bezier(.3,1.7,.5,1)}@keyframes pop{from{transform:scale(.2)}}
+/* four lights on a dark panel, as on the body of the SP-1. A light is on when its button has a song. The button is larger than its light */
+#dots{--p:#1b1820;--k:#2b2733;position:fixed;z-index:9;width:248px;padding:10px;border-radius:20px;background:var(--p);color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 12px 34px rgba(10,8,14,.36);display:flex;flex-direction:column;gap:10px;animation:come .14s ease-out}@keyframes come{from{opacity:0;transform:translateY(-6px)}}
+#dots.up{flex-direction:column-reverse}#dots>div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#dots p{margin:0 4px;font-size:16px;line-height:1.3;font-weight:600;text-wrap:balance;overflow-wrap:anywhere}#dots p:empty{display:none}#dots .act{min-height:44px;background:#3d3747;color:#fff}#dots #dotYes{background:#fff;color:#17141c}#dots :focus-visible{outline-color:#fff}
+.dot{position:relative;height:52px;display:grid;place-items:center;border-radius:12px;background:var(--k)}.dot:hover{background:#39333f}.dot:disabled{cursor:default}.dot[aria-pressed=true]{box-shadow:0 0 0 2px var(--p),0 0 0 4px #fff}
+.dot b{position:absolute;top:6px;inset-inline-start:8px;font-size:12px;line-height:1;font-weight:650;color:rgba(255,255,255,.62)}
+.dot i{position:relative;width:14px;height:14px;border-radius:50%;background:color-mix(in srgb,var(--c) 30%,var(--k))}
+.dot i::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--c);box-shadow:0 0 7px color-mix(in srgb,var(--c) 60%,transparent);opacity:0;transition:opacity .5s ease-out}.dot.full i::after{opacity:1;animation:lit .35s ease-out;transition-duration:.12s}@keyframes lit{from{opacity:0}}.dot.again i::after{animation:relit .6s ease-out}@keyframes relit{0%,35%{opacity:0}}
+#dots.wait [aria-pressed=true] i::after{animation:wait .5s infinite alternate}@keyframes wait{from{opacity:.15}to{opacity:.8}}
+#tabs .pair.busy{background:linear-gradient(90deg,var(--c1) calc(var(--done,0)*100%),var(--soft) 0);color:var(--ink)}
+#all,#toGuide{padding:0 12px;font-size:15px;font-weight:600}#toGuide{display:none}
+.easy #show #tabs,.blind #show #tabs{display:none}
+#toSongs{display:none}@media (max-height:539px) and (max-width:599px){:root{--tabs:0px}#show #tabs{display:none}body:not(.easy):not(.blind) #toSongs{display:block}}   /* a very low window has no place for the tabs */
 #say{margin:0;font-weight:400}
 #say span{display:block;font-size:var(--l1);line-height:1.18;font-weight:450;letter-spacing:-.005em;white-space:nowrap}
 #say b{display:block;margin-top:1px;font-size:var(--l2);line-height:calc(var(--l2)*1.13);height:calc(var(--l2)*1.13);white-space:nowrap}
@@ -54,10 +78,10 @@ button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cu
 #small kbd svg{height:11px;width:auto;fill:currentColor;display:block}
 #see{display:none}.blind #see{display:block}.blind #easy,.blind #roll{display:none}
 /* the lyrics take the place of the sentence. The rows go up, and a marker pen in the colour of the melody goes over each word while it is sung */
-#sing{display:none;grid-row:2/-1;position:relative;overflow:hidden;margin:0 calc(-1*var(--side));padding:0 var(--side);-webkit-mask:linear-gradient(transparent,#000 14%,#000 78%,transparent);mask:linear-gradient(transparent,#000 14%,#000 78%,transparent)}
+#sing{display:none;grid-row:3/-1;position:relative;overflow:hidden;margin:0 calc(-1*var(--side));padding:0 var(--side);-webkit-mask:linear-gradient(transparent,#000 14%,#000 78%,transparent);mask:linear-gradient(transparent,#000 14%,#000 78%,transparent)}
 .sing #sing{display:block}.sing #say,.sing #small,.blind #lyr,.easy #lyr{display:none}
 #sing div{position:relative;transition:transform .5s cubic-bezier(.3,.1,.2,1)}
-#sing p{margin:0;padding:.12em 0;font-size:clamp(var(--ly),(100cqh - var(--vol) - var(--safe) - var(--h) - var(--nav))*.085,var(--ly) + 6px);line-height:1.2;font-weight:720;font-stretch:92%;letter-spacing:-.012em;color:color-mix(in srgb,var(--ink) 50%,var(--ground));transition:color .25s}
+#sing p{margin:0;padding:.12em 0;font-size:clamp(var(--ly),(100cqh - var(--vol) - var(--safe) - var(--h) - var(--nav) - var(--tabs))*.085,var(--ly) + 6px);line-height:1.2;font-weight:720;font-stretch:92%;letter-spacing:-.012em;color:color-mix(in srgb,var(--ink) 50%,var(--ground));transition:color .25s}
 #sing p.now{color:color-mix(in srgb,var(--ink) 74%,var(--ground))}
 #sing span{position:relative;display:inline-block;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
 #sing span::after{content:attr(data-w);content:attr(data-w)/"";position:absolute;inset-block:0;inset-inline:-.1em -1px;padding-inline-start:.1em;color:#17141c;background:linear-gradient(var(--c3),var(--c3)) no-repeat 0 50%/100% .98em;clip-path:inset(0 calc(100% - var(--p,0)*100%) 0 0)}
@@ -117,34 +141,41 @@ button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cu
 /* ---------- the guide ---------- */
 .pick button,.act{min-height:44px;border-radius:12px;background:var(--soft);font-size:16px;font-weight:600}
 .pick button[aria-pressed=true]{background:var(--ink);color:var(--ground)}
-#guide{position:fixed;inset:0;z-index:5;background:var(--ground);overflow-y:auto;visibility:hidden;transform:translateY(24px);opacity:0;transition:opacity .15s,transform .15s,visibility .15s;padding:0 20px 32px}
-#guide.open{visibility:visible;transform:none;opacity:1}
-#guide header{position:sticky;top:0;background:var(--ground);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 8px;z-index:1}
+#side{display:contents}
+#guide,#songs{position:fixed;inset:0;z-index:5;background:var(--ground);overflow-y:auto;visibility:hidden;transform:translateY(24px);opacity:0;transition:opacity .15s,transform .15s,visibility .15s;padding:0 20px 32px}
+#guide.open,#songs.open{visibility:visible;transform:none;opacity:1}
+#side header{position:sticky;top:0;background:var(--ground);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 8px;z-index:1}
 h1{font-size:27px;line-height:1.08;font-weight:800;letter-spacing:-.02em;margin:0;text-wrap:balance}
 h2{font-size:22px;line-height:1.15;font-weight:750;margin:32px 0 8px;letter-spacing:-.01em;text-wrap:balance;max-width:26em}
 h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
-#guide p{margin:0 0 10px;max-width:60ch}
-#guide ol,#guide ul{margin:0 0 10px;padding-inline-start:1.3em;max-width:58ch}#guide li{margin-bottom:6px}
-#close{min-height:44px;padding:0 18px;flex:none}
+#side p{margin:0 0 10px;max-width:60ch}
+#side ol,#side ul{margin:0 0 10px;padding-inline-start:1.3em;max-width:58ch}#side li{margin-bottom:6px}
+#close,#shut{min-height:44px;padding:0 18px;flex:none}
 .pick{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .pick button{padding:8px 10px}
 #starts{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .act{padding:0 18px}
 .tick{display:flex;align-items:center;gap:12px;width:fit-content;min-height:44px;margin:-4px 0 8px;font-weight:600;cursor:pointer}.tick input{width:22px;height:22px;margin:0;accent-color:var(--ink);cursor:pointer;flex:none}
-#lyrAsk{display:grid;gap:8px;max-width:480px;margin:0 0 10px}#lyrAsk label{display:grid;grid-template-columns:4.2em minmax(0,1fr);align-items:center;font-weight:600}#lyrAsk input{height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--soft);color:var(--ink);font:600 17px/1 Archivo,"Helvetica Neue",Arial,sans-serif}#lyrBox .pick{margin:0 0 14px}
-#recMore{margin-top:14px}#guide textarea{display:block;width:100%;max-width:480px;margin:0 0 10px;padding:12px 14px;border:0;border-radius:12px;background:var(--soft);color:var(--ink);font:600 17px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;resize:vertical}
+#lyrAsk{display:grid;gap:8px;max-width:480px;margin:0 0 10px}#lyrAsk label{display:grid;grid-template-columns:4.2em minmax(0,1fr);align-items:center;font-weight:600}#lyrAsk input{height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--soft);color:var(--ink);font:600 17px/1 Archivo,"Helvetica Neue",Arial,sans-serif}#songs .pick{margin:0 0 12px;max-width:480px}#songs header h1{overflow:hidden;text-overflow:ellipsis}
+.first{background:var(--ink);color:var(--ground)}
+#parts{margin:0 0 6px;max-width:480px}#parts .tick{width:auto;margin:0;padding:5px 0;border-top:2px solid var(--soft);font-weight:500}#parts .tick:first-child{border-top:0}#parts span{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;flex:1;line-height:1.3}#parts b{font-weight:650}#parts q{grid-column:1/-1;font-size:15px;quotes:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:color-mix(in srgb,var(--ink) 74%,var(--ground))}#parts .tick:not(:has(:checked)) b{font-weight:500}
+#rows{list-style:none;padding:0!important;max-width:560px!important}#rows li{display:flex;align-items:stretch;margin:0 0 6px;border-radius:12px;background:var(--soft)}#rows .now{background:var(--ink);color:var(--ground)}#rows button{border-radius:12px;outline-offset:-3px}#rows .now :focus-visible{outline-color:var(--ground)}#rows .song{flex:1;text-align:start;padding:9px 2px 9px 14px;display:grid;align-content:center;gap:1px;line-height:1.3}#rows .song b{font-weight:650;overflow-wrap:anywhere}#rows .song small{font-size:15px;color:color-mix(in srgb,currentColor 78%,transparent)}#rows .save{min-width:46px;padding:0 6px}#rows .off{flex:none;width:46px;display:grid;place-items:center}
+#side textarea{display:block;width:100%;max-width:480px;margin:0 0 10px;padding:12px 14px;border:0;border-radius:12px;background:var(--soft);color:var(--ink);font:600 17px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;resize:vertical}
 #said{font-size:16px;margin-inline-start:10px}
-#guide .bar{height:14px;border-radius:7px;background:var(--soft);overflow:hidden;margin:0 0 8px;max-width:480px}#guide .bar i{display:block;height:100%;width:calc(var(--done,0)*100%);background:var(--ink)}
+#side .bar{height:14px;border-radius:7px;background:var(--soft);overflow:hidden;margin:0 0 8px;max-width:480px}#side .bar i{display:block;height:100%;width:calc(var(--done,0)*100%);background:var(--ink)}
 .easy #guide>:not(header):not(#simple):not(#sp1),body:not(.easy) #simple{display:none}
 
 /* ---------- a computer: the guide stays beside the SP-1. A phone on its side: the sentence stays beside it ---------- */
 @media (min-width:900px) and (min-height:540px){
   body{display:grid;grid-template:minmax(480px,100%)/minmax(400px,560px) minmax(340px,1fr)}
-  #guide{position:static;visibility:visible;transform:none;opacity:1;padding:8px clamp(24px,4vw,56px) 40px;height:100%}
-  #close,#open{display:none}
+  #side{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;overflow:hidden}
+  #side #tabs{grid-row:1;height:auto;margin:0;padding:8px clamp(24px,4vw,56px) 4px}#side #tabs button,#side .pair{height:44px}#side #more{width:44px}#side #more.wide{width:auto}#side #last{flex:0 1 auto}#side #toGuide{display:block;margin-inline-start:auto}
+  #guide,#songs{grid-row:2;position:static;visibility:visible;transform:none;opacity:1;padding:4px clamp(24px,4vw,56px) 40px}.songs #guide,body:not(.songs) #songs{display:none}
+  #close,#open,#shut{display:none}
+  :root{--tabs:0px}
 }
 @media (max-height:539px) and (min-width:600px){
-  :root{--pad:50px;--lamp:18px;--vol:32px;--drop:20px;--rkh:120px;--play:56px;--safe:6px;--fine:70%;--ly:24px;--above:0px}
+  :root{--pad:50px;--lamp:18px;--vol:32px;--drop:20px;--rkh:120px;--play:56px;--safe:6px;--fine:70%;--ly:24px;--tabs:44px;--above:0px}
   #rig{min-height:300px;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) auto}
   #show,#dev{--W:calc(53cqw - 2*var(--out) - var(--rock) - var(--right));--room:calc(100cqh - var(--show))}
 }
@@ -153,7 +184,8 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
 <body>
 <main id="rig">
 <section id="show" aria-label="What is true now, and what you can do next">
-  <nav><button type="button" id="easy">Easy mode</button><button type="button" id="lyr" hidden>Show the help</button><button type="button" id="see">Show the notes and the names</button><button type="button" id="open" aria-expanded="false" aria-controls="guide">Guide</button></nav>
+  <nav><button type="button" id="easy">Easy mode</button><button type="button" id="lyr" aria-pressed="true" hidden>Lyrics</button><button type="button" id="toSongs">Songs</button><button type="button" id="see">Show the notes and the names</button><button type="button" id="open" aria-expanded="false" aria-controls="guide">Guide</button></nav>
+  <div id="tabs" role="group" aria-label="Your songs"><button type="button" id="more" class="wide" aria-label="Make a song from a recording"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12"/></svg><span>Make a song from a recording</span></button><div id="last"></div><button type="button" id="all" hidden>History</button><button type="button" id="toGuide">Guide</button></div>
   <p id="say" aria-live="polite"><span id="light">This is</span> <b><em id="heavy">your song.</em></b></p>
   <p id="small"></p>
   <div id="sing" role="group" aria-label="The lyrics"><div></div></div>
@@ -183,8 +215,56 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
 </section>
 </main>
 
+<div id="side">
+<aside id="songs" aria-label="Songs">
+  <header><h1 id="name">Make a song</h1><button type="button" class="act" id="shut">Close</button></header>
+  <section id="vNew">
+    <p>Choose a recording, for example an MP3 file or a video file. The page finds its beat, its drums, its bass, its chords and its melody. From these, it makes a song that Stemless plays with its own sounds. If somebody sings, the voice becomes a melody without words.</p>
+    <p>Your recording stays on this device. Use music that you made yourself, or music that you are allowed to use.</p>
+    <p>The page also looks for the lyrics, and they scroll above the SP-1 while the song plays. For this, it sends only the artist and the title to LRCLIB, a free collection of lyrics on the internet.</p>
+    <label class="tick"><input type="checkbox" id="lyrAuto" checked>Look for the lyrics on LRCLIB</label>
+    <p><button type="button" class="act first" id="recGo">Choose a recording</button><input type="file" id="recFile" accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.ogg,.opus,.mp4,.mov,.webm" hidden></p>
+    <div class="bar" id="recBar" hidden><i></i></div>
+    <p id="recSaid" role="status"></p>
+  </section>
+  <section id="vSong" hidden>
+    <p id="songSaid" role="status"></p>
+    <div class="pick" id="recBoth"><button type="button" id="recNew" aria-pressed="false">Play the song</button><button type="button" id="recOld" aria-pressed="false">Play the recording</button></div>
+    <div id="backBox" hidden><p><button type="button" class="act" id="songBack">Go back to the original</button></p></div>
+    <div id="cutBox">
+      <h2>You can make it short for karaoke</h2>
+      <p id="cutSaid" role="status"></p>
+      <div class="pick"><button type="button" id="cutFull" aria-pressed="true">The full song</button><button type="button" id="cutShort" aria-pressed="false">The short version</button></div>
+      <div id="cutMore" hidden>
+        <p>The sections with a check mark are in the short version. You can change them.</p>
+        <div id="parts"></div>
+        <div class="pick"><button type="button" id="cutLess">Make it shorter</button><button type="button" id="cutPlus">Make it longer</button></div>
+      </div>
+    </div>
+    <div id="lyrBox">
+      <h2>The lyrics</h2>
+      <p id="lyrSaid" role="status"></p>
+      <div id="lyrMove" hidden><p>If the words come too late or too early, you can move them. Each push moves them by a quarter of a second.</p><div class="pick"><button type="button" id="lyrEarly">Move them earlier</button><button type="button" id="lyrLate">Move them later</button></div></div>
+      <p>The page searches with these two names. The title is also the name on the tab.</p>
+      <div id="lyrAsk"><label>Artist<input id="lyrA" autocomplete="off" autocapitalize="words" spellcheck="false"></label><label>Title<input id="lyrT" autocomplete="off" autocapitalize="words" spellcheck="false"></label></div>
+      <div class="pick"><button type="button" id="lyrGo">Search for the lyrics</button><button type="button" id="lyrPick">Choose a lyrics file</button></div><input type="file" id="lyrIn" accept=".lrc,.txt,text/plain" hidden>
+    </div>
+    <div id="recMore">
+      <h2>The chords</h2>
+      <p>The page heard the chords below. You can change them, or paste the chords of the song from somewhere else. The page uses only the names of the chords, and it finds the right key by itself.</p>
+      <textarea id="recChords" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="The chords of the song"></textarea>
+      <p><button type="button" class="act" id="recUse">Use these chords</button></p>
+    </div>
+    <h2>You can keep this song</h2>
+    <div class="pick"><button type="button" id="songPut" aria-haspopup="dialog">Save it on a button</button><button type="button" id="songFile">Save it in a file</button><button type="button" id="songOff">Remove it from the history</button></div>
+  </section>
+  <section id="vAll" hidden>
+    <p id="allSaid" role="status"></p>
+    <ul id="rows"></ul>
+  </section>
+</aside>
 <aside id="guide" aria-label="Guide">
-  <header><h1>Stemless, test version 13</h1><button type="button" class="act" id="close">Close</button></header>
+  <header><h1>Stemless, test version 14</h1><button type="button" class="act" id="close">Close</button></header>
   <section id="simple">
     <h2>You have a band of four players</h2>
     <p>The four players are the drums, the bass, the chords and the melody. The display above the faders shows their notes. You can do two things with the players. You can lead the band, or you can play one of the four yourself. Push Function to change between the two.</p>
@@ -214,26 +294,9 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
   <h2>There is also an easy mode</h2>
   <p>In the easy mode, you have a band of four players. The band plays dark synth-pop, industrial music, techno or trip-hop. You lead the band, or you play one of the four players yourself. To start it, push Easy mode at the top of the page. You can also hold Function and Play together for 3 seconds. The easy mode does not change your own song.</p>
   <h2>You can make a song from a recording</h2>
-  <p>Choose a recording, for example an MP3 file. The page finds its beat, its drums, its bass, its chords and its melody. From these, it makes a song that Stemless plays with its own sounds. If somebody sings, the voice becomes a melody without words.</p>
-  <p>Your recording stays on this device. Use music that you made yourself, or music that you are allowed to use.</p>
-  <p>The page can also show the lyrics. They scroll above the SP-1, and each word lights up when it is sung. A button at the top changes between the lyrics and the usual sentences. To find the lyrics, the page sends only the artist and the title to LRCLIB, a free collection of lyrics on the internet.</p>
-  <label class="tick"><input type="checkbox" id="lyrAuto" checked>Look for the lyrics on LRCLIB</label>
-  <p><button type="button" class="act" id="recGo">Choose a recording</button><input type="file" id="recFile" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg" hidden></p>
-  <div class="bar" id="recBar" hidden><i></i></div>
-  <p id="recSaid" role="status"></p>
-  <div class="pick" id="recBoth" hidden><button type="button" id="recOld" aria-pressed="false">Play the recording</button><button type="button" class="own" id="recNew" aria-pressed="false">Play the song</button></div>
-  <div id="lyrBox" hidden>
-    <h3>The lyrics</h3>
-    <p id="lyrSaid" role="status"></p>
-    <div id="lyrMove" hidden><p>If the words come too late or too early, you can move them. Each push moves them by a quarter of a second.</p><div class="pick"><button type="button" id="lyrEarly">Move them earlier</button><button type="button" id="lyrLate">Move them later</button></div></div>
-    <div id="lyrAsk"><label>Artist<input id="lyrA" autocomplete="off" autocapitalize="words" spellcheck="false"></label><label>Title<input id="lyrT" autocomplete="off" autocapitalize="words" spellcheck="false"></label></div>
-    <div class="pick"><button type="button" id="lyrGo">Search for the lyrics</button><button type="button" id="lyrPick">Choose a lyrics file</button></div><input type="file" id="lyrIn" accept=".lrc,.txt,text/plain" hidden>
-  </div>
-  <div id="recMore" hidden>
-    <p>The page heard the chords below. You can change them, or paste the chords of the song from somewhere else. The page uses only the names of the chords, and it finds the right key by itself.</p>
-    <textarea id="recChords" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="The chords of the song"></textarea>
-    <p><button type="button" class="act" id="recUse">Use these chords</button></p>
-  </div>
+  <p>Push the plus button above the text, and choose a recording. The page makes a song from it, and Stemless plays this song with its own sounds. The page also finds the lyrics, and it can make the song short for karaoke.</p>
+  <p>Each song gets a tab with its name. Push a tab to open its song. Push it again to change the lyrics, the length or the chords of this song. The history has all your songs, also the old ones.</p>
+  <p>To save a song on a track button, push the small arrow on its tab or in the history, and choose one of the four buttons. The button keeps the song as you saved it, also when you change something later. The page also keeps the original that it made from your recording. Push the tab again to go back to it.</p>
   <div class="own">
   <h2>You can keep a song in a file</h2>
   <p>This saves the song that the page plays now. You can open the file here again later, or send it to a friend. If your SP-1 is connected, you can also put the song on it.</p>
@@ -333,6 +396,14 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
   <p>If the sound comes late, the browser is the reason, because it needs some time before it plays a sound. <span id="lag"></span>Bluetooth headphones need much more time, so use a cable or the speaker. A real SP-1 is faster. On a simulated SP-1, the sound comes about 14 ms after the push. Your loops are not late, because the synth knows the delay.</p>
   <p>The <a href="https://github.com/samyost/stemless" style="color:inherit">source code</a> is open. It uses <a href="https://github.com/samyost/stemless/blob/main/NOTICE.md" style="color:inherit">the work of others</a>.</p>
 </aside>
+</div>
+
+<div id="dots" role="dialog" hidden>
+  <div role="group" aria-label="The four track buttons"><button type="button" class="dot" data-n="0" style="--c:var(--c0)"><b>1</b><i></i></button><button type="button" class="dot" data-n="1" style="--c:var(--c1)"><b>2</b><i></i></button><button type="button" class="dot" data-n="2" style="--c:var(--c2)"><b>3</b><i></i></button><button type="button" class="dot" data-n="3" style="--c:var(--c3)"><b>4</b><i></i></button></div>
+  <p id="dotSaid" role="status"></p>
+  <button type="button" class="act" id="dotYes" hidden>Replace it</button>
+  <button type="button" class="act" id="dotBack" hidden>Go back to it</button>
+</div>
 
 <script src="core-wasm.js"></script>
 <script src="engine.js"></script>
@@ -404,7 +475,7 @@ const asText = a => { const b = new Uint8Array(Uint16Array.from(a).buffer); let 
 const asNumbers = t => { try { const b = Uint8Array.from(atob(t), c => c.charCodeAt(0)); return b.length % 2 || b.length > 4080 ? null : [...new Uint16Array(b.buffer)]; } catch (e) { return null; } };
 const longOf = v => typeof v?.l === 'string' && v.l.length < 12000 ? v.l : null, full = v => v && { ...v, l: v.l ? asNumbers(v.l) : null };   /* full: as the synth wants it */
 const bare = v => JSON.stringify([v.p, v.g, v.s, v.r, movesOf(v.m), longOf(v)]);
-function keepSongs() { try { localStorage.setItem('four-chord-songs', JSON.stringify(songs)); } catch (e) {} }
+function keepSongs() { slotL = []; try { localStorage.setItem('four-chord-songs', JSON.stringify(songs)); } catch (e) {} }
 function saveSongs(list) { list.forEach((v, n) => { if (v) v.l = v.l ? asText(v.l) : null; if (v && (!songs[n] || bare(v) !== bare(songs[n]))) { songs[n] = { ...v, t: Date.now() }; upload(n); } }); keepSongs(); }
 async function upload(n) {                   /* one write at a time for each song, and always the newest */
   if (!db || busy[n]) return; busy[n] = true;
@@ -426,6 +497,7 @@ async function remote() {
 
 /* ---------- sound ---------- */
 const wasm = Uint8Array.from(atob(CORE_WASM), c => c.charCodeAt(0)).buffer;
+let slotL = [];                             /* the four songs, as the tabs have seen them */
 let ctx, node, send, queue = [], page, frames = [], last, sketch, tapeNo = 0, live = null;   /* live: a real SP-1 is on the display (only on the website, usb.js) */
 const tell = e => { if (!live) send ? send(e) : (queue.push(e), sound()); };
 const take = (s, t, m, l, n) => { last = s; s.next = n; if (l !== undefined) { patch.l = l ? asText(l) : null; tapeNo++; } s.tape = tapeNo; if (m !== undefined && !(s[165] & 15)) patch.m = m;   /* the easy mode has no loops of the song */
@@ -725,21 +797,24 @@ function preview() {                         /* one bar, not heard, to draw the 
 
 /* ---------- the lyrics: each song from a recording can have them. lyrics.js finds them, and this shows them like a karaoke app. All places are in sixteenth notes from the start of the song ---------- */
 const hash = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + t.length; };
-let texts = [], verse = null, rows = [], row = -1, ofSong, ofSp1, zero = 0, partWas = -1, goWas = 0, tapeWas, sure = false, lastSay = -1e9, calmAt = 0; const sheet = $('sing').firstElementChild;   /* texts: the lyrics of the last songs, only in this browser; verse: those of the present song; zero: where the present part has started, as in count */
+let texts = [], verse = null, rows = [], row = -1, nowK = '', tabK = '', ofSong, ofSp1 = null, given = null, opened = 0, zero = 0, partWas = -1, goWas = 0, tapeWas, doneAt = -1e9, sure = false, lastSay = -1e9, calmAt = 0, exactK = false, openT = -1e9; const sheet = $('sing').firstElementChild;   /* texts: the lyrics of the last songs, only in this browser; verse: those of the present song; nowK: the mark of the present long song, made from its notes; zero: where the present part has started, as in count */
 try { const t = JSON.parse(localStorage.getItem('stemless-lyrics')); if (Array.isArray(t)) texts = t.filter(v => v && Array.isArray(v.l)); } catch (e) {}
 const signOf = (n, g, p) => [n, g[0], ...[0, 1, 2, 3].map(c => p[c * 12 + SND])].join(), near = t => t.split(',', 2).join();   /* a real SP-1 does not say which song it plays, but its number of parts, its tempo and its four sounds do */
 function whichVerse(s) {
-  let v = verse; if (live) { const n = s[145] >> 8 & 255, k = [n, (s[149] >> 4 & 15) === 2 ? s[149] : ofSp1?.[1]]; if (!v || !ofSp1 || k.join() !== ofSp1.join()) { ofSp1 = k; const g = signOf(n, s.subarray(72, 79), s.subarray(24, 72)); v = n && (texts.find(t => t.s === g) || texts.find(t => near(t.s) === near(g))) || null; } } else if (patch.l !== ofSong) { ofSong = patch.l; const h = patch.l && hash(patch.l); v = h && texts.find(t => t.k === h) || null; }
-  if (v !== verse) setVerse(v);
+  if (live) {                                /* a real SP-1 says when it opens one of its four songs. What the page sent to it needs a moment until it plays */
+    const n = s[145] >> 8 & 255, e = s[149]; if (!s.real || given && tick - given.t < 1500 && n !== given.n) return; const open = ofSp1 && e !== ofSp1[1] && (e >> 4 & 15) === 2;
+    if (!ofSp1 || n !== ofSp1[0] || open) { const own = live.songs?.() || [], l = open ? own[e & 15]?.l : null, g = signOf(n, s.subarray(72, 79), s.subarray(24, 72)); if (open) { opened++; openT = tick; } exactK = !!n && (!!l || given?.n === n && !open); nowK = !n ? '' : l ? hash(l) : given?.n === n && !open ? given.k : (texts.find(t => t.s === g) || texts.find(t => near(t.s) === near(g)))?.k || (v => v ? hash(v.l) : '')(own.find(v => v?.l && v.g[0] === s[72] && asNumbers(v.l)[1] === n)); } ofSp1 = [n, e];
+  } else if (patch.l !== ofSong) { ofSong = patch.l; nowK = patch.l ? hash(patch.l) : ''; }
+  if (nowK !== tabK) { tabK = nowK; tabs(); } const v = nowK && texts.find(t => t.k === nowK) || null; if (v !== verse) setVerse(v);
 }
-const newVerse = () => { ofSong = 0; ofSp1 = null; if (verse) setVerse(null); };   /* look again which lyrics belong to the song */
+const newVerse = () => { ofSong = 0; ofSp1 = given = null; if (verse) setVerse(null); };   /* look again which song this is */
 function setVerse(v) {
   verse = v; row = -1; rows = []; $('lyr').hidden = !v; sheet.textContent = ''; if (!v) return; let end = -8; const add = (r, tag, list, kind) => { r.p = document.createElement('p'); if (kind) r.p.className = kind; r.p.dir = 'auto'; r.q = list.map(w => { const e = document.createElement(tag); if (w) { e.textContent = w; e.dataset.w = w; } r.p.append(e); return e; }); sheet.append(r.p); rows.push(r); };
   for (const [s, e, w, at] of v.l) { if (s - end > 14) add({ s: end + 1, e: s - .5, at: [12, 8, 4].map(t => Math.max(s - t, end + 1)), dots: true }, 'i', [0, 0, 0], 'dots');   /* a pause: three dots count to the next line */ add({ s, e, at }, 'span', w, /^[^\p{L}]*[\u0590-\u08ff]/u.test(w.join('')) ? 'rtl' : ''); end = Math.max(end, e); }
   add({ s: end + 6, e: 1e9, at: [] }, 'span', []);                                /* after the last line, nothing is marked */
 }
 function spot(s) {                           /* where the music is in the song. The synth says the part, and the page counts the steps in it */
-  const n = s[145] >> 8 & 255, at = s[145] >> 16 & 255, go = s[145] >> 24, id = live ? ofSp1?.[1] : s.tape; if (!n || live && !s.real) { partWas = -1; sure = false; return null; } if (!s[0]) { partWas = at; goWas = go; zero = 0; sure = true; return at * 128; }
+  const n = s[145] >> 8 & 255, at = s[145] >> 16 & 255, go = s[145] >> 24, id = live ? opened : s.tape; if (!n || live && !s.real) { partWas = -1; sure = false; return null; } if (!s[0]) { partWas = at; goWas = go; zero = 0; sure = true; return at * 128; }
   if (at !== partWas || goWas && !go || id !== tapeWas) { zero = count - s[1]; if (partWas >= 0) sure = true; partWas = at; tapeWas = id; } goWas = go;   /* a new part, the same part again, or another song */
   return at * 128 + (sure ? Math.max(0, pos - zero) % 128 : 0);
 }
@@ -762,11 +837,11 @@ function fit(v) {                            /* a long line gets narrow first, a
 function face() { fitted = ''; rc.save(); const w = f => { rc.font = '700 40px ' + f; return rc.measureText('Function').width; }; cls(body, 'plain', w('Archivo,monospace') === w('monospace')); rc.restore(); seat(); }   /* without the font from the web, the names on the buttons must be smaller */
 document.fonts?.ready.then(face); document.fonts?.addEventListener?.('loadingdone', face);
 function paint(s, heard) {
-  glide(heard, tick); whichVerse(s); const x = spot(heard), song = old && !old.m.paused && verse && verse.k === found?.k, easy = easyOn(), v = easy ? viewEasy(s) : view(s), rig = $('dev'), plate = $('face'), play = s[0], held = s[3], on = play || held >= 0;
+  glide(heard, tick); whichVerse(s); const at = spot(heard), song = cur?.old && !cur.old.m.paused && cur.k.includes(nowK), x = song ? oldAt(cur) : at, easy = easyOn(), v = easy ? viewEasy(s) : view(s), rig = $('dev'), plate = $('face'), play = s[0], held = s[3], on = play || held >= 0;
   if (opt.blind) { v.tone = 'dark'; v.a = 'The page hides'; v.b = 'the notes'; v.c = ['The real SP-1 shows no notes either.', 'Play by ear and by the lights.']; delete v.hue; delete v.amt; }
   const back = v.tone === 'dark' ? 'var(--case)' : v.tone === 'grey' ? 'var(--cf)' : colour(v.tone), pen = v.hue !== undefined ? v.hue : v.tone; css(plate, '--d', back); css(plate, '--t', v.tone === 'dark' ? '#fff' : INK); cls(heavy, 'pen', pen >= 0); css(heavy, '--hue', pen >= 0 ? colour(pen) : 'transparent');
   if (v.tone === 'dark') calmAt = tick; const words = !!verse && opt.sing !== false && !easy && !opt.blind && tick - calmAt < 200 && (song || !heard[0] || sure) && !(tick - lastSay < 2800 && ['text', 'saved', 'failed', 'full'].includes(said?.k)); if (words !== body._sing) { cls(body, 'sing', words); fitted = ''; if (words) seat(); }   /* while somebody holds a button, the sentences are more useful. A page that comes to a real SP-1 in the middle of a part waits for the next part */
-  if (words) sing(song ? Rec.where(ear, old.m.currentTime) : x || 0, song || heard[0]);
+  if (words) sing(x || 0, song || heard[0]); const over = !live && !easy && last[0] && at !== null && itemOf(nowK)?.ends[nowK]; if (over && at >= over && tick - doneAt > 1500) { doneAt = tick; press(PLAY); lift(PLAY); if (send) send(['load', { ...full(patch), f: phys }]); }   /* the short version is over: the music stops, and Play starts it from its first part again */
   put($('light'), v.a); put(heavy, v.b + '.'); if (!words) fit(v);
   paint.dark = v.tone === 'dark'; const c = v.c.filter(Boolean).join('|') + v.door + v.names + v.tone + live + kb(); if (paint.c !== c) { paint.c = c; $('small').innerHTML = text(v.c, v); }
   if (!opt.blind) { const src = on ? heard : sketch || heard; v.pic === 'lane' ? notes(src, on, heard[1], v) : opt.fall !== false && v.tone === 'dark' ? fall(src, on, v) : score(src, on, heard[1], v); }
@@ -822,7 +897,7 @@ function lookTips() {                        /* for each picture: is the tip don
 const tips = () => tipNow && tipNow[1](), help = (k, own) => (opt.told[k] || 0) < 4 ? own : tips() || own;   /* after three times he knows it, and the next tip has the place */
 
 /* ---------- what has just happened. It comes from the synth and not from the finger, so it is the same for a real SP-1. What a loop does is not news ---------- */
-let lastPatch = '', tick = 0, said = null, prev = null, shuf = -1e9, undone = -1e9, looped = -1e9, once = -1e9, rock = -1e9, fnAt = 0, fnUsed = false, kinds = ['', '', '', ''], asked = null, seen = 0, muted = -1;
+let lastPatch = '', tick = 0, loaded = -1e9, said = null, prev = null, shuf = -1e9, undone = -1e9, looped = -1e9, once = -1e9, rock = -1e9, fnAt = 0, fnUsed = false, kinds = ['', '', '', ''], asked = null, seen = 0, muted = -1;
 const base = [0, 0, 0, 0], downAt = {}, taps = [];
 function went(b) { b = +b; taps.push(b); downAt[b] = performance.now(); if (b === FUNC) { fnAt = downAt[b]; fnUsed = false; } else fnUsed = true; }   /* a button went down, here or on the real SP-1. A fast push can be over before the next picture */
 const happen = (k, c = 0, x) => { if (said?.k !== k || said.c !== c) opt.told[k] = (opt.told[k] || 0) + 1; said = { k, c, x }; lastSay = tick; };
@@ -849,7 +924,7 @@ function news(s) {
   const a = prev, easy = easyOn(); prev = s; const edge = taps.splice(0);
   if (!keys[FUNC]._down) fnAt = 0;
   const moved = phys.map((v, c) => { if (Math.abs(v - base[c]) < .012) return false; base[c] = v; return true; }), one = f => { const c = [0, 1, 2, 3].filter(f); return c.length === 1 ? c[0] : -1; }; if (moved.some(Boolean)) fnUsed = true;
-  if (!a || !(a[165] & 15) !== !easy) { said = null; seen = s[149]; return; }
+  if (!a || !(a[165] & 15) !== !easy || tick - loaded < 300) { if (said?.k !== 'text' || tick - lastSay > 400) said = null; seen = s[149]; return; }
   if (easy) {
     const at = s[165] & 15, was = a[165] & 15, fn = s[165] >> 12 & 1, wf = a[165] >> 12 & 1, c = one(c => (s[166] ^ a[166]) >> 4 * c & 15), f = moved.findIndex(Boolean);
     if (s[0] !== a[0]) s[0] ? said = null : happen('stop');
@@ -899,7 +974,7 @@ function loop(now) {
     paint(last, heard || last);
   }
   if (now - stamp > 1000) {
-    stamp = now; if (!live) keep();
+    stamp = now; if (!live) keep(); tabs(); changes();
     if (ctx && ctx.outputLatency && ctx.state === 'running') put($('lag'), `On this device, it needs about ${Math.round(1000 * (ctx.outputLatency + (ctx.baseLatency || 0)))} ms. `);
     if (send && !live) { const l = Math.min(.35, (ctx.outputLatency || ctx.baseLatency || .01) + .02); if (Math.abs(l - late) > .004) send(['late', late = l]); }   /* you tap to the sound that you hear, so the synth must know how late that is */
   }
@@ -907,14 +982,18 @@ function loop(now) {
 
 /* ---------- guide, starts, options ---------- */
 function say(t) { put($('said'), t); }
-function load(p) { called = ''; liftAll(); patch = { p: [...p.p], g: [...p.g], r: [...p.r], s: p.s, m: p.m, l: p.l || null }; phys = [...p.f]; [0, 1, 2, 3].forEach(cap); mark_ = null; prev = null; if (send) send(['load', { ...full(patch), f: phys }, 1]); else if (page) { page.on(['load', { ...full(patch), f: phys }]); last = page.snap(); lastPatch = ''; } keep(); }
+function load(p) { called = ''; loaded = performance.now(); liftAll(); patch = { p: [...p.p], g: [...p.g], r: [...p.r], s: p.s, m: p.m, l: p.l || null }; phys = [...p.f]; [0, 1, 2, 3].forEach(cap); mark_ = null; prev = null; if (send) send(['load', { ...full(patch), f: phys }, 1]); else if (page) { page.on(['load', { ...full(patch), f: phys }]); last = page.snap(); lastPatch = ''; } keep(); }
 function options() {
   body.classList.toggle('blind', opt.blind); $('blind').setAttribute('aria-pressed', opt.blind); $('lock').setAttribute('aria-pressed', opt.lock);
   document.querySelectorAll('[data-r]').forEach(e => e.setAttribute('aria-pressed', +e.dataset.r === opt.rule)); paint.c = ''; if (!opt.blind) size();
 }
-const guide = open => { $('guide').classList.toggle('open', open); $('open').setAttribute('aria-expanded', open); (open ? $('close') : $('open')).focus(); };
-$('open').onclick = () => { liftAll(); guide(true); }; $('close').onclick = () => guide(false);
-addEventListener('keydown', e => { if (e.key === 'Escape' && $('guide').classList.contains('open')) guide(false); });
+const wide = matchMedia('(min-width:900px) and (min-height:540px)');
+function panel(n, from) {                    /* 'songs', 'guide', or nothing. On a phone, a screen is over the SP-1. On a computer, one of the two is always beside it */
+  for (const id of ['songs', 'guide']) $(id).classList.toggle('open', n === id); $('open').setAttribute('aria-expanded', n === 'guide'); if (n) { body.classList.toggle('songs', n === 'songs'); (n === 'songs' ? $('songs') : $('guide')).scrollTop = 0; } screen(); tabs(); if (!wide.matches) (n ? $(n === 'songs' ? 'shut' : 'close') : from || $('open')).focus();
+}
+const guide = open => panel(open ? 'guide' : ''), setTabs = () => { wide.matches ? $('side').prepend($('tabs')) : document.querySelector('nav').after($('tabs')); tabs(); }; wide.addEventListener('change', setTabs);
+$('open').onclick = $('toGuide').onclick = () => { liftAll(); guide(true); }; $('close').onclick = () => guide(false); $('shut').onclick = () => panel('', $('more'));
+addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('#songs.open,#guide.open')) $('songs').classList.contains('open') ? $('shut').click() : guide(false); });
 $('blind').onclick = $('see').onclick = () => { opt.blind = !opt.blind; options(); keep(); if (opt.blind) guide(false); };
 $('swap').onclick = () => { if (opt.blind) return; opt.fall = opt.fall === false; drawn = ''; keep(); if (paint.dark) opt.fall ? note('Now the notes', 'fall', 'Each one falls into the fader of its sound.', 'Tap them again to see the full bar.') : note('Now you see', 'the full bar', 'The line moves over its notes.', 'Tap them again, and the notes fall.'); };
 $('lock').onclick = () => { if (live) return; opt.lock = !opt.lock; if (!opt.lock) liftAll(); options(); keep(); };
@@ -943,75 +1022,233 @@ function begin(d) {
   let k = d?.k; if (!k) try { k = JSON.parse(localStorage.getItem('four-chord-songs')); } catch (e) {}
   if (Array.isArray(k)) songs = songs.map((v, n) => isSong(k[n]) ? k[n] : null);
   remote();
-  [0, 1, 2, 3].forEach(cap); options(); flip(); $('lyrAuto').checked = opt.seek !== false;
+  [0, 1, 2, 3].forEach(cap); options(); flip(); $('lyrAuto').checked = opt.seek !== false; setTabs(); KEEP.all().then(l => { const own = new Set(items.map(i => i.id)); items = [...items, ...l.filter(i => i && i.id && !own.has(i.id) && Array.isArray(i.k))].sort((a, b) => b.used - a.used); tabs(); screen(); }, () => { kept = false; });
   WebAssembly.instantiate(wasm, {}).then(r => { page = wrapCore(r.instance.exports, 48000); page.on(['load', { ...full(patch), f: phys }]); if (opt.easy) page.on(['easy', 1, opt.keep]); if (!last) last = page.snap(); }).catch(() => { put($('light'), 'This browser cannot'); put(heavy, 'start the synth.'); put($('small'), 'Open the page in another browser.'); });
   requestAnimationFrame(loop);
 }
-/* ---------- a song from a recording: listen.js does the work, and the page loads it only for this ---------- */
-let old = null, ear = null, busyRec = false, playsNow = false;             /* the recording: its sound, and the time of each part in s */
-let found = null, wanted = null, asking = 0;   /* the lyrics that belong to the recording, with their times in seconds; the names that the page asks for */
-const talk = t => { put($('recSaid'), t); }, sleepy = () => new Promise(r => setTimeout(r));
+/* ---------- the songs from recordings. Each one is an item with its notes, its lyrics, its sections and its versions. The browser keeps them all, but not the recordings. listen.js does the work, and the page loads it only for this ---------- */
+let items = [], cur = null, shelf = 'new', job = null, busyRec = false, playsNow = false, kept = true, gone = null;   /* cur: the item on the screen for songs; view: what this screen shows; job: the recording that the page listens to now; kept: the browser keeps the items; gone: the item that the person has just removed */
+const TABS = 8, MOST = 200, talk = t => put($('recSaid'), t), sleepy = () => new Promise(r => setTimeout(r)), itemOf = k => k ? items.find(i => i.k.includes(k)) : undefined;
+const KEEP = (() => {                        /* two lists: the small things of all songs, and the notes of each song */
+  let db; const open = () => db = db || new Promise((ok, no) => { const r = indexedDB.open('stemless', 1); r.onupgradeneeded = () => { for (const n of ['songs', 'notes']) r.result.createObjectStore(n, { keyPath: 'id' }); }; r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error); });
+  const run = async (mode, f) => { const d = await open(); return new Promise((ok, no) => { const t = d.transaction(['songs', 'notes'], mode), q = f(n => t.objectStore(n)); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); }); };
+  return { all: () => run('readonly', s => s('songs').getAll()), big: id => run('readonly', s => s('notes').get(id)), put: (a, b) => run('readwrite', s => { s('songs').put(a); if (b) s('notes').put(b); }), off: id => run('readwrite', s => { s('songs').delete(id); s('notes').delete(id); }) };
+})();
+const bigOf = async it => it.big = it.big || await KEEP.big(it.id).catch(() => null);
+function remember(it, all) {                 /* all: the notes too */
+  const { id, name, artist, file, seconds, made, used, k, ends, keeps, cut, want, len, parts, bpm, note } = it, B = it.big, big = all && B ? { id, R: B.R && !B.R.lite ? Rec.lite(B.R) : B.R, full: B.full, first: B.first, pure: B.pure, now: B.now, map: B.map, found: B.found, list: B.list, keep: B.keep, lines: B.lines, ear: B.ear, byEar: B.byEar } : null;
+  if (B?.now) it.sign = hash(B.now.l) + signs(B.now); KEEP.put({ id, name, artist, file, seconds, made, used, k, ends, keeps, sign: it.sign, cut, want, len, parts, bpm, note }, big).catch(() => { kept = false; });
+}
+function addItem(it) { items = [it, ...items.filter(i => i.id !== it.id)]; for (const i of items.slice(MOST)) KEEP.off(i.id).catch(() => {}); items.length = Math.min(MOST, items.length); for (const i of items) if (i !== it && i.big?.R && !i.big.R.lite) i.big.R = Rec.lite(i.big.R); }   /* only the newest one keeps all numbers of the recording */
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+/* the words for a time and for a name */
+const span = (s, a) => { for (const [n, w, l] of [[31557600, 'y', 'year'], [2629800, 'mo', 'month'], [604800, 'w', 'week'], [86400, 'd', 'day'], [3600, 'h', 'hour'], [60, 'm', 'minute']]) if (s >= n * (l === 'week' ? 2 : l === 'month' ? 2 : 1)) { const v = Math.floor(s / n); return a ? `${v}${w} ago` : `${v} ${l}${v > 1 ? 's' : ''} ago`; } return a ? 'now' : 'just now'; }, since = (t, a) => span(Math.max(0, Date.now() - t) / 1000, a);
+const time = s => { s = Math.round(s); const m = Math.floor(s / 60), r = s % 60; return [m ? `${m} minute${m > 1 ? 's' : ''}` : '', r || !m ? `${r} second${r === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and '); };
+const brief = (t, n = 14) => { t = (Lyrics.short(t) || t).trim(); const c = [...t]; return c.length > n ? c.slice(0, n - 1).join('').trimEnd() + '\u2026' : t; };
+/* ---------- the tabs: the last songs, how old they are, and on which track button they are saved ---------- */
+let slotK = ['', '', '', ''], ofTabs = '';
+function slotsOf(it) { return [0, 1, 2, 3].filter(n => slotK[n] && it.k.includes(slotK[n])); }
+const onButtons = () => live ? live.songs?.() || [] : songs, seeButtons = () => onButtons().forEach((v, n) => { const l = v?.l || ''; if (slotL[n] !== l) { slotL[n] = l; slotK[n] = l ? hash(l) : ''; } });
+const mark4 = (n, it) => { const e = document.createElement('i'); e.className = 'on'; cls(e, 'fresh', fresh?.it === it && fresh.n === n && performance.now() - fresh.t < 500); cls(e, 'old', older(it, n)); e.style.setProperty('--c', `var(--c${n})`); e.textContent = n + 1; return e; };
+function tabs() {
+  seeButtons();
+  const now = itemOf(nowK), show = items.slice(0, TABS); if (now && !show.includes(now)) show[TABS - 1] = now; const sel = !wide.matches || shelf === 'song' && body.classList.contains('songs') ? now : null;
+  const key = JSON.stringify([show.map(i => [i.id, i.name, since(i.made, 1), slotsOf(i)]), now?.id, sel?.id, job && [job.name, Math.round(job.part * 50)], items.length, wide.matches, shelf, body.className, dots && [dots.it.id, dots.from]]) + show.map(i => slotsOf(i).map(n => +older(i, n))).join(); if (key === ofTabs) return; ofTabs = key;
+  const side = wide.matches && body.classList.contains('songs'); $('more').classList.toggle('wide', !items.length && !job); $('more').setAttribute('aria-current', side && shelf === 'new'); $('all').hidden = !items.length; $('all').setAttribute('aria-current', side && shelf === 'all'); $('toGuide').setAttribute('aria-current', !body.classList.contains('songs'));
+  const pair = (name, small, go, it) => { const o = document.createElement('div'), e = document.createElement('button'), b = document.createElement('b'), t = document.createElement('small'); o.className = 'pair'; e.type = 'button'; e.className = 'tab'; b.textContent = brief(name); t.textContent = small; e.append(b, t); e.onclick = go; o.append(e); if (it) { o.classList.toggle('now', it === sel); e.title = it.name + (it.artist ? ', ' + it.artist : ''); e.setAttribute('aria-current', it === sel); o.append(knob(it, 'tab')); } return o; };
+  const last_ = $('last'), at = last_.scrollLeft, all = () => [...last_.querySelectorAll('button')], focus = all().indexOf(document.activeElement);
+  last_.replaceChildren(...job ? [pair(job.name, `${Math.round(100 * job.part)}%`, () => { shelf = 'new'; panel('songs'); })] : [], ...show.map(i => pair(i.name, since(i.made, 1), () => i === itemOf(nowK) ? showItem(i) : openItem(i), i)));
+  if (job) { last_.firstChild.classList.add('busy'); css(last_.firstChild, '--done', job.part.toFixed(2)); } last_.scrollLeft = at; if (focus >= 0) (all()[focus] || all().at(-1))?.focus({ preventScroll: true }); if (shelf === 'all') history(); if (dots) dotsShown();
+}
+/* ---------- the quick way to save a song on a track button: the arrow of a song opens a panel with four lights. An empty button takes the song at once. For another one, the page says which song it has, and asks ---------- */
+let dots = null, fresh = null;               /* dots: the song, the place of its arrow, the chosen button, and what goes on. fresh: the song that was saved a moment ago, and its button */
+const ARROW = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8v7.6M4.8 6.4L8 9.6l3.2-3.2M2.4 10.2v1.6a2.2 2.2 0 0 0 2.2 2.2h6.8a2.2 2.2 0 0 0 2.2-2.2v-1.6"/></svg>';
+function knob(it, from) { const e = document.createElement('button'), s = slotsOf(it); e.type = 'button'; e.className = 'save'; if (s.length) e.append(...s.map(n => mark4(n, it))); else e.innerHTML = ARROW; e.setAttribute('aria-label', s.length ? `${it.name} is on track button ${s.map(n => n + 1).join(' and ')}${s.some(n => older(it, n)) ? ', and the song has changed since then' : ''}. Open the four track buttons` : `Save ${it.name} on a track button`); knobs(e, it, from); return e; }
+function knobs(e, it, from) { const open = () => dots?.it === it && dots.from === from; e._it = it; e._from = from; e.setAttribute('aria-haspopup', 'dialog'); e.setAttribute('aria-expanded', open()); e.onclick = () => open() ? dotsOff(true) : dotsOn(it, from); }
+const knobOf = d => d && (d.from === 'song' ? $('songPut') : [...document.querySelectorAll('.save')].find(e => e._it === d.it && e._from === d.from));
+/* what makes a version of a song: its notes, its sounds, its levels, its tempo and its effects, but not the volume */
+const signs = v => JSON.stringify([[0, 1, 2, 3].map(c => [...SAME, ...v.p[c * 12 + SND] === DRUMS ? [CH] : []].map(f => v.p[c * 12 + f])), v.g.filter((x, i) => i !== 5)]), alike = (a, b) => (a.l || null) === (b.l || null) && signs(a) === signs(b);
+const certain = () => exactK && last?.real && tick - Math.max(openT, given?.t || 0) > 2500;   /* do we know which song the real SP-1 plays, and do its sounds belong to this song? */
+function present(it) {                       /* the song as it sounds now, if it is the present one. Else as its tab has kept it */
+  const w = it.big.now, here = itemOf(nowK) === it && !easyOn() && (live ? certain() && nowK === hash(w.l) : send && patch.l === w.l && tick - loaded > 800), x = here ? patch : w;
+  return { p: [...x.p], g: [...x.g], s: nums(x.s, 4) ? [...x.s] : [1, 2, 3, 4], r: nums(x.r, 4) ? [...x.r] : [0, 0, 0, 0], m: movesOf(x.m), l: w.l };
+}
+const older = (it, n) => { const v = onButtons()[n], w = it.big?.now ? present(it) : null, s = w ? hash(w.l) + signs(w) : it.sign; return !!v && !!s && s !== slotK[n] + signs(v); };   /* does the button have another version of this song? */
+function button4(n, of) {                    /* the song that is on this button now. of: the song that the person wants to save */
+  const v = onButtons()[n]; if (!v) return null; const it = itemOf(slotK[n]), start = v.l ? -1 : STARTS.findIndex((s, i) => { const q = patchOf(i); return q.g.every((x, k) => x === v.g[k]) && q.p.every((x, k) => k % 12 === VOL || x === v.p[k]); });
+  const name = it ? brief(it.name, 44) : v.name ? brief(v.name, 44) : start >= 0 ? STARTS[start][0] : v.l ? 'a song from a recording' : `your own song with ${(l => l.slice(0, -1).join(', ') + ' and ' + l[3])([0, 1, 2, 3].map(c => SOUND[v.p[c * 12 + SND]].toLowerCase()))}`, mine_ = it === of, same = mine_ && (!of.big?.now || alike(present(of), v));
+  return { mine: mine_, same, name: same ? 'This song is here already.' : mine_ ? 'This is an older version.' : name[0].toUpperCase() + name.slice(1), says: `Button ${n + 1} has ${same ? 'this song already' : mine_ ? 'another version of this song' : name}.` };
+}
+function dotsOn(it, from) { liftAll(); clearTimeout(dots?.out); dots = { it, from, n: -1, near: -1, up: false }; $('dots').hidden = true; tabs(); dotsShown(); if (from === 'song') knobs($('songPut'), it, from); $('dots').querySelector('.dot').focus({ preventScroll: true }); bigOf(it).then(() => dots?.it === it && dotsShown()); }
+function dotsOff(back) { if (!dots) return; clearTimeout(dots.out); const d = dots, inside = $('dots').contains(document.activeElement); dots = null; $('dots').hidden = true; if (d.from === 'song' && cur) knobs($('songPut'), cur, 'song'); tabs(); if (back || inside) knobOf(d)?.focus({ preventScroll: true }); }
+function dotsShown() {
+  const e = $('dots'), d = dots, ready = !live || live.ready?.() !== false; seeButtons(); const b = [0, 1, 2, 3].map(n => button4(n, d.it)), at = b[d.n]; if (d.n >= 0 && !d.wait && !d.said && !d.done && !at) d.n = -1; const ask = !!at && !d.wait && !d.said && !d.done;
+  e.setAttribute('aria-label', `Save ${d.it.name} on a track button`); e.classList.toggle('wait', !!d.wait); e.querySelectorAll('.dot').forEach((k, n) => { cls(k, 'full', !!b[n]); cls(k, 'again', !!d.again && n === d.n); k.setAttribute('aria-pressed', n === d.n); k.setAttribute('aria-label', b[n]?.says || `Button ${n + 1} is empty.`); k.disabled = !!d.wait || !ready; });
+  put($('dotSaid'), d.said || (ready ? '' : 'The page asks your SP-1 which songs it has.') || (ask ? at.name : d.near >= 0 && !d.wait && d.n < 0 ? b[d.near]?.name || 'Empty' : ''));
+  $('dotYes').hidden = !ask || at.same; $('dotBack').hidden = !ask || !at.mine || at.same;
+  const first = e.hidden; e.hidden = false; const a = knobOf(d)?.getBoundingClientRect(); if (!a) return; if (first) { d.up = a.bottom + 270 > innerHeight && a.top > innerHeight - a.bottom; e.classList.toggle('up', d.up); } e.style.left = Math.max(12, Math.min(innerWidth - e.offsetWidth - 12, a.left + a.width / 2 - e.offsetWidth / 2)) + 'px'; e.style.top = d.up ? 'auto' : a.bottom + 6 + 'px'; e.style.bottom = d.up ? innerHeight - a.top + 6 + 'px' : 'auto';
+}
+function choose4(n) { const d = dots; if (!d || d.wait || live && live.ready?.() === false) return; clearTimeout(d.out); d.said = ''; d.again = d.done = false; d.n = n; if (!button4(n, d.it)) return saveOn(n); dotsShown(); [...$('dots').querySelectorAll('.act')].find(e => !e.hidden)?.focus({ preventScroll: true }); }
+async function saveOn(n) {
+  const d = dots, it = d.it, full_ = !!button4(n, it); d.n = n; d.wait = true; if (live) dotsShown(); let no = '';
+  if (!await bigOf(it)) no = 'The browser has lost the notes of this song. Make it from its recording again.';
+  else {
+    if (it.big.found && !texts.some(t => t.k === hash(it.big.now.l))) await needRec().then(() => attach(it)).catch(() => {});
+    const v = present(it); if (live) no = await live.save(n, v).catch(() => 'The connection to the SP-1 ended.'); else { songs[n] = { ...v, t: Date.now(), name: it.name }; keepSongs(); upload(n); if (send) send(['songs', songs.map(full)]); }
+  }
+  d.wait = false; d.done = !no; d.said = no; if (no) return dots === d && dotsShown();
+  fresh = { it, n, t: performance.now() }; d.again = full_; ofTabs = ''; tabs(); if (shelf === 'all') history(); if (dots === d) { dotsShown(); d.out = setTimeout(() => dots === d && dotsOff(true), 900); }   /* the light goes on, and then the panel goes away */
+}
+/* ---------- the way back: to the version on a button, or to the original that the page made from the recording ---------- */
+async function savedAgain(n) {
+  const { it, from } = dots, v = onButtons()[n], B = await bigOf(it); dotsOff(); if (!B || !v) return; const k = hash(v.l); it.cut = !!(B.R && it.ends[k]); if (it.cut) { await needRec(); if (!B.list) arrange(it); if (it.keeps?.[k]) B.keep = [...it.keeps[k]]; } version(it);
+  B.now = { p: [...v.p], g: [...v.g], r: [...v.r || [0, 0, 0, 0]], s: v.s && [...v.s], m: movesOf(v.m), l: v.l, f: [0, 1, 2, 3].map(c => v.p[c * 12 + VOL] / 1000) }; it.len = it.ends[k] ? it.ends[k] / 16 * 240 / it.bpm : it.len; it.said = `This is the version on button ${n + 1} again.`; remember(it, true); await openItem(it, from === 'row'); if (from === 'row' && !wide.matches) panel('', $('more'));
+}
+const changed = it => !!it.big?.now && (!!it.big.first || signs(present(it)) !== signs(it.big.pure || it.big.full));
+async function original(it) {
+  await needRec(); const B = it.big, R = B.R, here = itemOf(nowK) === it; if (B.first) { B.full = B.first.full; if (R) { if (it.heard) Object.assign(R, it.heard); R.notes = B.first.notes; R.parts = asNumbers(B.full.l)[1]; if (!R.lite && cur === it) $('recChords').value = Rec.chordText(R); } B.first = it.heard = null; }
+  B.now = version(it); if (B.R) attach(it); const t = here ? newSong(B.now, it.name) : ''; it.said = 'This is the original again.' + (t ? ' ' + t : ''); nowT = ''; remember(it, true); screen(); tabs();
+}
+$('songBack').onclick = () => cur && original(cur); $('dotBack').onclick = () => dots && !dots.wait && savedAgain(dots.n);
+$('dots').addEventListener('click', e => { const k = e.target.closest('.dot'); if (k) choose4(+k.dataset.n); }); $('dotYes').onclick = () => dots && !dots.wait && saveOn(dots.n);
+for (const k of document.querySelectorAll('.dot')) { const near = n => () => { if (!dots || dots.wait || dots.said) return; dots.near = n; dotsShown(); }; k.addEventListener('pointerenter', e => e.pointerType === 'mouse' && near(+k.dataset.n)()); k.addEventListener('pointerleave', near(-1)); }
+addEventListener('pointerdown', e => { if (dots && !$('dots').contains(e.target) && !e.target.closest?.('.save,#songPut')) dotsOff(); }, true);
+addEventListener('keydown', e => { if (!dots || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') dotsOff(true); else if (/^[1-4]$/.test(e.key)) { if (!e.repeat) choose4(e.key - 1); } else return; e.preventDefault(); e.stopImmediatePropagation(); }, true);
+$('songs').addEventListener('scroll', () => { if (dots && dots.from !== 'tab') dotsOff(); }); addEventListener('resize', () => dots && dotsShown());
+async function showItem(it) { await bigOf(it); cur = it; shelf = 'song'; panel('songs'); }
+async function openItem(it, first) {         /* first: the song comes to the first tab, because the person took it from the history */
+  if (!await bigOf(it)) return note('The browser does not have', 'this song', 'It has lost the notes of it.', 'Make the song from its recording again.'); quietOld(); const own = !live && !easyOn() && !itemOf(nowK); if (own && !send) await sound(); cur = it; if (first) { it.used = Date.now(); items = [it, ...items.filter(i => i !== it)]; remember(it); }
+  if (it.big.found && !texts.some(t => t.k === hash(it.big.now.l))) { await needRec().then(() => attach(it)).catch(() => {}); } const t = newSong(it.big.now, it.name); if (wide.matches) { shelf = 'song'; body.classList.add('songs'); } if (own && !t && send) note('This is', it.name.length > 22 ? 'your song' : it.name, 'To go back to the song before it,', 'hold {hfn} and push {-}.'); screen(); tabs();
+}
+/* ---------- the history: all songs ---------- */
+const CROSS = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>';
+function history() {
+  const now = itemOf(nowK); put($('allSaid'), !items.length ? 'You have no songs yet. Push the plus button and choose a recording.' : kept ? `This browser has ${items.length === 1 ? 'one song' : items.length + ' songs'}. Push a song to open it.` : 'This browser cannot keep your songs, so they are only here until you close the page.');
+  if (gone) { const b = document.createElement('button'); b.type = 'button'; b.className = 'act'; b.style.marginInlineStart = '10px'; b.textContent = 'Put it back'; b.onclick = () => { const it = gone; gone = null; items = [...items, it].sort((x, y) => y.used - x.used); remember(it, true); $('allSaid')._t = ''; tabs(); history(); }; $('allSaid')._t = ''; $('allSaid').replaceChildren(`You removed ${gone.name}. `, b); }
+  $('rows').replaceChildren(...items.map(i => { const li = document.createElement('li'), e = document.createElement('button'), b = document.createElement('b'), t = document.createElement('small'), x = document.createElement('button'); e.type = x.type = 'button'; e.className = 'song'; li.classList.toggle('now', i === now); e.setAttribute('aria-current', i === now); b.textContent = i.name; t.textContent = [i.artist, time(i.len || i.seconds), since(i.made)].filter(Boolean).join(', '); e.append(b, t);
+    e.onclick = async () => { await openItem(i, true); if (!wide.matches) panel('', $('more')); }; x.className = 'off'; x.innerHTML = CROSS; x.setAttribute('aria-label', `Remove ${i.name} from the history`); x.onclick = () => removeItem(i); li.append(e, knob(i, 'row'), x); return li; }));
+}
+async function removeItem(it) { await bigOf(it); gone = it; items = items.filter(i => i !== it); KEEP.off(it.id).catch(() => {}); if (cur === it) { quietOld(); cur = null; } shelf = 'all'; tabs(); screen(); }
+/* ---------- the screen for songs ---------- */
+function screen() {
+  if (shelf === 'song' && !cur?.big) shelf = items.length ? 'all' : 'new'; if (shelf !== 'all') gone = null; if (shelf === 'song') knobs($('songPut'), cur, 'song'); for (const [v, id] of [['new', 'vNew'], ['song', 'vSong'], ['all', 'vAll']]) $(id).hidden = shelf !== v; put($('name'), shelf === 'song' ? cur.name : shelf === 'all' ? 'Your songs' : 'Make a song'); if (shelf === 'all') history(); if (shelf === 'song') about();
+}
+function about() {                           /* all about one song */
+  const it = cur, B = it.big, R = B.R; put($('songSaid'), it.said || `You made this song ${since(it.made)}. It has ${it.parts > 1 ? it.parts + ' parts' : 'one part'} of 8 bars, and ${it.bpm} beats in each minute.`); $('recOld').hidden = !it.old; $('backBox').hidden = !changed(it); for (const id of ['cutBox', 'lyrBox']) $(id).hidden = !R; $('recMore').hidden = !R || !!R.lite; if (!R) return;
+  put($('lyrSaid'), it.lyr || (B.found ? `This song has the lyrics of ${who(B.found.title ? B.found : { title: it.name, artist: it.artist })}.` : 'This song has no lyrics yet. You can search for them, or choose a lyrics file.')); $('lyrMove').hidden = !B.found; if (about.of !== it) { about.of = it; $('lyrA').value = it.q?.artist || it.artist || ''; $('lyrT').value = it.q?.title || it.name; if (!R.lite && window.Rec) $('recChords').value = Rec.chordText(R); }
+  const s = lengthOf(it), all = it.full || it.seconds; $('cutFull').setAttribute('aria-pressed', !it.cut); $('cutShort').setAttribute('aria-pressed', !!it.cut); $('cutMore').hidden = !it.cut; const near_ = s > .93 * all; put($('cutSaid'), it.cut && near_ ? 'This version has about the same length as the full song, but the music stops at the end. On a real SP-1, push Play to stop it.' : it.cut ? `The short version has ${time(s)}, and the full song has ${time(all)}. The music stops at the end. On a real SP-1, push Play to stop it.` : near_ ? `The full song has ${time(all)}${all < 140 ? ', so it is short already' : ''}. The short version has about the same length and a real end.` : `The full song has ${time(all)}. The short version has only about ${time(s)}. It has a short start, the best known sections and a real end.${B.byEar ? ' The page has no lyrics with times for this song, so it finds the sections only from the music.' : ''}`);
+  if (it.cut) sectionRows(it);
+}
+const lengthOf = it => { const B = it.big; if (!B.list) return it.seconds; const bar = 240 / B.R.bpm; let n = 1.25; B.list.forEach((s, k) => { if (B.keep[k]) n += s.kind === 'start' && !k ? Math.min(s.z - s.a, bar > 2.3 ? 2 : 4) : s.z - s.a; }); if (B.list[0].kind !== 'start' || !B.keep[0]) n += bar < 1.7 ? 2 : 1; return n * bar; };
+const NTH = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
+function sectionNames(l) {                   /* a verse goes on until something else comes */
+  let v = 0, c = 0, p = 0; const last = l.map(s => s.kind === 'chorus').lastIndexOf(true), many = l.filter((s, k) => s.kind === 'chorus' && !(k && l[k - 1].kind === 'chorus' && l[k - 1].of === s.of)).length;
+  return l.map((s, k) => { const was = l[k - 1]?.kind === s.kind; if (s.kind === 'start') return 'Start'; if (s.kind === 'end') return 'End'; if (s.kind === 'play') return 'Only instruments'; if (s.kind === 'verse') { if (!was) { v++; p = 1; } else p++; return `${NTH[v - 1] || 'Next'} verse${p > 1 ? `, part ${p}` : ''}`; } if (was && l[k - 1].of === s.of) return `${many > 1 && k === last ? 'Last' : NTH[c - 1] || 'Next'} chorus, part 2`; c++; return many === 1 ? 'Chorus' : `${c === many ? 'Last' : NTH[c - 1] || 'Next'} chorus`; });
+}
+function sectionRows(it) {
+  const B = it.big, bar = 240 / B.R.bpm, key = it.id + JSON.stringify([B.list.map(s => s.a), B.lines?.length, B.byEar]), box = $('parts'); if (sectionRows.key !== key) { sectionRows.key = key; const N = sectionNames(B.list);
+    box.replaceChildren(...B.list.map((s, k) => { const l = document.createElement('label'), i = document.createElement('input'), w = document.createElement('span'), b = document.createElement('b'), t = document.createElement('small'); l.className = 'tick'; i.type = 'checkbox'; b.textContent = N[k]; const n = s.kind === 'start' && !k ? Math.min(s.z - s.a, bar > 2.3 ? 2 : 4) : s.z - s.a; t.textContent = `${Math.round(n * bar)} seconds`; w.append(b, t); const words = !B.byEar && B.lines?.[s.i]?.text && s.i < s.j ? B.lines[s.i].text : ''; if (words) { const q = document.createElement('q'); q.textContent = words; w.append(q); } i.onchange = () => { B.keep[k] = i.checked; if (!B.list.some((s, n) => B.keep[n] && s.i < s.j) && B.list.some(s => s.i < s.j)) { B.keep[k] = i.checked = true; return; } apply(it); }; l.append(i, w); return l; })); }
+  [...box.querySelectorAll('input')].forEach((i, k) => { i.checked = !!B.keep[k]; });
+}
+/* ---------- the versions: the full song, or the sections that the person wants ---------- */
+const asSong = q => ({ p: q.p, g: q.g, r: q.r, s: q.s, m: q.m, l: asText(q.l), f: q.f || [0, 1, 2, 3].map(c => q.p[c * 12 + VOL] / 1000) });
+function arrange(it, again) {                /* find the sections, with the lyrics if their times are right. again: keep the choice of the person if the sections are the same */
+  const B = it.big, R = Rec.full(B.R), f = B.found, was = JSON.stringify(B.list?.map(s => [s.a, s.z])); let l = null; if (f && f.timed && f.fits) { const at = t => (Rec.where(R, t + f.by) + 16 * R.from) / 16; B.lines = Lyrics.place(f.lines, R.ear, f.move).map((v, i) => ({ x: at(v.s), e: at(v.e), text: f.lines[i].text })); l = Rec.sections(R, B.lines); }
+  B.byEar = !l?.length; if (B.byEar) { if (!B.ear) { l = Rec.sectionsByEar(R); B.ear = { list: l, lines: R.lines }; } l = B.ear.list; B.lines = B.ear.lines; } B.list = l; if (!again || was !== JSON.stringify(l.map(s => [s.a, s.z]))) B.keep = Rec.choose(R, l, it.want);
+}
+function version(it) {                       /* the notes of the version that the person wants */
+  const B = it.big; let q = null; if (it.cut && B.R) { const R = Rec.full(B.R); R.lines = B.lines; q = Rec.short(R, B.list, B.keep); if (!B.R.lite) B.R.notes = R.notes; } const v = q ? asSong(q) : structuredClone(B.full), k = hash(v.l); B.map = q ? q.map : null; B.pure = { p: [...v.p], g: [...v.g] }; it.k = [...it.k.filter(x => x !== k), k]; if (it.k.length > 24) it.k = it.k.filter((x, i) => i > it.k.length - 20 || slotK.includes(x)); it.ends[k] = q ? q.end : 0; it.keeps = Object.fromEntries(Object.entries({ ...it.keeps, ...q && { [k]: [...B.keep] } }).filter(([x]) => it.k.includes(x))); it.len = q ? q.end / 16 * 240 / it.bpm : it.full || it.seconds; return v;
+}
+const SAME = [TONE, SND, MOD, DIR, SHP, RT, MUTE, VOL];
+async function apply(it) {                   /* the synth gets this version. What the person changed about the sounds stays */
+  await needRec(); const B = it.big, same = itemOf(nowK) === it && !live && !easyOn(), v = version(it); if (same) { for (let c = 0; c < 4; c++) { for (const f of SAME) v.p[c * 12 + f] = patch.p[c * 12 + f]; if (v.p[c * 12 + SND] === DRUMS) v.p[c * 12 + CH] = patch.p[c * 12 + CH]; } v.g = [...patch.g]; v.f = [...phys]; } B.now = v; quietOld(); attach(it); const t = newSong(v, it.name); remember(it, true); screen(); tabs(); return t;
+}
+async function setCut(it, on) { it.cut = on; opt.cut = on ? 1 : 0; keep(); await needRec(); if (!it.big.list) arrange(it); await apply(it); }
+$('cutFull').onclick = () => { if (cur?.cut) setCut(cur, false); }; $('cutShort').onclick = () => { if (cur && !cur.cut) setCut(cur, true); };
+const resize = async up => { const it = cur, B = it.big; await needRec(); const was = JSON.stringify(B.keep), R = Rec.full(B.R); for (let n = 0; n < 9 && JSON.stringify(B.keep) === was; n++) { const w = it.want * (up ? 1.14 : 1 / 1.14); if (w < 35 || w > 900) break; it.want = w; B.keep = Rec.choose(R, B.list, w); } if (JSON.stringify(B.keep) !== was) apply(it); };
+$('cutLess').onclick = () => resize(false); $('cutPlus').onclick = () => resize(true);
+let nowT = ''; function changes() {          /* a tab keeps what the person changes in its song */
+  const it = itemOf(nowK); if (it && !it.big && !it.asked) { it.asked = true; bigOf(it); } if (!it?.big?.now || easyOn() || (live ? !certain() || nowK !== hash(it.big.now.l) : !send || it.big.now.l !== patch.l || tick - doneAt < 3000)) return; const v = { p: [...patch.p], g: [...patch.g], r: [...patch.r], s: patch.s && [...patch.s], m: patch.m, l: patch.l, f: [...phys] }, t = it.id + JSON.stringify([SAME.map(f => [0, 1, 2, 3].map(c => v.p[c * 12 + f])), v.p[CH], v.g, v.f]); if (t === nowT) return; const first = !nowT.startsWith(it.id); nowT = t; if (first) return; const w = it.big.now; for (let c = 0; c < 4; c++) for (const f of SAME) w.p[c * 12 + f] = v.p[c * 12 + f]; w.p[CH] = v.p[CH]; w.g = v.g; w.f = live ? [0, 1, 2, 3].map(c => v.p[c * 12 + VOL] / 1000) : v.f; remember(it, true); if (cur === it && shelf === 'song') about(); if (dots?.it === it) dotsShown();
+}
+/* ---------- the page listens to a recording ---------- */
+const needRec = async () => { if (!window.Rec) await new Promise((ok, no) => { const s = $('listen'); if (s) { const e = document.createElement('script'); e.textContent = s.textContent; document.head.append(e); return ok(); } const e = document.createElement('script'); e.src = 'listen.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); }); };
 async function listen(file) {
-  if (busyRec) return; busyRec = true; $('recGo').disabled = true; $('recBoth').hidden = $('recMore').hidden = $('lyrBox').hidden = true; $('recBar').hidden = false; found = null; asking++; quietOld(); const tell = (part, what) => { css($('recBar').firstElementChild, '--done', part.toFixed(3)); talk(what === 'beat' ? 'The page opens your recording and looks for the beat.' : what === 'chords' ? 'The page looks for the chords.' : `The page listens to the notes. It has notes ${Math.round(100 * part)}% of the recording.`); return sleepy(); };
+  if (busyRec) return; busyRec = true; $('recGo').disabled = true; $('recBar').hidden = false; quietOld(); job = { name: file.name.replace(/\.[^.]*$/, ''), part: 0 }; const tell = (part, what) => { job.part = part; css($('recBar').firstElementChild, '--done', part.toFixed(3)); talk(what === 'beat' ? 'The page opens your recording and looks for the beat.' : what === 'chords' ? 'The page looks for the chords.' : `The page listens to the notes. It has notes ${Math.round(100 * part)}% of the recording.`); tabs(); return sleepy(); };
   try {
-    await tell(0, 'beat'); if (!window.Rec) await new Promise((ok, no) => { const s = $('listen'); if (s) { const e = document.createElement('script'); e.textContent = s.textContent; document.head.append(e); return ok(); } const e = document.createElement('script'); e.src = 'listen.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); });
-    const bytes = await file.arrayBuffer(), tag = Lyrics.tags(new Uint8Array(bytes), file.name); let a; try { a = await new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 22050).decodeAudioData(bytes); } catch (e) { throw new Error('open'); }
+    await tell(0, 'beat'); await needRec();
+    const bytes = await file.arrayBuffer(), tag = Lyrics.tags(new Uint8Array(bytes), file.name); let a; job.name = Lyrics.short(tag.title) || tag.title; try { a = await new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 22050).decodeAudioData(bytes); } catch (e) { throw new Error('open'); }
     if (a.duration < 8) throw new Error('short'); if (a.duration > 720) throw new Error('long'); const l = a.getChannelData(0), r = a.numberOfChannels > 1 ? a.getChannelData(1) : l, x = new Float32Array(a.length), side = r === l ? null : new Float32Array(a.length); for (let i = 0; i < x.length; i++) { x[i] = (l[i] + r[i]) / 2; if (side) side[i] = (l[i] - r[i]) / 2; }   /* a singer is mostly in the middle of the stereo sound, so the page listens to both */
-    if (!x.some(v => Math.abs(v) > .01)) throw new Error('silent'); wanted = { artist: tag.artist, title: tag.title, seconds: a.duration }; const own = tag.text ? Lyrics.parse(tag.text) : null, inside = own?.lines.length ? { ...own, ...wanted, own: 'sound file' } : null, ask = !inside?.timed && opt.seek !== false && tag.artist && tag.title ? answer(wanted, inside) : inside && { list: [inside] }, w = await WebAssembly.instantiate(Uint8Array.from(atob(REC_NOTES), c => c.charCodeAt(0)), { m: { log: Math.log, exp: Math.exp } }), R = await Rec.analyze(x, w.instance, Rec.nets(REC_NETS), tell, undefined, side), q = Rec.song(R);
-    const name = tag.guess ? file.name.replace(/\.[^.]*$/, '') : tag.title, m = new Audio(); m.src = URL.createObjectURL(file); m.onended = m.onpause = () => $('recOld').setAttribute('aria-pressed', 'false'); old = { m, at: Array.from({ length: q.parts }, (_, k) => R.st[Math.min(R.S - 1, R.phase + 16 * (R.from + 8 * k))] / Rec.FPS * R.slow), file };
-    const t = newSong(q, name); talk(`The page made a song from ${name}. It has ${q.parts > 1 ? q.parts + ' parts' : 'one part'} of 8 bars, and ${q.g[0]} beats in each minute. ${!q.plan.some(p => p.list[3].some(e => e[2] !== 127)) ? 'The page found no melody in this recording. ' : R.sure < .6 ? 'The melody is not clear in this recording, so many of its notes can be wrong. ' : ''}${t || 'Play both to compare them. If you like the song, push Function and save it.'}`); $('recBoth').hidden = $('recMore').hidden = false; ear = R; madeOf(q); R.x = R.B = R.F.X = R.D.X = null; $('recChords').value = Rec.chordText(R); $('lyrBox').hidden = false; $('lyrMove').hidden = true; $('lyrA').value = tag.artist; $('lyrT').value = tag.title; lyrics(ask);
+    if (!x.some(v => Math.abs(v) > .01)) throw new Error('silent'); const names = { artist: tag.artist, title: tag.title, seconds: a.duration }, own = tag.text ? Lyrics.parse(tag.text) : null, inside = own?.lines.length ? { ...own, ...names, own: 'sound file' } : null, ask = !inside?.timed && opt.seek !== false && tag.artist && tag.title ? answer(names, inside) : inside && { list: [inside] }, w = await WebAssembly.instantiate(Uint8Array.from(atob(REC_NOTES), c => c.charCodeAt(0)), { m: { log: Math.log, exp: Math.exp } }), R = await Rec.analyze(x, w.instance, Rec.nets(REC_NETS), tell, undefined, side), q = Rec.song(R);
+    const same = items.find(i => i.file === file.name && Math.abs(i.seconds - a.duration) < .6), m = new Audio(); m.src = URL.createObjectURL(file); m.onended = m.onpause = () => $('recOld').setAttribute('aria-pressed', 'false'); R.parts = q.parts; const sing_ = q.plan.some(p => p.list[3].some(e => e[2] !== 127));
+    const it = { id: same?.id || newId(), name: tag.guess ? file.name.replace(/\.[^.]*$/, '') : Lyrics.short(tag.title) || tag.title, artist: tag.artist, file: file.name, seconds: a.duration, full: (R.to - R.from) * 240 / R.bpm, made: Date.now(), used: Date.now(), k: same ? same.k : [], ends: same ? same.ends : {}, cut: false, want: 110, parts: q.parts, bpm: q.g[0], q: names, old: { m, file, j: 0, lag: .06 } };
+    it.big = { R, full: asSong(q), found: null }; it.big.now = version(it); R.x = null; Rec.notes && (R.notes = Rec.notes(R)); R.B = R.F.X = R.D.X = null; arrange(it); const was = last?.[0] && shelf !== 'new'; addItem(it); cur = it; const t = was ? 'Push its tab to hear it.' : newSong(it.big.now, it.name);
+    it.said = `The page made a song from ${it.name}. It has ${q.parts > 1 ? q.parts + ' parts' : 'one part'} of 8 bars, and ${q.g[0]} beats in each minute. ${!sing_ ? 'The page found no melody in this recording. ' : R.sure < .6 ? 'The melody is not clear in this recording, so many of its notes can be wrong. ' : ''}${t || 'Play both to compare them. If you like the song, push Function and save it.'}`; talk(''); if (shelf === 'new') shelf = 'song'; await lyrics(it, ask); if (opt.cut && !was) { it.cut = true; await apply(it); } else remember(it, true);
   } catch (e) { talk(({ open: `This browser cannot open the file ${file.name}. Choose an MP3 file or a WAV file.`, short: 'This recording is too short. It must have at least 8 seconds.', long: 'This recording is too long. It can have 12 minutes at most.', silent: 'This recording is silent.', load: 'The page cannot load the part that listens. Make sure that you are online, and then try again.' })[e.message] || `The page cannot make a song from this recording. The browser gave this message. ${e.message}`); }
-  $('recBar').hidden = true; $('recGo').disabled = false; busyRec = false;
+  job = null; $('recBar').hidden = true; $('recGo').disabled = false; busyRec = false; screen(); tabs();
 }
-/* ---------- the lyrics of the recording ---------- */
-const lyrTalk = t => put($('lyrSaid'), t), who = q => q.title + (q.artist ? ' by ' + q.artist : ''), online = () => window.claude?.use ? 'This page cannot reach LRCLIB, because claude.ai does not let it. The website can do that. Here, you can choose a lyrics file.' : 'The page cannot reach LRCLIB now. Make sure that you are online, and then search again.';
+function fromFile(v, name, end) { const k = hash(v.l), was = itemOf(k), it = was || { id: newId(), name, artist: '', file: '', seconds: 0, made: Date.now(), used: Date.now(), k: [k], ends: { [k]: end }, cut: false, want: 110, parts: asNumbers(v.l)[1], bpm: v.g[0] }; if (was) return; it.seconds = it.len = end ? end / 16 * 240 / it.bpm : it.parts * 8 * 240 / it.bpm; it.big = { R: null, full: v, now: structuredClone(v) }; addItem(it); cur = it; remember(it, true); }   /* a song from a file has only its notes */
+/* ---------- the lyrics of a song ---------- */
+const who = q => (Lyrics.short(q.title) || q.title) + (q.artist ? ' by ' + q.artist : ''), online = () => window.claude?.use ? 'This page cannot reach LRCLIB, because claude.ai does not let it. The website can do that. Here, you can choose a lyrics file.' : 'The page cannot reach LRCLIB now. Make sure that you are online, and then search again.';
 const answer = (q, own) => Lyrics.find(q).then(list => ({ list: own ? [...list.filter(c => c.timed), own] : list }), () => ({ list: own ? [own] : null }));   /* own: words without times from the sound file. Words with times are better */
-async function lyrics(ask, own) {            /* ask: the answer of LRCLIB, or a promise of it, or nothing; own: the person asked for it */
-  const n = ++asking, q = wanted; if (!ask) return lyrTalk(opt.seek === false ? 'The page did not look for the lyrics. You can search for them here, or choose a lyrics file.' : 'The file does not say which song this is. Write the artist and the title, and then search for the lyrics.');
-  if (ask.then) lyrTalk(`The page asks LRCLIB for the lyrics of ${who(q)}.`); const { list } = await ask; if (n !== asking) return; if (!list) return lyrTalk(online());
-  if (!list.length) return lyrTalk(`LRCLIB does not know the lyrics of ${who(q)}. Check both names and search again, or choose a lyrics file.`); if (list[0].none) return lyrTalk(`LRCLIB says that ${who(list[0])} has no words.`);
-  const c = Lyrics.choose(list, ear.ear); if (!c) return lyrTalk('The page finds no lyrics in this file.'); found = { ...c, by: 0 }; const by = Math.abs(c.move).toFixed(1); if (!attach()) return lyrTalk('The page found lyrics, but none of their lines are in your song.'); if (own) opt.sing = true; flip(); const see = opt.sing !== false ? 'They scroll above the SP-1 when you play the song. ' : 'To see them, push Show the lyrics at the top of the page. ';
-  lyrTalk((c.own ? `Your ${c.own} has the lyrics in it. ` : `The page found the lyrics of ${who(c)}. `) + see + (!c.timed ? 'They have no times, so the page estimates when each line starts.' : !c.fits ? 'Their times do not fit this recording well, so the words can come at the wrong moment.' : by >= 1 ? `The page moved them by ${by} seconds, so that they fit your recording.` : 'The page estimates the time of each word, so some words can come a little early or late.'));
+async function lyrics(it, ask, own) {        /* ask: the answer of LRCLIB, or a promise of it, or nothing; own: the person asked for it */
+  const n = it.ask = (it.ask || 0) + 1, q = it.q || { title: it.name, artist: it.artist }, say = t => { it.lyr = t; if (cur === it && shelf === 'song') { put($('lyrSaid'), t); $('lyrMove').hidden = !it.big.found; } }; if (!ask) return say(opt.seek === false ? 'The page did not look for the lyrics. You can search for them here, or choose a lyrics file.' : 'The file does not say which song this is. Write the artist and the title, and then search for the lyrics.');
+  if (ask.then) say(`The page asks LRCLIB for the lyrics of ${who(q)}.`); const { list } = await ask; await needRec(); if (n !== it.ask) return; if (!list) return say(online());
+  if (!list.length) return say(`LRCLIB does not know the lyrics of ${who(q)}. Check both names and search again, or choose a lyrics file.`); if (list[0].none) return say(`LRCLIB says that ${who(list[0])} has no words.`);
+  const c = Lyrics.choose(list, Rec.full(it.big.R).ear); if (!c) return say('The page finds no lyrics in this file.'); it.big.found = { ...c, by: 0 }; if (own && c.title) { it.name = q.title; it.artist = q.artist; } const by = Math.abs(c.move).toFixed(1); arrange(it); const ok = it.cut ? (await apply(it), true) : attach(it); if (!ok) return say('The page found lyrics, but none of their lines are in your song.'); if (own) opt.sing = true; flip(); const see = opt.sing !== false ? 'They scroll above the SP-1 when you play the song. ' : 'To see them, push Lyrics at the top of the page. ';
+  say((c.own ? `Your ${c.own} has the lyrics in it. ` : `The page found the lyrics of ${who(c)}. `) + see + (!c.timed ? 'They have no times, so the page estimates when each line starts.' : !c.fits ? 'Their times do not fit this recording well, so the words can come at the wrong moment.' : by >= 1 ? `The page moved them by ${by} seconds, so that they fit your recording.` : 'The page estimates the time of each word, so some words can come a little early or late.')); if (own) { remember(it, true); screen(); tabs(); }
 }
-const madeOf = q => { ear.parts = q.parts; ear.l = asText(q.l); ear.s = signOf(q.parts, q.g, q.p); };   /* the song that the page made from this recording */
-function attach() {                          /* each word gets its place in the song that the page made from the recording */
-  if (!found || !ear) return false; const at = t => Math.round(Rec.where(ear, t + found.by) * 10) / 10, end = ear.parts * 128;
-  const list = Lyrics.place(found.lines, ear.ear, found.move).map(v => [at(v.s), at(v.e), v.w.map(w => w[0]), v.w.map(w => at(w[1]))]).filter(v => v[1] > 0 && v[0] < end); if (!list.length) return false;
-  const v = { k: found.k = hash(ear.l), s: ear.s, l: list }; texts = [v, ...texts.filter(t => t.k !== v.k)].slice(0, 12); try { localStorage.setItem('stemless-lyrics', JSON.stringify(texts)); } catch (e) {} newVerse(); $('lyrMove').hidden = false; return true;
+function attach(it) {                        /* each word gets its place in the version that the synth has */
+  const B = it.big, f = B.found; if (!f || !B.R) return false; const R = Rec.full(B.R), at = t => Rec.where(R, t + f.by), to = x => Math.round(x * 10) / 10, k = hash(B.now.l), parts = asNumbers(B.now.l)[1], safe = new Set([...slotK, nowK]);
+  const l = Lyrics.place(f.lines, R.ear, f.move).map(v => { const s = at(v.s), x = Rec.moved(B.map, s); if (x === null) return null; const d = x - s; return [to(x), to(at(v.e) + d), v.w.map(w => w[0]), v.w.map(w => to(at(w[1]) + d))]; }).filter(v => v && v[1] > 0 && v[0] < parts * 128); if (!l.length) return false;
+  texts = [{ k, s: signOf(parts, B.now.g, B.now.p), l, of: it.id }, ...texts.filter(t => t.k !== k && !(t.of === it.id && !safe.has(t.k)))].slice(0, 40); try { localStorage.setItem('stemless-lyrics', JSON.stringify(texts)); } catch (e) {} if (verse) setVerse(null); return true;
 }
-function flip() { put($('lyr'), opt.sing !== false ? 'Show the help' : 'Show the lyrics'); }
+function flip() { $('lyr').setAttribute('aria-pressed', opt.sing !== false); }
 $('lyr').onclick = () => { opt.sing = opt.sing === false; lastSay = -1e9; flip(); keep(); };
 for (const b of ['easy', 'lyr']) $(b).addEventListener('click', e => { if (e.detail) $(b).blur(); });   /* after a click with the mouse, the Space bar is Play again */
 $('lyrAuto').onchange = e => { opt.seek = e.target.checked; keep(); };
-$('lyrGo').onclick = () => { const artist = $('lyrA').value.trim(), title = $('lyrT').value.trim(); if (!title) return lyrTalk('Write the title of the song first.'); wanted = { artist, title, seconds: wanted?.seconds }; lyrics(answer(wanted), true); };
+$('lyrGo').onclick = () => { const it = cur, artist = $('lyrA').value.trim(), title = $('lyrT').value.trim(); if (!title) return put($('lyrSaid'), 'Write the title of the song first.'); it.q = { artist, title, seconds: it.seconds }; lyrics(it, answer(it.q), true); };
 for (const e of ['lyrA', 'lyrT']) $(e).addEventListener('keydown', v => { if (v.key === 'Enter') $('lyrGo').click(); });
-$('lyrPick').onclick = () => $('lyrIn').click(); $('lyrIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) lyrics({ list: [{ ...Lyrics.parse(await f.text()), own: 'file', far: 0 }] }, true); };
-const shiftBy = d => { if (!found) return; found.by += d; attach(); lyrTalk(`The words come a quarter of a second ${d < 0 ? 'earlier' : 'later'} now.`); }; $('lyrEarly').onclick = () => shiftBy(-.25); $('lyrLate').onclick = () => shiftBy(.25);
+for (const [e, k] of [['lyrT', 'name'], ['lyrA', 'artist']]) $(e).addEventListener('change', () => { const t = $(e).value.trim(); if (!cur || k === 'name' && !t) return; cur[k] = t; remember(cur); tabs(); screen(); });   /* the title is the name of the tab */
+$('lyrPick').onclick = () => $('lyrIn').click(); $('lyrIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) lyrics(cur, { list: [{ ...Lyrics.parse(await f.text()), own: 'file', far: 0 }] }, true); };
+const shiftBy = async d => { const it = cur, f = it?.big.found; if (!f) return; await needRec(); f.by += d; attach(it); remember(it, true); put($('lyrSaid'), it.lyr = `The words come a quarter of a second ${d < 0 ? 'earlier' : 'later'} now.`); }; $('lyrEarly').onclick = () => shiftBy(-.25); $('lyrLate').onclick = () => shiftBy(.25);
 
-function newSong(q, name) {                  /* from a recording or from a file. If a real SP-1 is here, the SP-1 plays it */
-  const v = { p: q.p, g: q.g, r: q.r, s: q.s, m: q.m, l: Array.isArray(q.l) ? asText(q.l) : q.l, f: q.f || [0, 1, 2, 3].map(c => q.p[c * 12 + VOL] / 1000) }; if (!live) { if (easyOn()) $('easy').click(); load(v); called = name; return ''; }
-  mine = { ...mine, ...v }; called = name; newVerse(); partWas = -1; sure = false; const t = live.play(v); if (!t) return 'It is on your SP-1 now, so push Play there.'; note(...t); return 'Your SP-1 has an old version that cannot play it, so load the new version first.';
+function newSong(v, name) {                  /* from a recording or from a file. If a real SP-1 is here, the SP-1 plays it */
+  if (!live) { if (easyOn()) $('easy').click(); load(v); called = name; return ''; }
+  mine = { ...mine, ...v }; called = name; newVerse(); if (v.l) { const n = asNumbers(v.l)[1]; given = { n, k: hash(v.l), t: tick }; nowK = given.k; exactK = true; ofSp1 = [n, last?.[149]]; } partWas = -1; sure = false; const t = live.play(v); if (!t) return 'It is on your SP-1 now, so push Play there.'; note(...t); return 'Your SP-1 has an old version that cannot play it, so load the new version first.';
 }
-function quietOld() { if (old && !old.m.paused) old.m.pause(); }
+/* ---------- the recording plays. In the short version, it jumps from one section to the next ---------- */
+function quietOld() { for (const i of items) if (i.old && !i.old.m.paused) i.old.m.pause(); }
+function oldAt(it) {                         /* where the recording is, as a place in the version that the person has */
+  const o = it.old, { R, map } = it.big, x = Rec.where(R, o.m.currentTime); if (!map) return x; const p = map[o.j], n = map[o.j + 1], q = n ? Math.max(n.pick, p.away || 0) : 0;
+  if (n && x >= p.z - q && !o.m.seeking) { const t = performance.now(); o.j++; o.m.addEventListener('seeked', () => { o.lag = .5 * o.lag + .5 * Math.min(.4, (performance.now() - t) / 1000); }, { once: true }); o.m.currentTime = Rec.when(R, n.a - q + x - p.z + q) + o.lag; return n.at - q; }   /* the jump needs a moment, and the beat goes on after it */
+  if (!n) { const over = (x - p.z) / 16; if (over > 0) o.m.volume = Math.max(0, Math.min(1, 1 - over / 1.5)); if (over > 1.5) o.m.pause(); } return x - p.a + p.at;
+}
 $('recGo').onclick = () => $('recFile').click(); $('recFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) listen(f); };
-$('recOld').onclick = () => { if (!old) return; if (!old.m.paused) return quietOld(); if (last?.[0] && !live) { press(PLAY); lift(PLAY); } const k = last ? last[145] >> 16 & 255 : 0; old.m.currentTime = old.at[Math.min(k, old.at.length - 1)]; old.m.play().then(() => $('recOld').setAttribute('aria-pressed', 'true')).catch(() => talk('This browser cannot play the recording.')); };
-$('recNew').onclick = () => { quietOld(); press(PLAY); lift(PLAY); };
-$('recUse').onclick = () => {                /* the person's chords correct what the page heard */
-  const l = ear ? Rec.chordList($('recChords').value) : []; if (!l.length) return talk('The page finds no names of chords in this text. Write them like this: Am F C G.');
-  const up = Rec.fit(ear, l), q = Rec.song(ear); madeOf(q); quietOld(); newSong(q, called); attach(); $('recChords').value = Rec.chordText(ear); talk(up ? `The song uses your chords now. They were in another key, so the page moved them ${up > 6 ? 'down' : 'up'} by ${up === 1 || up === 11 ? 'one semitone' : Math.min(up, 12 - up) + ' semitones'}.` : 'The song uses your chords now.');
+$('recOld').onclick = () => {
+  const it = cur, o = it?.old; if (!o) return; if (!o.m.paused) return quietOld(); if (last?.[0] && !live) { press(PLAY); lift(PLAY); } const { R, map } = it.big; let x = itemOf(nowK) === it && last ? (last[145] >> 16 & 255) * 128 : 0; if (map) { o.j = Math.max(0, map.findIndex(p => x < p.at + p.z - p.a)); const p = map[o.j]; x = x > p.at ? x - p.at + p.a : p.a - p.pick; }
+  o.m.volume = 1; o.m.currentTime = Math.max(0, Rec.when(R, x)); o.m.play().then(() => $('recOld').setAttribute('aria-pressed', 'true')).catch(() => put($('songSaid'), 'This browser cannot play the recording.'));
 };
+$('recNew').onclick = async () => { const it = cur; quietOld(); if (it && itemOf(nowK) !== it) await openItem(it); press(PLAY); lift(PLAY); };
+$('recUse').onclick = async () => {          /* the person's chords correct what the page heard */
+  const it = cur, R = it?.big.R, tell_ = t => put($('songSaid'), it.said = t), l = R && !R.lite ? Rec.chordList($('recChords').value) : []; if (!l.length) return put($('songSaid'), 'The page finds no names of chords in this text. Write them like this: Am F C G.');
+  if (!it.big.first) { it.big.first = { full: it.big.full, notes: R.notes || Rec.notes(R) }; it.heard = { near: R.near, like: R.like, ch: R.ch, chords: R.chords }; } const up = Rec.fit(R, l), q = Rec.song(R); R.parts = q.parts; it.big.full = asSong(q); await apply(it); $('recChords').value = Rec.chordText(R); tell_(up ? `The song uses your chords now. They were in another key, so the page moved them ${up > 6 ? 'down' : 'up'} by ${up === 1 || up === 11 ? 'one semitone' : Math.min(up, 12 - up) + ' semitones'}.` : 'The song uses your chords now.');
+};
+$('songFile').onclick = async () => { if (itemOf(nowK) !== cur) await openItem(cur); saveFile(t => put($('songSaid'), cur.said = t)); }; $('songOff').onclick = () => cur && removeItem(cur);
+$('tabs').addEventListener('click', e => { if (e.detail && wide.matches) document.activeElement.blur(); });   /* the Space bar is Play again */
+$('more').onclick = () => { liftAll(); shelf = 'new'; panel('songs'); }; $('all').onclick = () => { liftAll(); shelf = 'all'; panel('songs'); }; $('toSongs').onclick = () => { liftAll(); shelf = items.length ? 'all' : 'new'; panel('songs'); };
 
 /* ---------- a song in a file: the same kind of file as the songs of a real SP-1 ---------- */
 let called = ''; const saver = window.claude?.use ? window.claude.use('downloads').catch(() => null) : null;   /* on claude.ai, only this can save a file */
 const fileTalk = t => put($('fileSaid'), t);
-$('fileSave').onclick = async () => {
-  const name = (called.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim().slice(0, 60) || 'My song') + ' for Stemless.json', { p, g, r, s, m, l } = patch, b = new Blob([JSON.stringify({ what: 'Stemless SP-1 songs', songs: [{ p, g, r, s, m, l }] }, null, 1)], { type: 'application/json' });
-  try { const d = saver && await Promise.race([saver, new Promise(r => setTimeout(r, 4000))]); if (d) await d.save({ filename: name, data: b }); else if (saver) throw 0; else { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9e3); } fileTalk(`You saved the song in the file ${name}.`); } catch (e) { fileTalk('The file was not saved.'); }
-};
+async function saveFile(tell_) {
+  const it = itemOf(nowK), name = ((it?.name || called).replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim().slice(0, 60) || 'My song') + ' for Stemless.json', { p, g, r, s, m, l } = live ? mine : patch, b = new Blob([JSON.stringify({ what: 'Stemless SP-1 songs', songs: [{ p, g, r, s, m, l, ...it ? { name: it.name, end: it.ends[nowK] || undefined } : {} }] }, null, 1)], { type: 'application/json' });
+  try { const d = saver && await Promise.race([saver, new Promise(r => setTimeout(r, 4000))]); if (d) await d.save({ filename: name, data: b }); else if (saver) throw 0; else { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9e3); } tell_(`You saved the song in the file ${name}.`); } catch (e) { tell_('The file was not saved.'); }
+}
+$('fileSave').onclick = () => saveFile(fileTalk);
 $('fileOpen').onclick = () => $('fileIn').click();
 $('fileIn').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = JSON.parse(await f.text()), v = (Array.isArray(d?.songs) ? d.songs : [d]).find(v => v && nums(v.p, 48) && nums(v.g, 7)); if (!v) throw 0;
-    newSong({ p: v.p, g: v.g, r: nums(v.r, 4) ? v.r : [0, 0, 0, 0], s: nums(v.s, 4) ? v.s : undefined, m: movesOf(v.m), l: longOf(v) }, f.name.replace(/( for Stemless)?( \(\d+\))?\.json$/i, '')); fileTalk('The page has the song from this file now. Push Play to hear it.'); }
+    const name = typeof v.name === 'string' && v.name.slice(0, 120) || f.name.replace(/( for Stemless)?( \(\d+\))?\.json$/i, ''), w = { p: v.p, g: v.g, r: nums(v.r, 4) ? v.r : [0, 0, 0, 0], s: nums(v.s, 4) ? v.s : undefined, m: movesOf(v.m), l: longOf(v), f: [0, 1, 2, 3].map(c => v.p[c * 12 + VOL] / 1000) }; if (w.l) fromFile(w, name, +v.end || 0); newSong(w, name); fileTalk('The page has the song from this file now. Push Play to hear it.'); }
   catch (x) { fileTalk('This is not a file with a Stemless song.'); }
 };
 
@@ -1021,7 +1258,7 @@ function hands() { note('This page shows', 'your real SP-1', 'Use the buttons an
 window.stemless = {
   begin(l) {                                 /* l: rule(), play() and easy(). The last two return a sentence for the display if the SP-1 is too old for this */
     if (!live) { liftAll(); keep(); mine = { p: [...patch.p], g: [...patch.g], r: [...patch.r], s: patch.s && [...patch.s], m: patch.m, l: patch.l, f: [...phys] }; }
-    live = l; patch.m = patch.l = null; frames = []; heard = null; was = 0; newVerse(); partWas = -1; sure = false; asked = null; mark_ = null; prev = null; ctx?.suspend().catch(() => {}); body.classList.add('live');
+    live = l; patch.m = patch.l = null; frames = []; heard = null; was = 0; newVerse(); nowK = ''; partWas = -1; sure = false; asked = null; mark_ = null; prev = null; ctx?.suspend().catch(() => {}); body.classList.add('live');
   },
   show(s, mask, pos, m) {                    /* 167 numbers as from the core; one bit for each button; faders 0 to 1; the loops */
     if (!live) return;
@@ -1038,6 +1275,7 @@ window.stemless = {
     options();
   },
   text: asText, numbers: asNumbers,
+  slots() { if (live && !nowK) ofSp1 = null; tabs(); },
   mine: () => live ? mine : { p: [...patch.p], g: [...patch.g], r: [...patch.r], s: patch.s && [...patch.s], m: patch.m, l: patch.l, f: [...phys] },
   songs: () => songs,
   keep(list) { list.forEach((v, n) => { if (v) { songs[n] = { ...v, t: Date.now() }; upload(n); } }); keepSongs(); if (send) send(['songs', songs.map(full)]); },

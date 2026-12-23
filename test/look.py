@@ -54,6 +54,12 @@ class Look:
     def state(s): return s.p.evaluate("()=>JSON.parse(localStorage.getItem('four-chord-1'))")
     def shot(s, name): s.p.screenshot(path=f"/tmp/{name}.png")
     def guide(s, open_=True): s.p.locator('#open' if open_ else '#close').tap() if s.mobile else None; s.wait(350)
+    # ---- the songs from recordings: the plus button, the tab of the present song, and the screen for songs
+    def new(s): s.p.locator('#more').tap() if s.mobile else s.p.locator('#more').click(); s.wait(350)
+    def shut(s): s.p.locator('#shut').tap() if s.mobile else None; s.wait(350)
+    def song(s): s.p.locator('#last .tab[aria-current=true]').tap() if s.mobile else s.p.locator('#last .tab[aria-current=true]').click(); s.wait(350)
+    def give(s, f, ms=600): s.p.locator('#recFile').set_input_files(f); s.wait(ms); s.p.wait_for_function("()=>document.querySelector('#recBar').hidden", timeout=240000); s.wait(300)
+    def tabs(s): return [t.replace('\n', ' ') for t in s.p.locator('#last .pair').all_inner_texts()]
     def start(s, name): s.p.evaluate("n=>[...document.querySelectorAll('#starts button')].find(e=>e.textContent==n).click()", name); s.wait(300)
     def wide(s):
         """words that do not fit: on a button, above a fader, in the big line; and a small text that is longer than its place"""
