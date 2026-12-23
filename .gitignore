@@ -4,3 +4,10 @@ firmware/local.env
 test/core.so
 __pycache__/
 /site/
+listen/notes.wasm
+listen/notes.so
+listen/train/train/
+listen/train/data/
+listen/train/voice/
+*.npz
+*.pkl

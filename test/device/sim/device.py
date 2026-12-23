@@ -139,7 +139,7 @@ def drums():
     for k in range(16): d.press('T1' if k % 2 == 0 else 'T2'); d.run(.014); (d.release('T2' if k % 2 == 0 else 'T1') if k else None); d.run(st - .014)
     d.release('T2'); d.tap('PLAY'); d.run(.15); look(); m = moves(every); ok('a fast roll, the next button before the last one is free', drum(m) == [(k, 1 + k % 2) for k in range(16)], drum(m))
     # hold a drum: it rolls; the rocker changes the speed. Two buttons in turn, faster than 16ths. And the longest work for the processor: 8 bars with 250 taps
-    d.tap('RDN'); d.run(.1); until(0); d.tap('T1', hold=.05, after=0); until(8); d.press('T3'); d.run(.4); s = look(); ok('hold the hat: it rolls in 32nds', s['more'][1] == 2 | 4 << 4, s['more']); d.tap('RDN', hold=.05, after=0); s = look(); ok('rocker down while it rolls: triplets', s['more'][1] == 2 | 3 << 4, s['more']); until(12); d.release('T3'); until(15); d.run(.08); d.tap('PLAY'); d.run(.15); look(); m = moves(every); h = [t for t, x in fine(m) if x & 4]; ok('the roll is in the loop, from its first hit', h[:5] == [8, 8.5, 9, 9.5, 10] and 11.33 in h and 11.5 not in h, fine(m))
+    d.tap('RDN'); d.run(.1); until(0); d.tap('T1', hold=.05, after=0); until(8); d.press('T3'); d.run(.34); s = look(); ok('hold the hat: it rolls in 32nds', s['more'][1] == 2 | 4 << 4, s['more']); d.tap('RDN', hold=.05, after=0); s = look(); ok('rocker down while it rolls: triplets', s['more'][1] == 2 | 3 << 4, s['more']); until(12); d.release('T3'); until(15); d.run(.08); d.tap('PLAY'); d.run(.15); look(); m = moves(every); h = [t for t, x in fine(m) if x & 4]; ok('the roll is in the loop, from its first hit', h[:5] == [8, 8.5, 9, 9.5, 10] and 11.33 in h and 11.5 not in h, fine(m))
     d.tap('RDN'); d.run(.1); until(0); t0 = d.t + .012
     for k, n in enumerate(['T1'] + ['T2', 'T3'] * 4): d.run(max(0, t0 + (0 if not k else 8 + (k - 1) / 2) * st - d.t)); d.press(n); d.run(.022); d.release(n)
     until(15); d.run(.08); d.tap('PLAY'); d.run(.15); look(); m = moves(every); ok('two buttons in turn, 62 ms apart: 32nds', fine(m) == [(0, 1)] + [(8 + k / 2, 2 + 2 * (k % 2)) for k in range(8)], fine(m))
@@ -189,7 +189,7 @@ def easy():
     d.press('PLAY'); d.run(.1); d.press('FUNC'); d.run(3.3); d.release('FUNC'); d.release('PLAY'); d.run(.3); fr = u.take(); ok('Play and Function for 3 s: the normal mode again', easy_of(fr, e3)[0] == 0 and 'running True' in d.get('i2s Status')); u.send(b'h'); d.run(.2); P2 = FR(u.take(), 'P')[-1]; dif = [i for i in range(48) if P2[1 + 2 * i:3 + 2 * i] != P0[1 + 2 * i:3 + 2 * i]]; ok('with the song from before; its levels follow the faders', all(i % 12 == 11 for i in dif), dif); clean(d, 'second start'); d.close()
 
 def easy_load():
-    """the parts that need most time, all together, each style, faders at the top"""
+    """the parts that need most time, all together, each style, faders at the top. One late block is no problem, because four of them wait"""
     d = SP1(); on(d, 1.); u = connect(d); u.send(b'e\1'); d.run(.3); d.tap('PLAY')
     for st, parts in EASY_MOST:
         easy_load.e = easy_of(u.take(), easy_load.e)
@@ -198,7 +198,7 @@ def easy_load():
             while easy_load.e[3][c] != parts[c]: d.tap(f'T{c + 1}', hold=.05, after=.06); easy_load.e = easy_of(u.take(), easy_load.e)
         d.run(1.2); u.take(); g0 = gaps(d); q = []
         for _ in range(8): d.run(.5); s = last(u.take()); q.append((s['load'], s['peak']))
-        ok(f'style {st + 1}, parts {parts}: there is time', max(p for _, p in q) < 97 and gaps(d) == g0 and s['gaps'] == 0 and not s['flags'] & 64, f'load {max(l for l, _ in q)} %, peak {max(p for _, p in q)} %, gaps {gaps(d) - g0}')
+        ok(f'style {st + 1}, parts {parts}: there is time', max(l for l, _ in q) < 90 and max(p for _, p in q) < 110 and gaps(d) == g0 and s['gaps'] == 0 and not s['flags'] & 64, f'load {max(l for l, _ in q)} %, peak {max(p for _, p in q)} %, gaps {gaps(d) - g0}')
     clean(d, 'easy mode, load'); d.close()
 easy_load.e = (1, 0, 0, [0] * 4)
 EASY_MOST = json.load(open(os.path.join(HERE, '../../easy_most.json'))) if os.path.exists(os.path.join(HERE, '../../easy_most.json')) else []
@@ -208,6 +208,53 @@ def old_songs():
     import base64, zlib
     for k, q in enumerate(json.load(open(os.path.join(HERE, '../../memory-0.5.json')))):
         open('/tmp/old.bin', 'wb').write(zlib.decompress(base64.b64decode(q['chip']))); d = SP1(songs='/tmp/old.bin'); on(d); u = connect(d); fr = u.take(); G = {f[1]: f for f in FR(fr, 'G')}; ok(f'old memory {k + 1}: all songs', all(G[n][2] == (w is not None) and (w is None or list(struct.unpack('<55h', G[n][3:113])) == w[:55]) for n, w in enumerate(q['songs'])), [G[n][2] for n in range(4)]); P = struct.unpack('<48h', FR(fr, 'P')[-1][1:97]); ok('and the last settings', all(a == b for i, (a, b) in enumerate(zip(P, sum(q['p'], []))) if i % 12 != 11)); clean(d, 'old memory'); d.close()
+
+def tape_part(changes, own=(0, 0, 0, 0)):
+    """one part of 8 bars of a long song. changes: for each channel a list of (step, lane, value); all loops have 128 steps"""
+    lens = [0] * 16; cnt = [len(x) for x in changes]; ev = []
+    for c, x in enumerate(changes):
+        for st, l, v in sorted(x): lens[c * 4 + l] = 128; ev.append(st << 9 | l << 7 | v)
+    return [15 + len(ev), *own, *[lens[2 * i] | lens[2 * i + 1] << 8 for i in range(8)], cnt[0] | cnt[1] << 8, cnt[2] | cnt[3] << 8, *ev]
+def tape(row, parts): return [0x5354, len(row), *row, *[v for p in parts for v in p]]
+def send_tape(u, which, t): n = -(-len(t) // 66); [u.send(b'k' + bytes([which, k, n]) + struct.pack('<66H', *(t[66 * k:66 * k + 66] + [0] * 66)[:66])) for k in range(n)]
+def tapes_in(fr):
+    """the long songs in the last complete sets of 'K' frames: {song: numbers, or None}"""
+    out = {}; part = {}
+    for f in FR(fr, 'K'):
+        w = f[1]
+        if f[3] == 0: out[w] = None; continue
+        part[w] = (part.get(w, b'') if f[2] else b'') + f[4:]
+        if f[2] + 1 == f[3]:
+            t = list(struct.unpack(f'<{len(part[w]) // 2}H', part[w])); i = 2 + t[1]; top = max(t[2:i])
+            for _ in range(top + 1): i += t[i]
+            out[w] = t[:i]
+    return out
+def song_parts(r, n, full):
+    """n parts with random notes and drums"""
+    out = []
+    for _ in range(n):
+        k = [r.randrange(2, 5), r.randrange(8, 40), r.randrange(8, 40), r.randrange(8, 40)] if not full else [8, 56, 57, 57]
+        out.append(tape_part([[(st, 2, 64 + r.randrange(1, 16)) for st in r.sample(range(128), k[0])]] + [[(st, 0, r.randrange(12, 60)) for st in r.sample(range(128), q)] for q in k[1:]]))
+    return out
+FREE4 = [[0, 2, 7, 12, 500, 8, 0, 1, 0, 0, 0, 780], [0, 2, 0, 13, 460, 0, 0, 1, 0, 0, 0, 800], [0, 4, 4, 13, 430, 2, 0, 1, 0, 0, 0, 560], [0, 5, 0, 13, 480, 6, 0, 1, 0, 0, 0, 700]]
+def long():
+    """songs from a recording: a row of parts, each with 8 bars and its own loops"""
+    r = random.Random(4); d = SP1(); on(d); u = connect(d); u.take(); G = (180, 0, 200, 280, 0, 13, 0); T = tape([0, 1, 0, 2], song_parts(r, 3, False))
+    send_tape(u, 4, T); u.send(b'l' + song(FREE4, G)); d.run(.4); s = last(u.take()); ok('a long song arrives: four places, the first one is next', s['long'] == (4, 0, 0), s['long'])
+    d.tap('PLAY'); bar = 4 * 60 / 180; seen = []; notes = set()
+    for _ in range(110): d.run(bar * 32.2 / 110); fr = u.take(); seen += [state(f)['long'][1] for f in FR(fr, 'S')]; notes |= {bytes(f[1:]) for f in FR(fr, 'N')}
+    ok('the parts come one after the other, and then the first one again', [seen[0]] + [b for a, b in zip(seen, seen[1:]) if a != b] == [0, 1, 2, 3, 0], [seen[0]] + [b for a, b in zip(seen, seen[1:]) if a != b]); ok('it plays many notes', len(notes) > 60, len(notes)); ok('no gaps', gaps(d) == 0)
+    d.tap('RUP', hold=.05, after=.06); d.tap('RUP', hold=.05, after=.06); s = last(u.take()); ok('two fast pushes of the rocker: the next part waits for the next bar', s['long'] == (4, 0, 2), s['long']); d.run(bar * 1.1); s = last(u.take()); ok('then it plays', s['long'][1:] == (1, 0), s['long'])
+    d.tap('FUNC'); d.press('T2'); d.run(1.25); d.release('T2'); d.run(.6); fr = u.take(); K = tapes_in(fr); s = last(fr); ok('saved with the buttons as song 2, and the page gets all of it', K.get(1) == T and K.get(0, 1) is None and s['events'] >> 4 & 15 == 1, (len(K.get(1) or []), len(T), s['events'] >> 4 & 15)); ok('no gaps while it saves', gaps(d) == 0, d.get('i2s Status')); print('     ', d.get('nvmc Status'))
+    # the four largest songs from the page, without any pause: the cable must wait for the SP-1
+    big = {}
+    for n in range(4):
+        big[n] = tape([k % 10 for k in range(60)], song_parts(r, 10, True)); assert len(big[n]) <= 2040, len(big[n]); m = big[n][62:77]; send_tape(u, n, big[n]); u.send(b'w' + bytes([n]) + song(FREE4, (120 + n, 0, 200, 280, 0, 13, 0)))
+    d.run(3); u.take(); u.send(b'h'); d.run(.8); K = tapes_in(u.take()); ok('four songs with 1900 numbers, sent without a pause: all are right', K == big, {n: (len(K.get(n) or []), K.get(n) == big[n]) for n in big}); ok('no wrong frame arrived', u.bad == 0, u.bad); ok('no gaps', gaps(d) == 0, d.get('i2s Status')); s = last(u.take() or [b'S' + bytes(55)]); print('     ', d.get('nvmc Status'))
+    d.tap('FUNC'); d.tap('T3'); d.run(bar * 1.3); s = last(u.take()); ok('song 3 plays', s['more'][3] == 2 and s['long'][0] == 60, (s['more'], s['long'])); d.run(4); s = last(u.take()); ok('the load with full parts', s['peak'] < 100 and s['gaps'] == 0, (s['load'], s['peak'], s['gaps'])); clean(d, 'long songs')
+    d.tap('PLAY'); d.run(6); d.cmd('panel Unplug'); d.press('FUNC'); d.run(3.4); d.release('FUNC'); d.run(.6); ok('it turns off', d.get('power History').endswith('sleeps;'), d.get('nvmc Status')); d.cmd('nvmc Save "/tmp/long.bin"'); clean(d, 'power off'); d.close()
+    d = SP1(songs='/tmp/long.bin'); on(d); u = connect(d); d.run(.6); fr = u.take(); u.send(b'h'); d.run(.8); fr += u.take(); K = tapes_in(fr); s = last(fr); ok('after power off and on: all long songs are there', K == big, {n: K.get(n) == big[n] for n in big}); ok('and the last one goes on', s['long'][0] == 60, s['long']); d.tap('PLAY'); d.run(1); s = last(u.take()); ok('it plays', s['state'][0] == 1 and s['gaps'] == 0, s['state'][:4])
+    u.send(b'l' + song(WALK)); d.run(.3); s = last(u.take()); ok('a normal song ends it', s['long'] == (0, 0, 0), s['long']); d.press('FUNC'); d.tap('MINUS'); d.release('FUNC'); d.run(.3); s = last(u.take()); ok('undo brings it back', s['long'][0] == 60, s['long']); clean(d, 'second start'); d.close()
 
 def store_full():
     """many saves while it plays at a high load: the page fills up, and records move to the other page"""
@@ -231,7 +278,7 @@ def usb():
     d.press('FUNC'); d.run(.05); d.tap('MINUS'); d.release('FUNC'); d.run(.2); p2 = FR(u.take(), 'P')[-1]; ok('one undo: the old settings', p2[97:99] == struct.pack('<h', 100), struct.unpack('<7h', p2[97:111]))
     for junk in (b'\x00\x00\x00', b'\x05\x01\x02', bytes(range(256)) * 3, b'\xff' * 700, frame(b'w' + bytes(5)), frame(b'w\x09' + new), frame(b'l' + new)[:-9] + b'\x00', frame(b'B' + b'oot?'), b'\x01' * 40): d.cmd(f'usbd Send "{junk.hex()}"')
     d.run(.6); fr = u.take(); s = last(fr); ok('wrong data does nothing', s['saves'] == 0 and not FR(fr, 'P'), len(FR(fr, 'P'))); u.send(b'd'); d.run(.3); t = FR(u.take(), 'T'); ok('and the link still works', len(t) == 3, t[2][-24:])
-    wild = song([[99, -5, 77, 300, -9, 88, 7, 0, 9, 9, 5, 5000]] * 4, g=(9999, -4, 5000, 5000, 99, 99, 9)); u.send(b'l' + wild); d.run(.4); p = struct.unpack('<48h', FR(u.take(), 'P')[-1][1:97])[:12]; ok('values that are out of range become legal', p == (11, 1, 11, 12, 0, 8, 2, 1, 4, 2, 1, 1000), p)
+    wild = song([[99, -5, 77, 300, -9, 88, 7, 0, 9, 9, 5, 5000]] * 4, g=(9999, -4, 5000, 5000, 99, 99, 9)); u.send(b'l' + wild); d.run(.4); p = struct.unpack('<48h', FR(u.take(), 'P')[-1][1:97])[:12]; ok('values that are out of range become legal', p == (11, 1, 11, 13, 0, 8, 2, 1, 4, 2, 1, 1000), p)
     d.cmd('usbd Reading False'); d.run(3); ok('a page that does not read cannot stop the sound', gaps(d) == 0); d.tap('T1'); d.cmd('usbd Reading True'); d.run(.5); fr = u.take(); ok('then it goes on', len(FR(fr, 'S')) > 15 and u.bad <= 1, (len(fr), u.bad)); u.send(b'h'); d.run(.3); ok('and one hello repairs all', len(FR(u.take(), 'P')) >= 1)
     d.cmd('usbd Suspend'); d.run(.5); ok('computer asleep: it still plays', gaps(d) == 0); d.cmd('usbd ResumeBus'); d.run(.6); fr = u.take(); ok('computer awake: the live view is back', len(FR(fr, 'S')) > 15 and len(FR(fr, 'H')) >= 1, dict(Counter(chr(f[0]) for f in fr)))
     u.close(); d.run(.3); u.take(); d.run(.5); ok('port closed: quiet', u.take() == []); u.open(); d.run(.4); ok('opened again: hello', len(FR(u.take(), 'H')) == 1)
@@ -330,9 +377,9 @@ def first_start():
 
 def cuts():
     """a copy of the flash at a random moment is what a power cut leaves"""
-    import ctypes as C; d = SP1(); on(d); u = connect(d); d.tap('PLAY'); r = random.Random(3); sent = {}; at = {}; L = C.CDLL(os.path.join(HERE, '../../core.so')); L.core_init.argtypes = [C.c_float]; L.core_chip.restype = C.POINTER(C.c_uint32); L.core_io.restype = C.POINTER(C.c_int16); wrong = []; total = 0
+    import ctypes as C; d = SP1(); on(d); u = connect(d); d.tap('PLAY'); r = random.Random(3); sent = {}; at = {}; L = C.CDLL(os.path.join(HERE, '../../core.so')); L.core_init.argtypes = [C.c_float]; L.core_chip_all.restype = C.POINTER(C.c_uint32); L.core_io.restype = C.POINTER(C.c_int16); wrong = []; total = 0
     def check(tag):
-        d.cmd('nvmc Save "/tmp/cut.bin"'); L.core_init(48000.0); C.memmove(L.core_chip(), open('/tmp/cut.bin', 'rb').read(), 8192); L.core_boot()
+        d.cmd('nvmc Save "/tmp/cut.bin"'); L.core_init(48000.0); C.memmove(L.core_chip_all(), open('/tmp/cut.bin', 'rb').read(), 32768); L.core_boot()
         for m, v in sent.items():
             x = bytes(C.cast(L.core_io(), C.POINTER(C.c_char * 130)).contents)[:110] if L.core_slot_get(m) else None; i = v.index(x) if x in v else -1
             if i < at[m]: wrong.append((tag, m, i, at[m], len(v)))      # an older song than the one that was there before, or a broken one
@@ -345,9 +392,9 @@ def cuts():
     ok(f'{total} power cuts while it saves and wipes: never a broken song, never an older one', not wrong, wrong[:5]); print('     ', d.get('nvmc Status')); d.close()
 
 def garbage():
-    """after the first update, the two song pages can hold anything"""
+    """after the first update, the pages for the songs can hold anything"""
     for seed in range(3):
-        open('/tmp/junk.bin', 'wb').write(np.random.default_rng(seed).integers(0, 256, 8192, np.uint8).tobytes() if seed < 2 else bytes(8192)); d = SP1(songs='/tmp/junk.bin'); on(d); u = connect(d); s = last(u.take()); ok('no songs, default settings', s['more'][2] == 0, s['more']); d.tap('PLAY'); d.run(.4); x = song([R(1, 4, 6, 1)] * 4); u.send(b'w\x02' + x); d.run(.8); ok('the first save works, without a noise', gaps(d) == 0 and last(u.take())['more'][2] == 4, d.get('nvmc Status')); d.tap('PLAY'); d.run(5); d.cmd('nvmc Save "/tmp/clean.bin"'); clean(d, 'garbage'); d.close()
+        open('/tmp/junk.bin', 'wb').write(np.random.default_rng(seed).integers(0, 256, 32768, np.uint8).tobytes() if seed < 2 else bytes(32768)); d = SP1(songs='/tmp/junk.bin'); on(d); u = connect(d); s = last(u.take()); ok('no songs, default settings', s['more'][2] == 0, s['more']); d.tap('PLAY'); d.run(.4); x = song([R(1, 4, 6, 1)] * 4); u.send(b'w\x02' + x); d.run(.8); ok('the first save works, without a noise', gaps(d) == 0 and last(u.take())['more'][2] == 4, d.get('nvmc Status')); d.tap('PLAY'); d.run(5); d.cmd('nvmc Save "/tmp/clean.bin"'); clean(d, 'garbage'); d.close()
         d = SP1(songs='/tmp/clean.bin'); on(d); u = connect(d); G = songs_in(u, d); ok('and the song is there after a new start', G[2][0] == 1 and G[2][1][:110] == x[:110] and G[0][0] == 0); d.close()
 
 def latency():
@@ -356,7 +403,7 @@ def latency():
         d.run(.3 + r.random() * .01); d.record('/tmp/lat.raw'); d.press('T3'); d.run(.06); d.record(''); d.release('T3'); x = abs(np.fromfile('/tmp/lat.raw', np.int32).reshape(-1, 2)).max(1); i0 = int(np.argmax(x > 40000)) if x.max() > 40000 else -1; out.append(i0 / 48); d.run(3)
     ok('from the push to the sound at the sound chip', all(3 < v < 16 for v in out), ' '.join(f'{v:.1f}' for v in out) + ' ms'); d.close()
 
-ALL = dict(easy=easy, easy_load=easy_load, easy_monkey=easy_monkey, loops=loops, drums=drums, old_songs=old_songs, clock=clock, first_start=first_start, garbage=garbage, idle=idle, latency=latency, cuts=cuts, monkey=monkey, power=power, buttons=buttons, faders=faders, songs=songs, store_full=store_full, usb=usb, usb_power=usb_power, updater=updater, broken=broken, battery=battery, headphones=headphones, watchdog=watchdog)
+ALL = dict(long=long, easy=easy, easy_load=easy_load, easy_monkey=easy_monkey, loops=loops, drums=drums, old_songs=old_songs, clock=clock, first_start=first_start, garbage=garbage, idle=idle, latency=latency, cuts=cuts, monkey=monkey, power=power, buttons=buttons, faders=faders, songs=songs, store_full=store_full, usb=usb, usb_power=usb_power, updater=updater, broken=broken, battery=battery, headphones=headphones, watchdog=watchdog)
 if __name__ == '__main__':
     for n in sys.argv[1:] or ALL: t = time.time(); print('==', n); ALL[n](); print(f'== {n} {time.time() - t:.0f} s', flush=True)
     print('RESULT', 'all good' if not bad else f'{len(bad)} bad: {bad}')

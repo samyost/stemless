@@ -41,15 +41,17 @@ struct wire_state {
 	uint16_t batt_mv;
 	uint8_t flags;
 	uint16_t gaps;
+	uint8_t parts, part, next;	/* a long song: how many parts, the one that plays, and 1 + the one for the next bar */
 } __packed;
-BUILD_ASSERT(sizeof(struct wire_state) == 53);
+BUILD_ASSERT(sizeof(struct wire_state) == 56);
 
 static const struct device *const cdc = DEVICE_DT_GET(DT_NODELABEL(cdc_acm_uart0));
 
-RING_BUF_DECLARE(rx_rb, 2048);		/* a song with all its loops is 560 bytes, and the page sends it at once */
+RING_BUF_DECLARE(rx_rb, 2048);		/* when it is full, the page has to wait: see rx_full */
 RING_BUF_DECLARE(tx_rb, 2048);
 static struct k_spinlock tx_lock, rx_lock;
 static bool tx_idle = true;		/* nothing on the way: the next frame starts it (tx_lock) */
+static atomic_t rx_full;		/* reading from USB has stopped until the buffer is empty */
 static atomic_t dtr;
 static atomic_t fresh;			/* the page has just come: send everything */
 static atomic_t want_text;
@@ -70,9 +72,12 @@ static struct {				/* what the page already has */
 	bool all;
 } known;
 static uint8_t songs_left;		/* songs that still go to the page, one bit for each */
+static uint8_t tapes_done;		/* of these, the ones whose long song is on the way already */
 static int16_t moves_in[MOVES_WORDS];	/* loops from the page, for the next song */
 static uint8_t moves_for = 0xff, moves_got;
 #define PART	66			/* numbers in one frame */
+#define TAPE_PARTS	DIV_ROUND_UP(TAPE_WORDS, PART)
+static uint8_t tape_for = 0xff, tape_got;	/* a long song from the page, for the next song */
 #define NOW	4			/* not a song, but the present settings */
 static uint8_t seq, peak;
 static uint32_t rx_bad;
@@ -97,7 +102,18 @@ static void uart_isr(const struct device *dev, void *user_data)
 	while (uart_irq_update(dev) && uart_irq_is_pending(dev)) {
 		if (uart_irq_rx_ready(dev)) {
 			uint8_t buf[64];
-			int n = uart_fifo_read(dev, buf, sizeof(buf));
+			int n;
+			k_spinlock_key_t space = k_spin_lock(&rx_lock);
+			bool full = ring_buf_space_get(&rx_rb) < sizeof(buf);
+
+			k_spin_unlock(&rx_lock, space);
+			if (full) {
+				/* What the page sends now waits in the computer */
+				uart_irq_rx_disable(dev);
+				atomic_set(&rx_full, 1);
+				continue;
+			}
+			n = uart_fifo_read(dev, buf, sizeof(buf));
 
 			if (n > 0) {
 				k_spinlock_key_t key = k_spin_lock(&rx_lock);
@@ -221,6 +237,9 @@ static void send_state(void)
 	w.load = (uint8_t)MIN(st.load, 255u);
 	w.peak = peak;
 	w.gaps = (uint16_t)MIN(st.gaps + st.stalls, 65535u);
+	w.parts = (uint8_t)(snap.more[2] >> 8);
+	w.part = (uint8_t)(snap.more[2] >> 16);
+	w.next = (uint8_t)((uint32_t)snap.more[2] >> 24);
 	key = k_spin_lock(&info_lock);
 	memcpy(w.pos, info.pos, sizeof(w.pos));
 	w.batt_mv = info.batt_mv;
@@ -314,6 +333,38 @@ static bool send_moves(uint8_t which, const int16_t m[MOVES_WORDS])
 	return true;
 }
 
+/* A long song has up to 31 parts, more than the buffer holds: true = all of it is on the way */
+static bool send_tape(uint8_t which)
+{
+	static uint8_t at, last = 0xff;
+	static uint16_t id;
+	uint8_t f[4 + PART * 2 + 1] = { 'K', which };
+
+	for (;;) {
+		uint16_t now, d[PART];
+		int size = synth_tape_read(which, last == which ? at * PART : 0, PART, d, &now);
+
+		if (size < 0 || last != which || now != id) {	/* the first part, or the song has changed: from its start */
+			last = which;
+			id = now;
+			at = 0;
+			if (size < 0 || synth_tape_read(which, 0, PART, d, &now) != size || now != id) {
+				return false;
+			}
+		}
+		f[2] = at;
+		f[3] = (uint8_t)DIV_ROUND_UP(size, PART);
+		memcpy(f + 4, d, sizeof(d));
+		if (!send(f, f[3] ? 4 + PART * 2 : 4)) {
+			return false;
+		}
+		if (++at >= f[3]) {
+			last = 0xff;
+			return true;
+		}
+	}
+}
+
 /* One song each time, so that the buffer does not get full */
 static void send_song(void)
 {
@@ -324,11 +375,18 @@ static void send_song(void)
 		if (!(songs_left & BIT(s))) {
 			continue;
 		}
+		if (!(tapes_done & BIT(s))) {
+			if (!send_tape(s)) {
+				return;
+			}
+			tapes_done |= BIT(s);
+		}
 		f[1] = s;
 		f[2] = synth_song_read(s, song) ? 1 : 0;
 		memcpy(f + 3, song, SONG_BASE * 2);
 		if ((!f[2] || send_moves(s, song + SONG_BASE)) && send(f, 3 + SONG_BASE * 2)) {
 			songs_left &= (uint8_t)~BIT(s);
+			tapes_done &= (uint8_t)~BIT(s);
 		}
 		return;
 	}
@@ -377,15 +435,29 @@ static void send_text(void)
 	(void)send(f, 1 + (size_t)MIN(n, (int)sizeof(f) - 4));
 }
 
-/* A song from the page, with the loops that came just before it */
+/* The sound thread needs a moment to take the last song */
+static void song_wait(void)
+{
+	for (int i = 0; i < 30 && !synth_song_free(); i++) {
+		k_msleep(1);
+	}
+}
+
+/* A song from the page, with the loops and the long song that came just before it */
 static void take_song(const uint8_t *numbers, uint8_t which)
 {
-	int16_t *song = synth_song_buffer();
+	int16_t *song;
 	bool loops = moves_for == which && moves_got == 0xff;
+	bool tape = tape_for == which && tape_got == 0xff;
 
-	moves_for = 0xff;
+	moves_for = tape_for = 0xff;
+	song_wait();
+	song = synth_song_buffer();
 	if (!song) {
 		return;
+	}
+	if (!tape) {
+		synth_tape_buffer()[0] = 0;
 	}
 	memcpy(song, numbers, SONG_BASE * 2);
 	if (loops) {
@@ -431,6 +503,25 @@ static void take(const uint8_t *f, size_t n)
 		memcpy(moves_in + PART * f[2], f + 4, PART * 2);
 		moves_got = f[2] + 1 == f[3] ? 0xff : f[2] + 1;
 		break;
+	case 'k':
+		if (n != 4 + PART * 2 || f[1] > NOW || f[3] < 1 || f[3] > TAPE_PARTS || f[2] >= f[3]) {
+			break;
+		}
+		if (f[2] == 0) {
+			song_wait();
+			tape_for = synth_song_free() ? f[1] : 0xff;
+			tape_got = 0;
+		}
+		if (tape_for != f[1] || tape_got != f[2]) {	/* a part is missing: not a long song */
+			tape_for = 0xff;
+			break;
+		}
+		if (f[2] == 0) {
+			memset(synth_tape_buffer(), 0, TAPE_WORDS * 2);
+		}
+		memcpy(synth_tape_buffer() + PART * f[2], f + 4, MIN(PART, TAPE_WORDS - PART * f[2]) * 2);
+		tape_got = f[2] + 1 == f[3] ? 0xff : f[2] + 1;
+		break;
 	case 'w':
 		if (n == 2 + SONG_BASE * 2 && f[1] < NOW) {
 			take_song(f + 2, f[1]);
@@ -465,6 +556,9 @@ static void receive(void)
 
 		k_spin_unlock(&rx_lock, key);
 		if (!got) {
+			if (atomic_cas(&rx_full, 1, 0)) {
+				uart_irq_rx_enable(cdc);	/* now the rest can come */
+			}
 			return;
 		}
 		if (b == 0) {			/* the end of a frame */
@@ -519,6 +613,7 @@ static void link_thread(void *a, void *b, void *c)
 		if (known.all || known.saves != (uint8_t)snap.more[5]) {
 			known.saves = (uint8_t)snap.more[5];
 			songs_left = 0x0f;
+			tapes_done = 0;
 		}
 		send_song();
 		send_settings();

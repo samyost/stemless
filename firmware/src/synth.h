@@ -31,6 +31,7 @@ struct synth_view {		/* for the lights and the control loop */
 #define SONG_BASE	65	/* one song without its loops, in numbers of 16 bits: see core_io() in core.c */
 #define MOVES_WORDS	198	/* its loops */
 #define SONG_WORDS	(SONG_BASE + MOVES_WORDS)
+#define TAPE_WORDS	2040	/* a long song: a row of parts */
 
 struct synth_snap {		/* everything, for the live view */
 	int32_t state[24];
@@ -64,8 +65,11 @@ void synth_view(struct synth_view *out);
 bool synth_snap(struct synth_snap *out, int ms);
 
 int16_t *synth_song_buffer(void);	/* fill it, then post M_SONG or M_LIVE, then wait for synth_song_free() */
+uint16_t *synth_tape_buffer(void);	/* before that, for a long song: fill this, zeros at the end. It is empty again after the post */
 bool synth_song_free(void);
 bool synth_song_read(int n, int16_t out[SONG_WORDS]);
+/* Copies n numbers of a saved long song, from number @at. Returns its length, 0 = none; @id: another number after each change */
+int synth_tape_read(int song, int at, int n, uint16_t *out, uint16_t *id);
 
 void synth_stats(struct synth_stats *out, bool reset);
 

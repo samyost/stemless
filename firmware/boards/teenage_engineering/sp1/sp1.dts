@@ -219,16 +219,17 @@ zephyr_udc0: &usbd {
 
 		slot0_partition: partition@20000 {
 			label = "image-0";
-			reg = <0x00020000 0x000dd000>;
+			reg = <0x00020000 0x000d7000>;
 		};
 
-		/* The songs: two pages, just below the page of the bootloader.
-		 * An update through the bootloader does not erase them (SP-Mix
-		 * measured this for 0xf7000-0xfefff on 2026-10-19).
+		/* The songs: six pages for long songs and two for the log, just
+		 * below the page of the bootloader. An update through the
+		 * bootloader does not erase them (SP-Mix measured this for
+		 * 0xf7000-0xfefff on 2026-10-19).
 		 */
-		songs_partition: partition@fd000 {
+		songs_partition: partition@f7000 {
 			label = "songs";
-			reg = <0x000fd000 0x00002000>;
+			reg = <0x000f7000 0x00008000>;
 		};
 
 		/* Last page is reserved by the bootloader. */

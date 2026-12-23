@@ -211,16 +211,16 @@ namespace Antmicro.Renode.Peripherals.SP1
   // ---------- flash: a write clears bits, only a page wipe sets them, and the processor waits ----------
   public class Nvmc : Block {
     public Nvmc(IMachine m) : base(m) { Board.nvmc = this; for (int i = 0; i < mem.Length; i++) mem[i] = 0xFF; }
-    public readonly byte[] mem = new byte[0x2000]; public int WordWrites, Wipes; public double Longest; readonly double[] part = new double[2]; public int CutAfter = -1; readonly Random rnd = new Random(3);
+    public const uint Base = 0xF7000; public readonly byte[] mem = new byte[0x8000];   /* six pages for long songs, and the two of the log */ public int WordWrites, Wipes; public double Longest; readonly double[] part = new double[8]; public int CutAfter = -1; readonly Random rnd = new Random(3);
     public override void Reset() { base.Reset(); }
     void Stall(double us) { Longest = Math.Max(Longest, us); foreach (var c in machine.SystemBus.GetCPUs()) if (c is TranslationCPU t) t.SkipTime(TimeInterval.FromMicroseconds((ulong)us)); }
     public string Status() => $"words {WordWrites} wipes {Wipes} longest stop {Longest / 1000:F2} ms";
-    public void Load(string p) { if (File.Exists(p)) Array.Copy(File.ReadAllBytes(p), mem, mem.Length); } public void Save(string p) { File.WriteAllBytes(p, mem); }
+    public void Load(string p) { if (!File.Exists(p)) return; var b = File.ReadAllBytes(p); Array.Copy(b, 0, mem, mem.Length - b.Length, b.Length); }   /* a file from before version 0.10 has only the log */ public void Save(string p) { File.WriteAllBytes(p, mem); }
     public void Program(long a, uint v, int n) {
-      if (R(0x504) != 1) { Board.Fault(machine, $"flash write at {0xFD000 + a:X} without permission"); return; } if (n != 4) Board.Fault(machine, "flash write that is not a full word");
+      if (R(0x504) != 1) { Board.Fault(machine, $"flash write at {Base + a:X} without permission"); return; } if (n != 4) Board.Fault(machine, "flash write that is not a full word");
       for (int i = 0; i < 4; i++) mem[a + i] &= (byte)(v >> 8 * i); WordWrites++; Stall(41);
     }
-    int Page(uint a) { if (a != 0xFD000 && a != 0xFE000) { Board.Fault(machine, $"page wipe at {a:X}, outside the songs"); return -1; } return (int)(a - 0xFD000) / 0x1000; }
+    int Page(uint a) { if (a < Base || a > 0xFE000 || a % 0x1000 != 0) { Board.Fault(machine, $"page wipe at {a:X}, outside the songs"); return -1; } return (int)(a - Base) / 0x1000; }
     void Wipe(int p) { for (int i = 0; i < 0x1000; i++) mem[p * 0x1000 + i] = 0xFF; Wipes++; part[p] = 0; }
     protected override uint Read(long o) => o == 0x400 || o == 0x408 ? 1 : base.Read(o);
     protected override void Write(long o, uint v) {
@@ -231,7 +231,7 @@ namespace Antmicro.Renode.Peripherals.SP1
     }
   }
   public class SongPages : IDoubleWordPeripheral, IWordPeripheral, IBytePeripheral, IKnownSize {
-    public SongPages(IMachine m) { } public long Size => 0x2000; public void Reset() { }
+    public SongPages(IMachine m) { } public long Size => 0x8000; public void Reset() { }
     byte[] M => Board.nvmc.mem;
     public uint ReadDoubleWord(long o) => BitConverter.ToUInt32(M, (int)o); public ushort ReadWord(long o) => BitConverter.ToUInt16(M, (int)o); public byte ReadByte(long o) => M[o];
     public void WriteDoubleWord(long o, uint v) => Board.nvmc.Program(o, v, 4); public void WriteWord(long o, ushort v) => Board.nvmc.Program(o & ~3, v, 2); public void WriteByte(long o, byte v) => Board.nvmc.Program(o & ~3, v, 1);

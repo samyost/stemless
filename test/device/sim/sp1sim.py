@@ -1,6 +1,6 @@
 """Drives the simulated SP-1 (Renode) from Python: buttons, faders, USB, sound. Time only moves in run()."""
 import subprocess, socket, time, os, re, sys, tempfile, signal, atexit
-HERE = os.path.dirname(os.path.abspath(__file__)); RENODE = os.environ.get('RENODE', '/opt/renode/renode_1.16.1-dotnet_portable/renode'); NM_TOOL = os.environ.get('NM', '/root/zephyr-sdk-0.17.4/arm-zephyr-eabi/bin/arm-zephyr-eabi-nm'); FW = os.path.join(HERE, '../../../firmware/build/zephyr/zephyr.bin')
+HERE = os.path.dirname(os.path.abspath(__file__)); RENODE = os.environ.get('RENODE', '/opt/renode/renode_1.16.1-dotnet_portable/renode'); NM_TOOL = os.environ.get('NM', '/root/zephyr-sdk-0.17.4/arm-zephyr-eabi/bin/arm-zephyr-eabi-nm'); FW = os.environ.get('FIRMWARE') or os.path.join(HERE, '../../../firmware/build/zephyr/zephyr.bin')
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 class SP1:
@@ -77,7 +77,7 @@ def uncobs(d):
     return bytes(out)
 def frame(d): return cobs(d + bytes([crc8(d)])) + b'\0'
 import struct
-STATE = struct.Struct('<BB13bHbB8B5bBHBH4HBBHBH'); assert STATE.size == 53
+STATE = struct.Struct('<BB13bHbB8B5bBHBH4HBBHBH3B'); assert STATE.size == 56
 class Link:
     def __init__(s, d): s.d = d; s.rest = b''; s.bad = 0; s.raw = b''
     def open(s): s.d.cmd('usbd OpenPort')
@@ -91,7 +91,7 @@ class Link:
             elif f: s.bad += 1
         return out
 def state(f):
-    v = STATE.unpack(f); k = dict(seq=v[1], state=v[2:15], undo=v[15], turn=v[16], active=v[17], led=v[18:26], more=v[26:31], saves=v[31], events=v[32], recnew=v[33], down=v[34], pos=v[35:39], load=v[39], peak=v[40], mv=v[41], flags=v[42], gaps=v[43]); return k
+    v = STATE.unpack(f.ljust(56, b'\0')); k = dict(seq=v[1], state=v[2:15], undo=v[15], turn=v[16], active=v[17], led=v[18:26], more=v[26:31], saves=v[31], events=v[32], recnew=v[33], down=v[34], pos=v[35:39], load=v[39], peak=v[40], mv=v[41], flags=v[42], gaps=v[43], long=v[44:47]); return k
 def song(ch, g=(100, 160, 420, 450, 0, 13, 0), seed=(1, 2, 3, 4), own=(0, 0, 0, 0)):
     return struct.pack('<65h', *[x for c in ch for x in c], *g, -1, 0, *seed, *own)
 R = lambda snd, chord, rhy, mode=0, octv=3: [0, octv, chord, rhy, 500, snd, mode, 1, 0, 0, 0, 800]

@@ -67,6 +67,19 @@ Each hit moves to the nearest sixteenth note. If you tap faster than that, the h
 
 There are four drum kits and twelve ready beats. While you tap, push the rocker up to get the next kit, or push it down to start a new beat. If you hold the track button of the drums, the faders change the tuning, the kit, the beat and the tone.
 
+### A song from a recording
+
+The page can make a song from a recording, for example an MP3 file. Use music that you made yourself, or music that you are allowed to use.
+
+1. Open the guide on the page and push **Choose a recording**. The recording stays on your device.
+2. The page finds the beat, the drums, the bass, the chords and the melody. If somebody sings, the voice becomes a melody without words. A song of four minutes takes about one minute.
+3. Play the recording and the song to compare them. The page shows the chords that it heard. You can change them, or paste the chords that you have, also in another key.
+4. Connect your SP-1 and push **Play this page's settings on the SP-1**, or save the song in a file.
+
+Such a song is longer than others. It is a row of parts with 8 bars each, and a verse or a chorus can come back. Push the rocker two times, fast, to go to the next part or to the part before it. You can change everything as in other songs, and you can save it as one of the four songs.
+
+In tests with made-up music, the page finds about 9 of 10 drum hits, bass notes and chords. It finds about 8 of 10 notes of a melody, and 7 of 10 if somebody sings. Real recordings are harder.
+
 ### The easy mode
 
 Hold Function and Play together for 3 seconds. The side lights fill, and then you have a band of four players. They are the drums, the bass, the chords and the melody. All notes fit together, so you cannot play a wrong note. Your own song waits and does not change. Do the same again to go back to it.
@@ -96,6 +109,7 @@ The guide on the page has all details.
 | `core/core.c` | The synth, the sequencer, the controls and the song memory. One C file without other libraries. The browser runs the same file as WebAssembly. |
 | `core/styles.py` | The music of the easy mode, with its chords, beats and parts. It writes `core/styles.h` and the words on the page. |
 | `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/link.h` describes the USB protocol. |
+| `listen/` | The part of the page that listens to a recording: the note network of Basic Pitch in C, small networks for the drums, the bass, the chords and the melody, and the programs that trained them. |
 | `web/` | The page. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
 | `docs/` | The finished website. `site.sh` makes it, and `stemless-sp1.html`, which is the same in one file. |
 | `test/` | Tests of the core, of the page, and of the firmware file on a simulated SP-1 (`test/device/sim`, with Renode 1.16.1). |
@@ -105,6 +119,7 @@ The guide on the page has all details.
 ```sh
 python3 core/styles.py    # only after a change of a style
 ./build.sh                # core -> WebAssembly (clang) and a library for the tests (gcc)
+listen/build.sh           # only after a change in listen/: makes web/listen.js
 firmware/build.sh         # needs Zephyr 4.3.1 and its SDK 0.17.4; see the top of the script
 ./site.sh                 # makes docs/ and stemless-sp1.html
 ```
@@ -114,8 +129,9 @@ firmware/build.sh         # needs Zephyr 4.3.1 and its SDK 0.17.4; see the top o
 | Address | Use |
 |---|---|
 | `0x00000` to `0x1FFFF` | The updater of the SP-1. Never written. |
-| `0x20000` to `0xFCFFF` | This firmware (about 150 KB). |
-| `0xFD000` to `0xFEFFF` | The songs, the last settings and the easy mode. They stay there when you load a new version. |
+| `0x20000` to `0xF6FFF` | This firmware (about 156 KB). |
+| `0xF7000` to `0xFCFFF` | Songs from recordings, one page for each. They stay there when you load a new version. |
+| `0xFD000` to `0xFEFFF` | The other songs, the last settings and the easy mode. They also stay there. |
 | `0xFF000` to `0xFFFFF` | Belongs to the updater. Never written. |
 
 ## Thanks

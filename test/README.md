@@ -2,12 +2,14 @@
 
 | What | How to run it | What it needs |
 |---|---|---|
-| The core: controls, undo, songs, loops, drums, the easy mode, permanent memory, sound levels | `python3 rules.py`, `undo.py`, `songs.py`, `loops.py`, `drums.py`, `easy.py`, `store.py`, `levels.py` | `../build.sh` first, numpy, scipy |
+| The core: controls, undo, songs, loops, drums, long songs, the easy mode, permanent memory, sound levels | `python3 rules.py`, `undo.py`, `songs.py`, `loops.py`, `drums.py`, `tape.py`, `easy.py`, `store.py`, `levels.py` | `../build.sh` first, numpy, scipy |
 | The levels of all parts of the easy mode: it measures them and writes `core/levels.json` | `python3 fitlevels.py`, then `../core/styles.py` and `../build.sh`; do this two times | the same |
 | Loops and beats from simulated hands with timing errors: is the loop what the person meant? | `python3 hands.py`, `beats.py` | the same |
+| The notes that come, on the display: are they what the synth plays later? | `node ahead.cjs` | `../build.sh` first, node |
 | The first song: the same in the core and on the page, its loudness and its load | `python3 firstsong.py` | the same, and node |
-| The page, with simulated fingers: what the display says and what the controls show | `python3 touch.py`, `undopage.py`, `songpage.py`, `looppage.py`, `drumpage.py`, `easypage.py`, `tall.py` | Playwright with Chromium. `FONT` can be a copy of the font Archivo |
+| The page, with simulated fingers: what the display says and what the controls show | `python3 touch.py`, `undopage.py`, `songpage.py`, `looppage.py`, `drumpage.py`, `easypage.py`, `recpage.py`, `tall.py` | Playwright with Chromium. `FONT` can be a copy of the font Archivo |
 | All sentences of the page: does each one fit on all screens? | `python3 fits.py` (add `quick` for a shorter one, and `show` to print them) | the same |
+| How well does a recording become a song? | See `../listen/train/README.md` | node, ffmpeg, fluidsynth, espeak-ng |
 | The button reader with 160,000 random movements | `gcc -O2 -DDEV=.03 -DNOISE=5 -I../firmware/src device/buttons_test.c ../firmware/src/buttons.c -lm` | gcc |
 | The firmware file on a simulated SP-1 | `device/sim/run2.sh` (all, two at a time), or `python3 device/sim/device.py usb` | Renode 1.16.1, a built firmware |
 | Its sound against the core in the browser, sample by sample | `python3 device/sim/third.py`, `easysound.py` | the same |

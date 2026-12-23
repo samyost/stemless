@@ -6,6 +6,7 @@
 #define CORE_BASE  65                        /* one song without loops: 48 channel settings, 7 for the full song, 2 spare, 4 loop numbers, 4 tapped rhythms */
 #define CORE_MOVES 198                       /* its loops: 16 lengths, 4 counts, 178 changes */
 #define CORE_SONG  (CORE_BASE + CORE_MOVES)
+#define CORE_TAPE  2040                      /* a long song has up to so many numbers: a row of parts, see core.c */
 #define CORE_MASTER 5                        /* the volume in core_globals */
 void     core_init(float rate);
 int      core_boot(void);                    /* read the permanent memory, once, after core_init */
@@ -32,7 +33,13 @@ void     core_song_in(int n);                /* core_io becomes song n, and it i
 void     core_live(void);                    /* core_io plays now; undo takes it back */
 void     core_easy(int on, int parts);       /* the easy mode; parts: -1 = as before */
 int      core_slot_read(int n, int16_t *out);/* song n, CORE_SONG numbers; 0 = empty */
-/* The host gives these three. Two pages of 4096 bytes, empty = 0xFFFFFFFF */
+uint16_t *core_tape_new(int n);              /* the long song of place n, to write there. Then core_tape_slot, and then core_song_in */
+int      core_tape_slot(int n);              /* returns its length; 0 = this place has no long song */
+uint16_t *core_tape(int n);                  /* 0 to 3 to read; -1: a free place for the present song. Write there after core_live, and then core_tape_in */
+int      core_tape_in(void);                 /* the present song is a long one now */
+int      core_tape_size(int n);              /* its length, 0 = none */
+int      core_tape_id(int n);                /* another number after each change */
+/* The host gives these three. Eight pages of 4096 bytes, one after the other, empty = 0xFFFFFFFF */
 const uint32_t *chip_map(void);
 void     chip_write(int word, uint32_t value);
 void     chip_wipe(int page);

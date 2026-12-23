@@ -12,10 +12,11 @@
 #include "synth.h"
 
 #define PAGE	4096u
+#define PAGES	8			/* six for long songs, two for the log */
 #define BASE	FIXED_PARTITION_OFFSET(songs_partition)
 
 /* Never near the program or the bootloader */
-BUILD_ASSERT(BASE == 0xfd000 && FIXED_PARTITION_SIZE(songs_partition) == 2 * PAGE);
+BUILD_ASSERT(BASE == 0xf7000 && FIXED_PARTITION_SIZE(songs_partition) == PAGES * PAGE);
 BUILD_ASSERT(FIXED_PARTITION_OFFSET(slot0_partition) == 0x20000 &&
 	     FIXED_PARTITION_OFFSET(slot0_partition) + FIXED_PARTITION_SIZE(slot0_partition) <= BASE);
 
@@ -32,14 +33,14 @@ const uint32_t *chip_map(void)
 
 void chip_write(int word, uint32_t value)
 {
-	if (word >= 0 && word < (int)(2 * PAGE / 4)) {
+	if (word >= 0 && word < (int)(PAGES * PAGE / 4)) {
 		(void)flash_write(flash, BASE + 4 * word, &value, 4);
 	}
 }
 
 void chip_wipe(int page)
 {
-	if (page == 0 || page == 1) {
+	if (page >= 0 && page < PAGES) {
 		/* The processor stops for 3 ms again and again, which is longer
 		 * than one sound block. So a short silence, not a noise. This is
 		 * rare: the core wipes in advance, when nothing plays.

@@ -33,6 +33,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+The part of the page that listens to a recording uses this:
+
+| Project | Copyright and licence |
+|---|---|
+| [Basic Pitch](https://github.com/spotify/basic-pitch) 0.4.0 | Copyright 2022 Spotify AB, Apache License 2.0. The licence and the notices are in `listen/basic-pitch-LICENSE.txt` and `listen/basic-pitch-NOTICE.txt`. |
+
+`listen/weights.h` has the numbers of its network, rounded to 16 bits. `listen/notes.c` runs the network and is a new program in C. Both are also inside `web/listen.js`, `docs/listen.js` and `stemless-sp1.html`.
+
+The other networks, in `listen/nets.js`, learned from music that the programs in `listen/train` made up. These programs used the sound fonts FluidR3 GM and TimGM6mb, the voice of eSpeak NG, and the WORLD vocoder. No sound from them is in this project.
+
 The file `stemless-sp1.bin` also contains:
 
 | Project | Copyright and licence |

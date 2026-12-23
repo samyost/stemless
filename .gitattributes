@@ -3,3 +3,7 @@
 web/core-wasm.js -diff
 docs/core-wasm.js -diff
 stemless-sp1.html -diff
+web/listen.js -diff
+docs/listen.js -diff
+listen/nets.js -diff
+listen/weights.h -diff

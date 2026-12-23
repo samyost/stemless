@@ -3,7 +3,7 @@
 set -e; cd "$(dirname "$0")"
 BIN=firmware/build/zephyr/zephyr.bin; V=$(sed -n 's/^#define SL_VERSION.*"\(.*\)".*/\1/p' firmware/src/link.h)
 [ -f "$BIN" ] || { echo "First build the firmware: firmware/build.sh"; exit 1; }
-rm -rf docs; mkdir -p docs; install -m 644 "$BIN" docs/stemless-sp1.bin; cp web/engine.js web/core-wasm.js docs/
+rm -rf docs; mkdir -p docs; install -m 644 "$BIN" docs/stemless-sp1.bin; cp web/engine.js web/core-wasm.js web/listen.js docs/
 sed -e "s/@VERSION@/$V/g" -e "s/'@SIZE@'/$(wc -c < "$BIN" | tr -d ' ')/" -e "s/@SHA@/$(sha256sum "$BIN" | cut -d' ' -f1)/" web/usb.js > docs/usb.js
 touch docs/.nojekyll; cp web/picture.png web/easy.png docs/
 python3 - <<'P'
@@ -21,10 +21,11 @@ change('<p>Copy them when you like a sound. If you paste them in the chat, they 
 change('\n</aside>', '''
   <p>The <a href="https://github.com/samyost/stemless" style="color:inherit">source code</a> is open. It uses <a href="https://github.com/samyost/stemless/blob/main/NOTICE.md" style="color:inherit">the work of others</a>.</p>
 </aside>''')
+change('On the website, you can also send the song to a real SP-1.', 'If your SP-1 is connected, you can also put the song on it.')
 change('\n</body>', '\n<script src="usb.js"></script>\n</body>')
 open('docs/index.html', 'w').write(s)
 r = lambda f: open('docs/' + f).read().replace('</script', '<\\/script')
 change('<script src="core-wasm.js"></script>', '<script>' + r('core-wasm.js') + '</script>'); change('<script src="engine.js"></script>', '<script id="engine">' + r('engine.js') + '</script>')
-change('<script src="usb.js"></script>', '<script>window.FIRMWARE = "' + base64.b64encode(open('docs/stemless-sp1.bin', 'rb').read()).decode() + '";</script>\n<script>' + r('usb.js') + '</script>')
+change('<script src="usb.js"></script>', '<script>window.FIRMWARE = "' + base64.b64encode(open('docs/stemless-sp1.bin', 'rb').read()).decode() + '";</script>\n<script id="listen" type="text/plain">' + r('listen.js') + '</script>\n<script>' + r('usb.js') + '</script>')
 open('stemless-sp1.html', 'w').write(s); print('version', open('docs/usb.js').read().split("version: '")[1].split("'")[0], '| one file:', len(s), 'bytes | firmware:', len(open('docs/stemless-sp1.bin', 'rb').read()), 'bytes')
 P

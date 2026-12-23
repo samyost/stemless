@@ -26,7 +26,7 @@
 #define LATE_S		0.013f
 
 BUILD_ASSERT(FRAMES % CORE_BLOCK == 0);
-BUILD_ASSERT(SONG_WORDS == CORE_SONG && SONG_BASE == CORE_BASE);
+BUILD_ASSERT(SONG_WORDS == CORE_SONG && SONG_BASE == CORE_BASE && TAPE_WORDS == CORE_TAPE);
 BUILD_ASSERT(IN_FLIGHT <= CONFIG_I2S_NRFX_TX_BLOCK_COUNT);
 
 static const struct device *const i2s = DEVICE_DT_GET(DT_NODELABEL(i2s0));
@@ -47,6 +47,7 @@ static volatile uint32_t view_seq;
 static struct synth_snap *volatile snap_to;
 static K_SEM_DEFINE(snap_done, 0, 1);
 static int16_t song_in[SONG_WORDS];
+static uint16_t tape_in[TAPE_WORDS];		/* the long song for song_in; it starts with 0 if there is none */
 static atomic_t song_busy;
 
 static struct synth_stats stats;
@@ -77,13 +78,21 @@ static void take(const struct msg *m)
 		core_catch(m->value != 0);
 		break;
 	case M_SONG:
+		memcpy(core_tape_new(m->id), tape_in, sizeof(tape_in));	/* 0.1 ms */
+		(void)core_tape_slot(m->id);
 		memcpy(core_io(), song_in, sizeof(song_in));
 		core_song_in(m->id);
+		tape_in[0] = 0;
 		atomic_set(&song_busy, 0);
 		break;
 	case M_LIVE:
 		memcpy(core_io(), song_in, sizeof(song_in));
 		core_live();
+		if (tape_in[0]) {
+			memcpy(core_tape(-1), tape_in, sizeof(tape_in));
+			(void)core_tape_in();
+		}
+		tape_in[0] = 0;
 		atomic_set(&song_busy, 0);
 		break;
 	case M_EASY:
@@ -376,6 +385,11 @@ int16_t *synth_song_buffer(void)
 	return atomic_cas(&song_busy, 0, 1) ? song_in : NULL;
 }
 
+uint16_t *synth_tape_buffer(void)
+{
+	return tape_in;
+}
+
 bool synth_song_free(void)
 {
 	return atomic_get(&song_busy) == 0;
@@ -384,6 +398,20 @@ bool synth_song_free(void)
 bool synth_song_read(int n, int16_t out[SONG_WORDS])
 {
 	return core_slot_read(n, out) != 0;
+}
+
+int synth_tape_read(int song, int at, int n, uint16_t *out, uint16_t *id)
+{
+	/* The sound thread can change it at any time. Then the number changes too, and the caller starts again */
+	int size;
+
+	*id = (uint16_t)core_tape_id(song);
+	size = core_tape_size(song);
+	memset(out, 0, (size_t)n * 2);
+	if (at < size) {
+		memcpy(out, core_tape(song) + at, (size_t)MIN(n, size - at) * 2);
+	}
+	return *id == (uint16_t)core_tape_id(song) ? size : -1;
 }
 
 void synth_stats(struct synth_stats *out, bool reset)

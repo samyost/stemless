@@ -53,3 +53,48 @@ for q in Q:
     d=boot(np.frombuffer(zlib.decompress(base64.b64decode(q['chip'])),np.uint32)); d.L.core_io.restype=ct.c_void_p; now=[io(d).tolist() if d.L.core_slot_get(n) else None for n in range(4)]
     good+=all((a is None)==(b is None) and (a is None or b[:65]==a and not any(b[65:])) for a,b in zip(q['songs'],now)) and d.P.tolist()==q['p'] and not d.M.any()
 print("songs from version 0.5:",good,"of",len(Q))
+# long songs: each one has a page of its own
+def core2(chip=None):
+    c=Core(walk=chip is None); L=c.L; L.core_chip_all.restype=ct.POINTER(ct.c_uint32); c.all=np.ctypeslib.as_array(L.core_chip_all(),(8192,)); L.core_io.restype=ct.c_void_p
+    for n in ('core_tape','core_tape_data'): getattr(L,n).restype=ct.POINTER(ct.c_uint16)
+    if chip is not None: c.all[:]=chip; L.core_boot()
+    return c
+def rand_tape(r,big=False):
+    n=int(r.integers(1,20)); parts=[]; k=int(r.integers(1,n+1)); room=2040-2-n
+    for i in range(k):
+        cnt=[int(v) for v in r.integers(0,45,4)]; room-=15+sum(cnt)
+        if room<0: k=i; break
+        ev=[]; ln=[0]*16
+        for c in range(4):
+            e=sorted((int(r.integers(128)),int(r.choice([0,2,3]))) for _ in range(cnt[c])); 
+            for st,l in e: ln[c*4+l]=128; ev.append(st<<9|l<<7|int(r.integers(70) if l!=2 else 64+r.integers(16)))
+        parts.append([15+len(ev),0,0,0,0]+[ln[2*i]|ln[2*i+1]<<8 for i in range(8)]+[cnt[0]|cnt[1]<<8,cnt[2]|cnt[3]<<8]+ev)
+    k=max(1,len(parts)); parts=parts or [[15]+[0]*14]; row=[int(v) for v in r.integers(0,k,n)]; row[0]=k-1; return [0x5354,n]+row+[v for q in parts for v in q]
+def play(c,t):
+    if t is None: return
+    a=np.ctypeslib.as_array(c.L.core_tape(-1),(2040,)); a[:]=0; a[:len(t)]=t; assert c.L.core_tape_in(),'the test made a wrong song'
+def tapes(c): return [np.ctypeslib.as_array(c.L.core_tape(n),(2040,))[:k].tolist() if (k:=c.L.core_tape_size(n)) else None for n in range(4)]
+def now(c): k=c.L.core_tape_size(-1); return np.ctypeslib.as_array(c.L.core_tape_data(),(2040,))[:k].tolist() if k else None
+c=core2(); want=[None]*4; tw=[None]*4; ok=True
+for k in range(160):
+    rand(c); t=rand_tape(r) if r.random()<.7 else None; play(c,t); n=int(r.integers(4)); ok&=bool(c.L.core_save(n)); want[n]=songs(c)[n]; tw[n]=t; ok&=tapes(c)==tw
+    if k%5==0: c.run(3.2)
+    d=core2(c.all.copy()); ok&=songs(d)==want and tapes(d)==tw
+print('160 saves of long and short songs, power off after each: all songs correct:',ok)
+ok=True
+for k in range(40):
+    rand(c); t=rand_tape(r) if r.random()<.7 else None; play(c,t); c.L.core_off(); d=core2(c.all.copy()); ok&=now(d)==t and songs(d)==want and tapes(d)==tw; c=d
+print('the long song that played at power-off comes back:',ok)
+lost=torn=0; c=core2(); want=[None]*4; tw=[None]*4; N=1500
+for k in range(N):
+    n=int(r.integers(4)); rand(c); t=rand_tape(r) if r.random()<.6 else None; play(c,t); b=(want[n],tw[n]); left=int(r.integers(1,1400)) if r.random()<.75 else -1; c.L.core_cut(left)
+    good=c.L.core_save(n); new=(songs(c)[n],t)
+    if r.random()<.3: c.run(3.3)
+    c=core2(c.all.copy()); got=list(zip(songs(c),tapes(c))); old=list(zip(want,tw))
+    for m in range(4):
+        if m!=n and got[m]!=old[m]: lost+=1
+    if got[n]!=new if good else got[n] not in (b,new): lost+=1
+    torn+=not good; want=[g[0] for g in got]; tw=[g[1] for g in got]; rand(c); play(c,rand_tape(r)); x=c.L.core_save(3); want[3]=songs(c)[3]; tw[3]=now(c); c=core2(c.all.copy())
+    if not x or songs(c)!=want or tapes(c)!=tw: lost+=1
+print(f'{N} saves of long songs with random power cuts: {torn} were cut, songs lost or broken: {lost}')
+

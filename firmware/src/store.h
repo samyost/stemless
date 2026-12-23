@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: MIT
  *
- * The songs in the chip's own flash: two pages of 4096 bytes. The log itself
+ * The songs in the chip's own flash: eight pages of 4096 bytes. What is in them
  * is in the synth core (core.c, "permanent memory").
  */
 
