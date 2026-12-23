@@ -16,7 +16,7 @@ python3 pattern.py               # how beats usually look
 python3 hits.py                  # when the chords start
 ```
 
-## The singer and the melody
+## The singer, the melody and the bass
 
 A singer in a full mix is harder to hear than an instrument, so there is a network only for this. It sees the spectrum of the middle of the stereo sound, and how wide each part of it is. Its training music is nearer to real recordings: voices that come from real people, a synthesizer, stereo, a room, compression, and recordings that are a little out of tune.
 
@@ -31,6 +31,8 @@ python3 pack.py                  # all of it in one long file
 python3 vnet.py 4000             # the singer: vnet.npz
 python3 melprep.py vnet.npz mel.npz
 python3 melnet.py mel.npz melnet.npz       # it chooses the melody from what the other networks hear
+python3 prep2.py prep2.npz       # the same music for the bass
+DROP=.15 HE=48 STEPS=26000 python3 small.py /tmp/prep.npz prep2.npz nets.npz nets.npz bass      # the bass learns again, and now it also sees how loud the low bands are
 python3 exportnets.py nets.npz melnet.npz vnet.npz      # writes ../nets.js; then run ../build.sh
 ```
 

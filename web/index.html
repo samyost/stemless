@@ -164,7 +164,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
 </main>
 
 <aside id="guide" aria-label="Guide">
-  <header><h1>Stemless, test version 11</h1><button type="button" class="act" id="close">Close</button></header>
+  <header><h1>Stemless, test version 12</h1><button type="button" class="act" id="close">Close</button></header>
   <section id="simple">
     <h2>You have a band of four players</h2>
     <p>The four players are the drums, the bass, the chords and the melody. The display above the faders shows their notes. You can do two things with the players. You can lead the band, or you can play one of the four yourself. Push Function to change between the two.</p>
@@ -898,7 +898,7 @@ async function listen(file) {
     if (a.duration < 8) throw new Error('short'); if (a.duration > 720) throw new Error('long'); const l = a.getChannelData(0), r = a.numberOfChannels > 1 ? a.getChannelData(1) : l, x = new Float32Array(a.length), side = r === l ? null : new Float32Array(a.length); for (let i = 0; i < x.length; i++) { x[i] = (l[i] + r[i]) / 2; if (side) side[i] = (l[i] - r[i]) / 2; }   /* a singer is mostly in the middle of the stereo sound, so the page listens to both */
     if (!x.some(v => Math.abs(v) > .01)) throw new Error('silent'); const w = await WebAssembly.instantiate(Uint8Array.from(atob(REC_NOTES), c => c.charCodeAt(0)), { m: { log: Math.log, exp: Math.exp } }), R = await Rec.analyze(x, w.instance, Rec.nets(REC_NETS), tell, undefined, side), q = Rec.song(R);
     const name = file.name.replace(/\.[^.]*$/, ''), m = new Audio(); m.src = URL.createObjectURL(file); m.onended = m.onpause = () => $('recOld').setAttribute('aria-pressed', 'false'); old = { m, at: Array.from({ length: q.parts }, (_, k) => R.st[Math.min(R.S - 1, R.phase + 16 * (R.from + 8 * k))] / Rec.FPS * R.slow), file };
-    const t = newSong(q, name); talk(`The page made a song from ${name}. It has ${q.parts > 1 ? q.parts + ' parts' : 'one part'} of 8 bars, and ${q.g[0]} beats in each minute. ${t || 'Play both to compare them. If you like the song, push Function and save it.'}`); $('recBoth').hidden = $('recMore').hidden = false; ear = R; R.x = R.B = R.F.X = null; $('recChords').value = Rec.chordText(R);
+    const t = newSong(q, name); talk(`The page made a song from ${name}. It has ${q.parts > 1 ? q.parts + ' parts' : 'one part'} of 8 bars, and ${q.g[0]} beats in each minute. ${!q.plan.some(p => p.list[3].some(e => e[2] !== 127)) ? 'The page found no melody in this recording. ' : R.sure < .6 ? 'The melody is not clear in this recording, so many of its notes can be wrong. ' : ''}${t || 'Play both to compare them. If you like the song, push Function and save it.'}`); $('recBoth').hidden = $('recMore').hidden = false; ear = R; R.x = R.B = R.F.X = R.D.X = null; $('recChords').value = Rec.chordText(R);
   } catch (e) { talk(({ open: `This browser cannot open the file ${file.name}. Choose an MP3 file or a WAV file.`, short: 'This recording is too short. It must have at least 8 seconds.', long: 'This recording is too long. It can have 12 minutes at most.', silent: 'This recording is silent.', load: 'The page cannot load the part that listens. Make sure that you are online, and then try again.' })[e.message] || `The page cannot make a song from this recording. The browser gave this message. ${e.message}`); }
   $('recBar').hidden = true; $('recGo').disabled = false; busyRec = false;
 }

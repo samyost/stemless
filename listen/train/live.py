@@ -4,7 +4,7 @@ import sys, os
 import numpy as np, ctypes, pickle, subprocess, tempfile, functools, json
 from scipy.signal import lfilter, butter, fftconvolve, resample_poly
 import gen, voice, sinsyvoice, fluid, pyworld as pw
-from gen import compose, midi, drum_kit, truth, TYPE, NAMES, FAM
+from gen import compose, midi, drum_kit, truth, bands, TYPE, NAMES, FAM
 HERE = os.path.dirname(os.path.abspath(__file__)); SR = 22050; MS = 5.0; FS = 200.; HOP = 256
 SFS = ['/usr/share/sounds/sf2/FluidR3_GM.sf2', '/usr/share/sounds/sf3/MuseScore_General.sf3', '/usr/share/sounds/sf2/TimGM6mb.sf2']
 L = ctypes.CDLL(HERE + '/../notes.so'); [setattr(getattr(L, 'notes_' + n), 'restype', ctypes.POINTER(ctypes.c_float)) for n in ('in', 'note', 'onset', 'raw')]; NS = 43844
@@ -122,7 +122,7 @@ def mix(r, song, stems, vox, T, sung):
         if pump is not None and k != 'drums': s = s * pump[:, None]
         x += s
     if vox is not None and len(sung):
-        on = np.zeros(n, bool); [on.__setitem__(slice(int(a * SR), int(b * SR)), True) for a, b, _ in sung]; a = rms(x, on) if on.any() else rms(x); v = rms(vox, on) if on.any() else 1.; x = x + tilt(r, vox, 2) * (a / v if a > 1e-6 else 1 / v) * db(r.normal(-4., 3.5))
+        on = np.zeros(n, bool); [on.__setitem__(slice(int(a * SR), int(b * SR)), True) for a, b, _ in sung]; a = rms(x, on) if on.any() else rms(x); v = rms(vox, on) if on.any() else 1.; x = x + tilt(r, vox, 2) * (a / v if a > 1e-6 else 1 / v) * db(r.normal(-5., 4.2))
     if r.random() < .75: x = squash(x, r.uniform(.3, .8), r.uniform(.2, .8), r.choice([.99, .997, .999]))
     x = x / (np.abs(x).max() + 1e-9)
     if r.random() < .5: d = r.uniform(1, 4); x = np.tanh(x * d) / np.tanh(d)
@@ -166,6 +166,7 @@ def make(i):
         else:
             y, times = sing(r, q[vo], m, T, n); dbl = [sing(r, q[vo], m, T, n)[0] for _ in range(2)] if r.random() < .22 else None; third = int(r.choice([3, 4, -5, -4, 12, -12])); oth = sing(r, q[vo], [(s, l, p + third) for s, l, p in m if s % 64 >= 32 or third != 12], T, n)[0] if r.random() < .2 else None; g = lambda z: z / rms(z, np.abs(z) > 1e-3 * (np.abs(z).max() + 1e-9)) if z is not None and np.abs(z).max() > 0 else None; dbl = [g(z) for z in dbl] if dbl and all(np.abs(z).max() > 0 for z in dbl) else None; oth = g(oth)
         vox = studio(r, y, 4 * st, dbl, oth)
+    if vox is not None: at = np.arange(0, n + 40000, 20000); vox = vox * db(np.interp(np.arange(n), at, r.normal(0, r.uniform(0, 4), len(at))))[:, None]       # a singer is louder in some places than in others
     X = [mix(r, song, stems, vox, T, times) for _ in range(3)]
     if r.random() < .9: X[int(r.integers(3))] = codec(r, X[int(r.integers(3))])
     o = [0. if r.random() < .3 else float(np.clip(r.normal(0, .12), -.25, .25)) for _ in X]; X = [detune(x, v) if v else x for x, v in zip(X, o)]; X = [np.pad(x, ((0, n - len(x)), (0, 0))) if len(x) < n else x[:n] for x in X]; slow = [2 ** (-v / 12) for v in o]
@@ -186,10 +187,10 @@ if __name__ == '__main__':
         C = []; Sd = []
         for k, x in enumerate(X):
             mid = x.mean(1); side = (x[:, 0] - x[:, 1]) / 2
-            if k == 0: c, A, O = spectra(mid, True)
+            if k == 0: c, A, O = spectra(mid, True); E = bands(mid)
             else: c = spectra(mid)
             C.append(c); Sd.append(spectra(side)[:, :249])
         N = len(C[0]); act, on = (np.stack(q) for q in zip(*(frames([(a * z, b * z, p) for a, b, p in times], N) for z in slow))); la, lo = (np.stack(q) for q in zip(*(frames([(T(s) * z, T(s + l) * z, p) for s, l, p in lead], N) for z in slow))); steps = np.arange(song['bars'] * 16); song['mel'] = m if m else lead; q = truth(song)
-        np.savez(f, M=np.stack(C), S=np.stack(Sd), A=(A * 255).astype(np.uint8), O=(O * 255).astype(np.uint8), act=act, on=on, la=la, lo=lo, T=np.array([T(int(s)) * slow[0] for s in steps], np.float32), bpm=song['bpm'] / slow[0], swing=song['swing'], voice=str(vo), sung=bool(m), **q)
+        np.savez(f, E=E.astype(np.float16), M=np.stack(C), S=np.stack(Sd), A=(A * 255).astype(np.uint8), O=(O * 255).astype(np.uint8), act=act, on=on, la=la, lo=lo, T=np.array([T(int(s)) * slow[0] for s in steps], np.float32), bpm=song['bpm'] / slow[0], swing=song['swing'], voice=str(vo), sung=bool(m), **q)
         if '--keep' in sys.argv: X[0].astype(np.float32).tofile(f'{D}/{i:05d}.f32')
     print('made', a, b)

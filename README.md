@@ -86,7 +86,7 @@ The page can make a song from a recording, for example an MP3 file. Use music th
 
 Such a song is longer than others. It is a row of parts with 8 bars each, and a verse or a chorus can come back. Push the rocker two times, fast, to go to the next part or to the part before it. You can change everything as in other songs, and you can save it as one of the four songs.
 
-In tests with made-up music, the page finds about 9 of 10 drum hits, bass notes and chords. It finds about 8 of 10 notes of a melody, and 9 of 10 if somebody sings. Real recordings are harder. In a real song with a singer, the page found about half of the sung notes.
+In tests with made-up music, the page finds about 9 of 10 drum hits and chords, and 8 to 9 of 10 notes of the bass and the melody. Real recordings are harder. In four real songs with a singer, the page found 5 to 7 of 10 sung notes. If somebody raps, there is almost no melody, so most of these notes are wrong. The page tells you when the melody is not clear.
 
 ### The easy mode
 

@@ -74,10 +74,10 @@ with sync_playwright() as pw:
     # a song from a recording: the page listens, and the SP-1 plays it
     wav = recording.make()[0]; said = lambda: T('#recSaid') or p.evaluate("document.querySelector('#recSaid').textContent").replace('\u2060', ''); p.locator('#recFile').set_input_files(wav); wait(500); t0 = time.time()
     while time.time() - t0 < 300 and not p.evaluate("document.querySelector('#recBar').hidden"): wait(200)
-    wait(700); made = 'The page made a song from stemless_recording. It has 3 parts of 8 bars, and 122 beats in each minute. '; own = None
-    if not LONG: ok('old firmware: the page says why the SP-1 cannot play this song', said() == made + 'Your SP-1 has an old version that cannot play it, so load the new version first.' and say() == 'Your SP-1 has an old version.', (said(), say())); own = ['Drums', 'Bass', 'Keys', 'Brass']   # the page keeps the song
+    wait(700); made = 'The page made a song from stemless_recording. It has 3 parts of 8 bars, and 122 beats in each minute. '; own = None; plain = lambda: re.sub(r'The (page found no melody|melody is not clear) in this recording(, so many of its notes can be wrong)?\. ', '', said())      # what it says about the melody does not matter here
+    if not LONG: ok('old firmware: the page says why the SP-1 cannot play this song', plain() == made + 'Your SP-1 has an old version that cannot play it, so load the new version first.' and say() == 'Your SP-1 has an old version.', (said(), say())); own = ['Drums', 'Bass', 'Keys', 'Brass']   # the page keeps the song
     else:
-        ok('a song from a recording goes to the SP-1', said() == made + 'It is on your SP-1 now, so push Play there.', said()); wait(300); own = keys_(); ok('the SP-1 has its sounds', own[:2] == ['Drums', 'Bass'], own)
+        ok('a song from a recording goes to the SP-1', plain() == made + 'It is on your SP-1 now, so push Play there.', said()); wait(300); own = keys_(); ok('the SP-1 has its sounds', own[:2] == ['Drums', 'Bass'], own)
         if icon() != 'stop': d.tap('PLAY')
         wait(700); ok('the page shows the part', say() == 'You hear part 1 of 3.', say()); d.tap('RUP', hold=.05, after=.06); d.tap('RUP', hold=.05, after=.06); wait(300); ok('two fast pushes: the next part', say() == 'The next bar starts part 2.', say()); wait(2300); ok('part 2', say() == 'You hear part 2 of 3.', say()); p.screenshot(path='/tmp/l10.png')
         d.tap('FUNC'); wait(150); d.press('T2'); t0 = d.t; heard = ''
