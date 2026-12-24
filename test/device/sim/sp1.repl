@@ -5,9 +5,9 @@ cpu: CPU.CortexM @ sysbus
     cpuType: "cortex-m4f"
     nvic: nvic
 flash: Memory.MappedMemory @ sysbus 0x0
-    size: 0xF7000
+    size: 0xC7000
 nvmc: SP1.Nvmc @ sysbus 0x4001E000
-songs: SP1.SongPages @ sysbus 0xF7000
+songs: SP1.SongPages @ sysbus 0xC7000
 lastpage: SP1.LastPage @ sysbus 0xFF000
 ram: Memory.MappedMemory @ sysbus 0x20000000
     size: 0x40000

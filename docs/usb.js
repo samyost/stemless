@@ -2,7 +2,7 @@
    The version on claude.ai does not have this file, because a page there cannot use USB. */
 (() => {
 'use strict';
-const FW = { file: 'stemless-sp1.bin', version: '0.10.0', size: 155708, sha: '695e817e70847a1c5d14e589a9779051708d1ee0b3a916219e184c7b93cccd98' };   /* site.sh writes these */
+const FW = { file: 'stemless-sp1.bin', version: '0.11.0', size: 170136, sha: '1f858febcd3c49834a671fbec1c66418c5bd64064b225888400458ec8f1ba721' };   /* site.sh writes these */
 const UPDATER = { vendorId: 0x2367, productId: 0x1701 }, PLAYER = { vendorId: 0x1209, productId: 0x0004 };
 const page = window.stemless, sleep = ms => new Promise(r => setTimeout(r, ms)), le32 = v => [v & 255, v >>> 8 & 255, v >>> 16 & 255, v >>> 24];
 
@@ -101,19 +101,26 @@ function look(fw) {                          /* is this a firmware for the SP-1?
 /* ---------- the live link: see firmware/src/link.h ---------- */
 const crc = d => { let c = 0; for (const b of d) { c ^= b; for (let i = 0; i < 8; i++) c = c & 128 ? (c << 1 ^ 7) & 255 : c << 1; } return c; };
 class Player {
-  constructor(link) { this.link = link; this.s = new Int32Array(167); this.parts = {}; this.notes = new Int8Array(256); this.songs = [null, null, null, null]; this.got = 0; this.tapes = {}; this.rest = []; this.text = []; }
+  constructor(link) { this.link = link; this.s = new Int32Array(171); this.parts = {}; this.notes = new Int8Array(256); this.songs = []; this.got = 0; this.tapes = {}; this.rest = []; this.text = []; this.want = new Set(); this.waits = {}; this.sets = {}; this.data = 0; }
   async start() {
     await open(this.link);
     const hello = new Promise((ok, no) => { this.hello = ok; setTimeout(() => no(new Stop('This device does not answer like an SP-1 with Stemless. ')), 3000); });
-    hello.catch(() => {}); this.link.data = b => this.take(b); await this.send('h'); this.name = await hello; return this;
+    hello.catch(() => {}); this.link.data = b => this.take(b); await this.send('h'); this.name = await hello; this.places = before(this, 11) ? 4 : 16; while (this.songs.length < this.places) this.songs.push(null); return this;
   }
-  send(type, d = []) { const f = [type.charCodeAt(0), ...d]; f.push(crc(f)); return this.link.send(new Uint8Array([0, ...pack(f)])); }   /* the first zero ends a broken frame */
+  get ready() { return this.got === (1 << this.places) - 1; }
+  /* since version 0.11: a full song is one row of numbers, in parts of 66 */
+  async row(place, o) { const n = Math.ceil(o.length / 66); for (let k = 0; k < n; k++) { const b = new Uint8Array(134), v = new DataView(b.buffer); v.setUint16(0, o.length, true); o.slice(66 * k, 66 * k + 66).forEach((x, i) => v.setUint16(2 + 2 * i, x, true)); await this.send('p', [place, k, n, ...b]); } }
+  async put(place, o) { const done = new Promise((ok, no) => { this.waits[place] = ok; setTimeout(() => no(new Stop('The SP-1 did not answer. ')), 9000); }); done.catch(() => {}); await this.row(place, o); return done; }   /* 1 = the SP-1 has it */
+  next() {                                   /* the page asks for one full song after the other. 255 = the one that plays now */
+    if (this.asks && performance.now() - this.asks.t < 2500) return; if (this.asks) this.want.add(this.asks.p); const p = this.want.has(255) ? 255 : [...this.want][0]; if (p === undefined) { this.asks = null; return; } this.want.delete(p); this.asks = { p, t: performance.now(), o: [], data: this.s[170] }; this.send('o', [p]).catch(() => {});
+  }
+  send(type, d = []) { const f = [type.charCodeAt(0), ...d]; f.push(crc(f)); const go = () => this.link.send(new Uint8Array([0, ...pack(f)])); return this.last = (this.last || Promise.resolve()).then(go, go); }   /* one after the other: the port takes only one at a time. The first zero ends a broken frame */
   take(b) {
     for (const x of b) { if (x) { if (this.rest.length < 1024) this.rest.push(x); continue; } const f = unpack(this.rest); this.rest = []; if (f.length > 1 && f.pop() === crc(f)) this.frame(String.fromCharCode(f[0]), new Uint8Array(f)); }
   }
   frame(type, f) {
     const v = new DataView(f.buffer), s = this.s, u = i => v.getUint16(i, true), i16 = i => v.getInt16(i, true), many = (at, n, g) => Array.from({ length: n }, (_, i) => g(at + 2 * i));
-    if (type === 'H' && f[1] === 1) this.hello(new TextDecoder().decode(f.subarray(2)));
+    if (type === 'H' && f[1] === 1) { this.asks = null; this.want.clear(); this.data = 0; this.hello(new TextDecoder().decode(f.subarray(2))); }   /* after a hello, everything comes again */
     else if (type === 'P' && f.length === 127) { many(1, 48, i16).forEach((x, i) => { s[24 + i] = x; }); many(97, 7, i16).forEach((x, i) => { s[72 + i] = x; }); many(111, 8, u).forEach((x, i) => { s[150 + i] = x; }); this.set = true; }
     else if (type === 'N') for (let i = 1; i + 4 < f.length; i += 5) this.notes.set(new Int8Array(f.buffer, i + 1, 4), (f[i] & 63) * 4);
     else if (type === 'M' && (f.length === 4 || f.length === 136)) {   /* loops, in 1 to 3 parts; a song without loops has none */
@@ -128,13 +135,24 @@ class Player {
       const a = many(3, 65, i16), n = f[1] & 3, m = this.parts[n], t = this.tapes[n]; delete this.parts[n]; delete this.tapes[n];
       this.songs[n] = f[2] ? { p: a.slice(0, 48), g: a.slice(48, 55), s: a.slice(57, 61).map(x => x & 65535), r: a.slice(61, 65).map(x => x & 65535), m: m ? m.slice(0, 20 + m[16] + m[17] + m[18] + m[19]) : null, l: t?.length ? page.text(whole(t)) : null } : null; this.got |= 1 << n; this.changed?.();
     }
+    else if (type === 'Q' && f.length === 133) this.sets[f[1]] = many(3, 65, u);   /* since version 0.11: the settings of a song, then its name and what else it has, and then the page asks for all of it */
+    else if (type === 'L' && f.length === 48) {
+      const n = f[1] & 15, a = this.sets[n]; delete this.sets[n]; if (f[2] & 1) { const v = a && page.fromRow([1, 65, ...a]), t = f.subarray(8), z = t.indexOf(0); if (v) { v.name = new TextDecoder().decode(z < 0 ? t : t.subarray(0, z)); v.half = true; this.songs[n] = v; } this.want.add(n); } else { this.songs[n] = null; this.want.delete(n); }
+      this.got |= 1 << n; this.next(); this.changed?.(); this.waits['c' + n]?.(1);
+    }
+    else if (type === 'O' && f.length === 138) {
+      const a = this.asks; if (!a || a.p !== f[1] || f[2] !== a.o.length / 66) return; a.t = performance.now(); a.o.push(...many(6, 66, u)); if (f[2] + 1 < f[3]) return;
+      const v = page.fromRow(a.o.slice(0, u(4))); this.asks = null; if (a.p === 255) { if (v && a.data === s[170]) page.present(v, a.data); else this.data = 0; } else if (!this.want.has(a.p)) { this.songs[a.p] = v; this.changed?.(); } this.next();
+    }
+    else if (type === 'A' && f.length === 3) { this.waits[f[1]]?.(f[2]); delete this.waits[f[1]]; }
     else if (type === 'E' && f.length === 9) { s[165] = v.getInt32(1, true); s[166] = v.getInt32(5, true); }   /* the easy mode */
     else if (type === 'T') this.text.push(new TextDecoder().decode(f.subarray(1)));
-    else if (type === 'S' && (f.length === 53 || f.length === 56) && this.set) {   /* before version 0.10, there were no long songs */
+    else if (type === 'S' && (f.length === 53 || f.length === 56 || f.length === 65) && this.set) {   /* before version 0.10, there were no long songs, and before 0.11 only four songs */
       for (let i = 0; i < 13; i++) s[i] = v.getInt8(2 + i);
       s[13] = u(15); s[14] = v.getInt8(17); s[15] = f[18]; for (let i = 0; i < 8; i++) s[16 + i] = f[19 + i];
       for (let i = 0; i < 5; i++) s[143 + i] = v.getInt8(27 + i);
-      if (f.length === 56) s[145] = f[29] | f[53] << 8 | f[54] << 16 | f[55] << 24;
+      if (f.length > 53) s[145] = f[29] | f[53] << 8 | f[54] << 16 | f[55] << 24;
+      if (f.length > 56) { s[167] = f[56] | u(57) << 8; s[168] = f[59] | u(60) << 8; s[169] = v.getInt8(62); s[170] = u(63); if (s[170] !== this.data) { this.data = s[170]; if (this.data) this.want.add(255); } this.next(); }
       s[148] = f[32]; s[149] = u(33); s[158] = f[35] & 15; const t = f[35] >> 4; s[163] = t ? (s[3] >= 0 ? s[3] : s[2]) + 1 | (t === 1 ? 4 : t === 2 ? 8 : 16 * (t - 2)) << 3 : 0;
       const o = new Int32Array(s); new Int8Array(o.buffer).set(this.notes, 79 * 4);
       this.now = { load: f[46], peak: f[47], mv: u(48), flags: f[50], gaps: u(51) };
@@ -143,19 +161,26 @@ class Player {
   }
 }
 const OLDER = ['Your SP-1 has', 'an old version', 'It cannot do this.', 'Load the new version first.'];   /* for the display */
-const words = q => { const a = [...q.p, ...q.g, -1, 0, ...(q.s || [1, 2, 3, 4]), ...(q.r || [0, 0, 0, 0])], b = new Uint8Array(130), v = new DataView(b.buffer); a.forEach((x, i) => v.setUint16(2 * i, x & 65535, true)); return b; };
+const words = q => { const a = [...q.p.map((x, i) => i % 12 === 5 ? x & 15 : x), ...q.g, -1, 0, ...(q.s || [1, 2, 3, 4]), ...(q.r || [0, 0, 0, 0])], b = new Uint8Array(130), v = new DataView(b.buffer); a.forEach((x, i) => v.setUint16(2 * i, x & 65535, true)); return b; };
 const whole = t => { let i = 2 + t[1], top = Math.max(...t.slice(2, i)); for (; top >= 0; top--) i += t[i] || 1; return t.slice(0, i); };   /* a long song without the zeros at its end */
 const before = (me, n) => { const m = /^\S+ 0\.(\d+)\./.exec(me.name || ''); return !!m && +m[1] < n; };
 const tooOld = (me, q) => {                  /* the loops came with version 0.6, the drums with 0.7, and songs from a recording with 0.10 */
-  const no = (q?.l || q?.p.some((x, i) => i % 12 === 3 && x === 13)) && before(me, 10) ? 'cannot play a song from a recording' : q?.p.some((x, i) => i % 12 === 5 && x === 8) && before(me, 7) ? 'does not have drums' : q?.m && before(me, 6) ? 'cannot repeat what you do' : '';
+  const no = (q?.l || q?.p.some((x, i) => i % 12 === 3 && x === 13)) && before(me, 10) ? 'cannot play a song from a recording' : q?.p.some((x, i) => i % 12 === 5 && (x & 15) === 8) && before(me, 7) ? 'does not have drums' : q?.m && before(me, 6) ? 'cannot repeat what you do' : '';
   return no && `This SP-1 has an old version that ${no}. Load version ${FW.version} first.`;
 };
-async function sendSong(me, to, q) {         /* to: 0 to 3 = this song, 4 = play it now. First the long song and the loops, if it has some. An older SP-1 does not know them */
+async function sendSong(me, to, q) {         /* for a version before 0.11. to: 0 to 3 = this song, 4 = play it now. First the long song and the loops, if it has some. An older SP-1 does not know them */
   const t = q.l && page.numbers(q.l) || []; for (let k = 0; 66 * k < t.length; k++) { const b = new Uint8Array(132), v = new DataView(b.buffer); t.slice(66 * k, 66 * k + 66).forEach((x, i) => v.setUint16(2 * i, x, true)); await me.send('k', [to, k, Math.ceil(t.length / 66), ...b]); }
   const m = Array.isArray(q.m) && q.m.length >= 20 && q.m.length <= 198 ? q.m : [], n = Math.ceil(m.length / 66);
   for (let k = 0; k < n; k++) { const b = new Uint8Array(132), v = new DataView(b.buffer); m.slice(66 * k, 66 * k + 66).forEach((x, i) => v.setUint16(2 * i, x & 65535, true)); await me.send('m', [to, k, n, ...b]); }
   await me.send(to < 4 ? 'w' : 'l', to < 4 ? [to, ...words(q)] : words(q));
 }
+
+async function give(me, n, q) {              /* one song for one place. Returns a sentence if this did not work */
+  const no = tooOld(me, q); if (no) return no; const old = me.songs[n], bad = 'The SP-1 did not keep the song. Try it again.';
+  if (me.places > 4) return await me.put(n, page.asRow(q)) ? '' : bad;
+  await sendSong(me, n, q); await sleep(120); await me.send('h'); for (let k = 0; k < 50; k++) { await sleep(80); if (me.songs[n] && me.songs[n] !== old && me.songs[n].l === (q.l || null)) return ''; } return bad;
+}
+const now = (me, q) => me.places > 4 ? me.row(255, page.asRow(q)) : sendSong(me, 4, q);   /* it plays now */
 
 /* ---------- what the person sees ---------- */
 const css = document.createElement('style'); css.textContent = `
@@ -188,13 +213,14 @@ const box = document.createElement('section'); box.id = 'sp1'; box.innerHTML = `
 <details id="uLoad"><summary>Put the firmware on your SP-1</summary>
   <p class="warn">After this, the original firmware of the SP-1 cannot come back.</p>
   <p>This is an early version. It runs on a real SP-1, but only one person has tested it until now.</p>
+  <p>If your SP-1 already has Stemless and songs, connect it here first. The page then keeps a copy of its songs, and you can put them back later.</p>
   <ol id="uSteps">
     <li>Take the USB cable out of the SP-1.</li>
     <li>Hold track button 1 and track button 4. Keep them down and connect the SP-1 to this ${android ? 'phone' : 'computer'} with the USB cable.</li>
     <li>Set the check mark below, push the button under it, and choose the SP-1 from the list. Then release track button 1 and track button 4.</li>
   </ol>
   <label><input type="checkbox" id="uYes"><span>I know that the original firmware cannot come back.</span></label>
-  <button type="button" class="do" id="uFlash" disabled>Load version 0.10.0</button>
+  <button type="button" class="do" id="uFlash" disabled>Load version 0.11.0</button>
   <div class="bar" id="uBar" hidden><i></i></div>
   <p id="uSaid" role="status"></p>
   <p id="uAlways">These steps always work, also when a firmware is broken. The updater is in a part of the memory that this page cannot change. <button type="button" id="uOther" style="text-decoration:underline">Load a different file</button> or <a id="uSave" href="${FW.file}" download="${FW.file}" style="color:inherit">download this one</a>.</p>
@@ -202,6 +228,7 @@ const box = document.createElement('section'); box.id = 'sp1'; box.innerHTML = `
 </details>
 <details id="uSongs" hidden><summary>Songs and settings on the SP-1</summary>
   <p id="uList"></p>
+  <button type="button" class="do" id="uAgain" data-u="again" hidden></button>
   <button type="button" class="do" data-u="play">Play this page's settings on the SP-1</button>
   <button type="button" class="do less" data-u="send">Put this page's songs on the SP-1</button>
   <button type="button" class="do less" data-u="get">Copy the songs of the SP-1 to this page</button>
@@ -225,15 +252,21 @@ let sp1 = null, busy = false, mv = 0, sure = null, told = 0;
 
 function battery(m) { const c = [[3300, 0], [3500, 5], [3620, 10], [3700, 20], [3740, 30], [3780, 40], [3820, 50], [3880, 60], [3950, 70], [4000, 80], [4100, 90], [4180, 100]]; if (m <= 3300) return 0; const i = c.findIndex(x => m < x[0]); return i < 0 ? 100 : Math.round(c[i - 1][1] + (m - c[i - 1][0]) * (c[i][1] - c[i - 1][1]) / (c[i][0] - c[i - 1][0])); }
 const KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'], list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
-const places = q => q.map((v, n) => v ? n + 1 : 0).filter(Boolean);
-function songsShown() { if (!sp1) return; const n = places(sp1.songs); put('uList', n.length ? `The SP-1 has ${n.length > 1 ? 'songs' : 'song'} ${list(n)}.` : 'The SP-1 has no songs yet.'); }
+const places = q => q.map((v, n) => v ? n + 1 : 0).filter(Boolean), named = l => l.length > 6 ? `${l.length} songs` : `${l.length > 1 ? 'songs' : 'song'} ${list(l.map(n => page.title(n - 1)))}`, Named = l => (t => t[0].toUpperCase() + t.slice(1))(named(l)), are = l => l.length > 1 ? 'are' : 'is';
+/* the songs of the last SP-1 stay in this browser: a new firmware can delete them, or another SP-1 can get them too */
+const KEPT = 'stemless-sp1-songs', kept = () => { try { const l = JSON.parse(localStorage.getItem(KEPT)); return Array.isArray(l) && l.some(isSong) ? l : null; } catch (e) { return null; } };
+function songsShown() {
+  if (!sp1) return; const n = places(sp1.songs); if (sp1.ready && sp1.first === undefined) sp1.first = n.length; const old = sp1.ready && !n.length && !sp1.first && kept(); put('uList', !sp1.ready ? 'The page asks your SP-1 which songs it has.' : n.length ? `The SP-1 has ${named(n)}.` : 'The SP-1 has no songs yet.');
+  $('uAgain').hidden = !old; if (old) $('uAgain').textContent = `Put back the ${places(old).length > 1 ? places(old).length + ' songs' : 'song'} that you had on your SP-1`;
+  if (sp1.ready && n.length && !sp1.songs.some(v => v?.half)) try { localStorage.setItem(KEPT, JSON.stringify(sp1.songs)); } catch (e) {}
+}
 
 async function connect(link, quiet) {
   if (busy || sp1) return; busy = true; $('uGo').disabled = true; put('uState', 'The page connects to your SP-1.');
   const me = new Player(link);
   try {
-    await me.start(); sp1 = me; const info = { rule: r => me.send('r', [r]), play: q => { sendSong(me, 4, q); return tooOld(me, q) && OLDER; }, easy: on => before(me, 8) ? OLDER : void me.send('e', [on]), songs: () => me.songs, ready: () => me.got === 15,
-      async save(n, q) { const no = tooOld(me, q); if (no) return no; const old = me.songs[n]; await sendSong(me, n, q); await sleep(120); await me.send('h'); for (let k = 0; k < 50; k++) { await sleep(80); if (me.songs[n] && me.songs[n] !== old && me.songs[n].l === (q.l || null)) return ''; } return 'The SP-1 did not keep the song. Try it again.'; } };
+    await me.start(); sp1 = me; const info = { rule: r => me.send('r', [r]), play: q => { now(me, q); return tooOld(me, q) && OLDER; }, easy: on => before(me, 8) ? OLDER : void me.send('e', [on]), places: me.places, songs: () => me.songs, ready: () => me.ready, save: (n, q) => give(me, n, q),
+      add: o => me.row(255, o), async clear(n) { const done = new Promise(ok => { me.waits['c' + n] = ok; setTimeout(() => ok(0), 5000); }); await me.send('c', [n]); return await done ? '' : 'The SP-1 did not clear this place. Try it again.'; } };
     page.begin(info);
     me.changed = () => { songsShown(); page.slots(); }; me.state = (s, mask, pos, m) => {
       page.show(s, mask, pos, m); const n = me.now; mv = mv ? mv + (n.mv - mv) * .05 : n.mv;
@@ -293,20 +326,21 @@ $('uFlash').onclick = async () => {
 
 /* ---------- songs, settings, faults ---------- */
 function ask(q, text) { sure = q; $('uSure').hidden = !q; if (q) { put('uDid', ''); $('uSure').firstElementChild.textContent = text.replace(/SP-1/g, 'SP-\u20601'); $('uSure').querySelector('button').focus(); } }
-async function write(q) { for (let n = 0; n < 4; n++) if (q[n]) { await sendSong(sp1, n, q[n]); await sleep(120); } await sp1.send('h'); }
+async function write(q) { let bad = ''; for (let n = 0; n < sp1.places; n++) if (q[n]) { put('uDid', `The page sends song ${page.title(n)}.`); bad = await give(sp1, n, q[n]) || bad; } return bad; }
 function toSp1(q, from) {
-  const all = places(q); if (!all.length) return put('uDid', `${from} has no songs.`);
-  const hit = all.filter(n => sp1.songs[n - 1]); const go = async () => { await write(q); put('uDid', `${all.length > 1 ? 'Songs' : 'Song'} ${list(all)} ${all.length > 1 ? 'are' : 'is'} now on the SP-1.` + (t => t && ' ' + t)(q.map(v => tooOld(sp1, v)).find(Boolean) || '')); };
-  if (hit.length) ask(go, `This replaces ${hit.length > 1 ? 'songs' : 'song'} ${list(hit)} on the SP-1.`); else go();
+  const few = sp1.places < 5 && q.slice(4).some(Boolean); q = q.slice(0, sp1.places); const all = places(q); if (!all.length) return put('uDid', `${from} has no songs.`);
+  const hit = all.filter(n => sp1.songs[n - 1]); const go = async () => { const bad = await write(q); put('uDid', bad || `${Named(all)} ${are(all)} now on the SP-1.${few ? ' It has an older version with only four places.' : ''}`); };
+  if (hit.length) ask(go, `This replaces ${named(hit)} on the SP-1.`); else return go();
 }
 const isSong = v => v && [['p', 48], ['g', 7], ['s', 4], ['r', 4]].every(([k, n]) => Array.isArray(v[k]) && v[k].length === n && v[k].every(Number.isFinite));
 const DO = {
-  play() { sendSong(sp1, 4, page.mine()); put('uDid', tooOld(sp1, page.mine()) || 'The SP-1 plays the settings of this page now. To undo this, hold Function and push minus.'); },
-  send() { toSp1(page.songs().map(v => isSong(v) ? v : null), 'This page'); },
+  play() { now(sp1, page.mine()); put('uDid', tooOld(sp1, page.mine()) || 'The SP-1 plays the settings of this page now. To undo this, hold Function and push minus.'); },
+  send() { return toSp1(page.songs().map(v => isSong(v) ? v : null), 'This page'); },
+  again() { return toSp1((kept() || []).map(v => isSong(v) ? v : null), 'This page'); },
   get() {
     const all = places(sp1.songs); if (!all.length) return put('uDid', 'The SP-1 has no songs.'); const songs = sp1.songs.map(v => v && { ...v }), hit = all.filter(n => page.songs()[n - 1]);
-    const go = () => { page.keep(songs); put('uDid', `${all.length > 1 ? 'Songs' : 'Song'} ${list(all)} ${all.length > 1 ? 'are' : 'is'} now also on this page.`); };
-    if (hit.length) ask(go, `This replaces ${hit.length > 1 ? 'songs' : 'song'} ${list(hit)} on this page.`); else go();
+    const go = () => { page.keep(songs); put('uDid', `${Named(all)} ${are(all)} now also on this page.`); };
+    if (hit.length) ask(go, `This replaces ${named(hit)} on this page.`); else go();
   },
   file() {
     if (!places(sp1.songs).length) return put('uDid', 'The SP-1 has no songs.');
@@ -323,7 +357,7 @@ const DO = {
   async boot() { await sp1.send('B', [...'oot!'].map(c => c.charCodeAt(0))); await sleep(300); await over('The SP-1 is now in its updater.'); $('uLoad').open = true; put('uSaid', 'The SP-1 is in its updater now. You can go directly to step 3.'); }
 };
 box.addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (b && (sp1 || b.dataset.u === 'no')) { if (!['yes', 'no'].includes(b.dataset.u)) { ask(null); put('uDid', ''); } Promise.resolve(DO[b.dataset.u]()).catch(x => put('uState', why(x, 'live'))); } });
-$('uBack').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !sp1) return; try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.songs) || !d.songs.slice(0, 4).some(isSong)) throw 0; toSp1([0, 1, 2, 3].map(n => isSong(d.songs[n]) ? d.songs[n] : null), 'This file'); } catch (x) { put('uDid', 'This is not a file with SP-1 songs.'); } };
+$('uBack').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !sp1) return; try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.songs) || !d.songs.slice(0, 16).some(isSong)) throw 0; await toSp1(d.songs.slice(0, 16).map(v => isSong(v) ? v : null), 'This file'); } catch (x) { put('uDid', 'This is not a file with SP-1 songs.'); } };
 
 if (can) { put('uState', 'If your SP-1 has this firmware already, connect it with a USB cable and turn it on. The drawn SP-1 then shows what you do on the real one.'); navigator[can].addEventListener?.('connect', () => setTimeout(known, 600)); known(); }
 else { put('uState', nousb); const a = $('uSave'); a.textContent = 'You can also download the firmware file.'; $('uState').after(a); a.style.display = 'inline-block'; a.style.marginBottom = '12px'; $('uCan').hidden = $('uLoad').hidden = true; }

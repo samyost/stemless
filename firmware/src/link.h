@@ -9,21 +9,27 @@
  *
  * From the SP-1:
  *   'H' version of this protocol (1), then text: name, version, build
- *   'S' the state, 56 bytes, 40 times each second: see struct wire_state. Before version 0.10, the last 3 bytes were not there
+ *   'S' the state, 65 bytes, 40 times each second: see struct wire_state. Before version 0.11 it had 56 bytes, and before 0.10 it had 53
  *   'P' settings: 48 + 7 + 4 + 4 numbers of 16 bits, after each change
  *   'N' notes: 5 bytes for each changed step: channel * 16 + step, 4 notes
- *   'M' loops: 0 to 3 = a song, 4 = the present settings; this part, from 0; how many
- *       parts, 0 = no loops; 66 numbers of 16 bits. For a song, before its 'G'
- *   'K' a long song: 0 to 3 = the song; this part, from 0; how many parts, 0 = it is not a long
- *       song; 66 numbers of 16 bits. Before its 'M' and 'G'
- *   'G' one song: number, 1 = filled, 65 numbers of 16 bits
+ *   'M' the loops of the present settings: 4, this part, from 0, how many parts, 0 = no
+ *       loops, and 66 numbers of 16 bits
+ *   'Q' the settings of a song: its place, 0 to 15, then 1, and 65 numbers of 16 bits
+ *   'L' a place, after its 'Q' if it is filled: 0 to 15, and 46 bytes as in core_place_info()
+ *       in core.c. All places after 'h', and then each one that changes
+ *   'O' a full song: its place, this part, from 0, how many parts, the length in numbers, and
+ *       66 numbers of 16 bits. See obj_make() in core.c
+ *   'A' a song from the page has arrived: its place, or 255 = it plays now; 1 = good, 0 = it
+ *       is not a song
  *   'E' the easy mode, after each change: two numbers of 32 bits, 22 and 23 of core_more()
  *   'T' text for a fault report
- * From the page:
+ * From the page (versions before 0.11 had 'm', 'k', 'w' and 'l' for songs, see usb.js):
  *   'h' hello: send everything again      'd' send the text for a fault report
- *   'm' loops, the same as 'M': for the next 'w' or 'l'
- *   'k' a long song, the same as 'K', or 4 for the next 'l'
- *   'w' number, 65 numbers: save a song   'l' 65 numbers: play these settings
+ *   'p' a full song, the same as 'O'. Its place, or 255 = play it now. With 255, a row of
+ *       numbers without piece 1 changes only its pieces in the present song (an own sound, the
+ *       end, the name, or single settings), and the music goes on
+ *   'o' send the full song of this place, or the present song with 255
+ *   'c' empty this place
  *   'r' 0 or 1: the fader rule            'e' 0 or 1: the easy mode
  *   'B' "oot!": restart in the updater
  */
@@ -35,7 +41,7 @@
 #include <stdint.h>
 
 #define SL_NAME		"Stemless"
-#define SL_VERSION	"0.10.0"
+#define SL_VERSION	"0.11.0"
 
 struct link_info {		/* from the control loop */
 	uint16_t pos[4];	/* faders, 0..1023 */

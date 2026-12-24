@@ -53,7 +53,7 @@ with sync_playwright() as pw:
     with v.p.expect_download() as d: v.p.locator('#fileSave').tap()
     f = '/tmp/' + d.value.suggested_filename; d.value.save_as(f); check("a song file has no lyrics in it", 'lanterns' not in open(f).read() and d.value.suggested_filename == f"{TITLE} for Stemless.json", d.value.suggested_filename)
     # the four songs of the page
-    v.guide(False); v.tap(FN); v.wait(200); v.down(1); v.wait(1300); v.up(1); v.wait(200); check("a message has the place of the lyrics for a short time", not shown() and v.say() == 'You saved song 2.', v.say()); v.wait(2900); check("and then the lyrics come back", shown()); v.guide(); v.p.locator('#starts button').nth(2).tap(); v.wait(400); check("another song has no lyrics", not shown() and not v.p.locator('#lyr').is_visible())
+    v.guide(False); v.tap(FN); v.wait(200); v.down(1); v.wait(1300); v.up(1); v.wait(200); check("a message has the place of the lyrics for a short time", not shown() and v.say() == 'You saved song A2.', v.say()); v.wait(2900); check("and then the lyrics come back", shown()); v.start('Night walk'); check("another song has no lyrics", not shown() and not v.p.locator('#lyr').is_visible())
     v.tap(FN); v.wait(150); v.tap(1); v.wait(3200); check("open the saved song: its lyrics are there", shown() and v.p.locator('#lyr').is_visible() and v.p.locator('#sing p').count() > 9)
     v.p.locator('#easy').tap(); v.wait(500); check("the easy mode has no lyrics", not shown() and not v.p.locator('#lyr').is_visible()); v.p.locator('#easy').tap(); v.wait(500); check("and they come back after it", shown())
     # no search without a permission or a name

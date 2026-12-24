@@ -3,11 +3,14 @@
 | What | How to run it | What it needs |
 |---|---|---|
 | The core: controls, undo, songs, loops, drums, long songs, the easy mode, permanent memory, sound levels | `python3 rules.py`, `undo.py`, `songs.py`, `loops.py`, `drums.py`, `tape.py`, `easy.py`, `store.py`, `levels.py` | `../build.sh` first, numpy, scipy |
+| Songs as rows of numbers: the sixteen places, sounds that come from the page, the end of a song, clearing a place, and rows with wrong numbers | `python3 places.py` | the same |
+| The sounds and the drum kits of `web/sounds.js`: their level, their pitch, and if each one is different from the others | `python3 moresounds.py` | the same, and node |
+| The four sample songs: their notes, their loudness, and their ends | `python3 samples.py` | the same, and node |
 | The levels of all parts of the easy mode: it measures them and writes `core/levels.json` | `python3 fitlevels.py`, then `../core/styles.py` and `../build.sh`; do this two times | the same |
 | Loops and beats from simulated hands with timing errors: is the loop what the person meant? | `python3 hands.py`, `beats.py` | the same |
 | The notes that come, on the display: are they what the synth plays later? | `node ahead.cjs` | `../build.sh` first, node |
 | The first song: the same in the core and on the page, its loudness and its load | `python3 firstsong.py` | the same, and node |
-| The page, with simulated fingers: what the display says and what the controls show | `python3 touch.py`, `undopage.py`, `songpage.py`, `looppage.py`, `drumpage.py`, `easypage.py`, `recpage.py`, `lyricspage.py`, `historypage.py`, `savepage.py`, `tall.py` | Playwright with Chromium. `FONT` can be a copy of the font Archivo |
+| The page, with simulated fingers: what the display says and what the controls show | `python3 touch.py`, `undopage.py`, `songpage.py`, `looppage.py`, `drumpage.py`, `easypage.py`, `recpage.py`, `lyricspage.py`, `historypage.py`, `savepage.py`, `placespage.py`, `tall.py` | Playwright with Chromium. `FONT` can be a copy of the font Archivo |
 | All sentences of the page: does each one fit on all screens? | `python3 fits.py` (add `quick` for a shorter one, and `show` to print them) | the same |
 | The sections of a song and its short version for karaoke: does each bar go to the right place, and is there a real end? | `node short.cjs` | node |
 | The lyrics: the names in sound files, texts with times, the choice between the answers of LRCLIB, the time of each word | `node lyrics.cjs` | node, ffmpeg |

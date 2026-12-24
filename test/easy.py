@@ -161,7 +161,7 @@ sw=S.STYLES[3]; v=sum(play(r,[(a,b) for a,b in ((0,T1),(3,T1),(4,T2),(7,T1),(8,T
 # ---------- power off and on ----------
 def off_on(c): c.L.core_off(); d=Core(walk=False); d.chip[:]=c.chip; d.L.core_boot(); d.s=c.s if hasattr(c,'s') else 0; return d
 c=Core(); c.G[KEY]=3; c.apply(); a=(c.P.tolist(),c.G.tolist()); c.easy(1,2<<16|0x5321,(.5,.5,.5,.5)); d=off_on(c); check("it stays on after power off",page(d)==BAND and style(d)==2 and [part(d,i) for i in range(4)]==[1,2,3,5],(page(d),style(d),[part(d,i) for i in range(4)])); d.easy(0); check("with the song of the normal mode",(d.P.tolist(),d.G.tolist())==a,d.G.tolist())
-c=Core(); d=off_on(c); check("and it stays off",page(d)==0); check("a person who never used it has no record of it",int(sum(np.frombuffer(c.chip[i*36:(i+1)*36].tobytes(),np.uint8)[0]==5 for i in range(56)))==0)
+c=Core(); d=off_on(c); check("and it stays off",page(d)==0); check("a person who never used it has no record of it",int(sum(np.frombuffer(c.log[i*36:(i+1)*36].tobytes(),np.uint8)[0]==5 for i in range(56)))==0)
 c=easy(f=(.7,.7,.7,.7)); c.tap(PLAY); TUNE={DR:[(0,T1),(4,T2),(6,T1),(10,T1),(12,T2)],ME:[(4*i,b) for i,b in LAMB],BA:[(2*i,b) for i,b in enumerate(LINE)],HA:[(0,T1),(16,T3)]}
 for who in TUNE: you(c,who); to(c,15); to(c,0); hands(c,TUNE[who],TUNE[who][-1][0]//16*16+15.9)
 c.btn(FUNC,1); c.run(.05); [c.tap(RUP) for _ in range(2)]; c.btn(FUNC,0); c.s=15/128

@@ -2,6 +2,8 @@
 import sys, os, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from page import *
 COLOR = ["rgb(255, 91, 61)", "rgb(88, 166, 255)", "rgb(255, 199, 46)", "rgb(255, 159, 208)"]; TONE = {"rgb(23, 20, 28)": 'dark', "rgb(201, 195, 204)": 'grey', **{c: i for i, c in enumerate(COLOR)}}
 PLAY, FN, MINUS, PLUS, DN, UP = 4, 5, 6, 7, 8, 9
+def STARTS(p):                               # the ready songs in the source of the page: {name: song}
+    t = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../web/index.html')).read(); a = t.index('const STARTS = [') + 15; b = t.index('\n];', a) + 2; l = p.evaluate("t=>(0,eval)('('+t+')')", t[a:b]); return {n: dict(p=sum(q, []), g=g, **(x[0] if x else {})) for n, q, g, *x in l}
 class Check:
     def __init__(s, name): s.name, s.good, s.bad = name, 0, 0
     def __call__(s, name, good, *info):
@@ -60,7 +62,8 @@ class Look:
     def song(s): s.p.locator('#last .tab[aria-current=true]').tap() if s.mobile else s.p.locator('#last .tab[aria-current=true]').click(); s.wait(350)
     def give(s, f, ms=600): s.p.locator('#recFile').set_input_files(f); s.wait(ms); s.p.wait_for_function("()=>document.querySelector('#recBar').hidden", timeout=240000); s.wait(300)
     def tabs(s): return [t.replace('\n', ' ') for t in s.p.locator('#last .pair').all_inner_texts()]
-    def start(s, name): s.p.evaluate("n=>[...document.querySelectorAll('#starts button')].find(e=>e.textContent==n).click()", name); s.wait(300)
+    def start(s, name):                       # one of the ready songs, from a file
+        q = STARTS(s.p)[name]; s.p.locator('#fileIn').set_input_files(dict(name=name + '.json', mimeType='application/json', buffer=json.dumps(dict(songs=[q])).encode())); s.wait(400)
     def wide(s):
         """words that do not fit: on a button, above a fader, in the big line; and a small text that is longer than its place"""
         return s.p.evaluate("""()=>{const v=e=>e.offsetParent!==null&&getComputedStyle(e).visibility!='hidden',o=[],r=e=>e.getBoundingClientRect();

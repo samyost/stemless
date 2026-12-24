@@ -40,7 +40,7 @@ class SP1:
         for l in subprocess.run([NM_TOOL, elf or FW.replace('.bin', '.elf')], capture_output=True, text=True).stdout.splitlines():
             q = l.split()
             if len(q) == 3 and q[2].startswith('core_') and q[1] in 'Tt': syms[q[2]] = int(q[0], 16)
-        for n in ('core_init', 'core_boot', 'core_chance', 'core_late', 'core_anchor', 'core_levels', 'core_fader', 'core_button', 'core_catch', 'core_song_in', 'core_live', 'core_render', 'core_work', 'core_off'):
+        for n in ('core_init', 'core_boot', 'core_chance', 'core_late', 'core_anchor', 'core_levels', 'core_fader', 'core_button', 'core_catch', 'core_obj_now', 'core_place_new', 'core_clear', 'core_render', 'core_work', 'core_off'):
             if render or n not in ('core_render', 'core_work'): s.cmd(f'panel Trace "{n}" {syms[n]}')
     def calls(s): p = os.path.join(s.dir, 'calls.txt'); s.cmd(f'panel SaveCalls "{p}"'); return [l.split() for l in open(p)]
     def record(s, path): s.cmd(f'i2s Record "{path}"')
@@ -77,12 +77,33 @@ def uncobs(d):
     return bytes(out)
 def frame(d): return cobs(d + bytes([crc8(d)])) + b'\0'
 import struct
-STATE = struct.Struct('<BB13bHbB8B5bBHBH4HBBHBH3B'); assert STATE.size == 56
+STATE = struct.Struct('<BB13bHbB8B5bBHBH4HBBHBH3BBHBHbH'); assert STATE.size == 65
 class Link:
-    def __init__(s, d): s.d = d; s.rest = b''; s.bad = 0; s.raw = b''
+    def __init__(s, d, new=True): s.d = d; s.rest = b''; s.bad = 0; s.raw = b''; s.new = new; s.pieces = {}; s.extra = []
     def open(s): s.d.cmd('usbd OpenPort')
     def close(s): s.d.cmd('usbd ClosePort')
-    def send(s, data): s.d.cmd(f'usbd Send "00{frame(data).hex()}"')       # the first zero ends a broken frame
+    def send(s, data):                       # the first zero ends a broken frame. The tests know the messages of the versions before 0.11 for songs: they become full songs here
+        k = data[:1]
+        if k in (b'm', b'k') and s.new and len(data) >= 4:
+            w, i, n = data[1:4]; part = s.pieces.get((k, w)) if i else (n, []); part and part[1].extend(struct.unpack(f'<{len(data) // 2 - 2}H', data[4:len(data) // 2 * 2])); s.pieces[k, w] = part if part and part[0] == n and len(part[1]) == 66 * (i + 1) and len(data) == 136 else None; return
+        if k in (b'w', b'l') and s.new and len(data) == 130 + (2 if k == b'w' else 1):
+            w = data[1] if k == b'w' else 4; m, t = (p[1] if (p := s.pieces.pop((q, w), None)) and len(p[1]) == 66 * p[0] else None for q in (b'm', b'k')); s.pieces.clear(); o = [1, 65, *struct.unpack('<65H', data[-130:])]
+            if m and any(m[:16]): m = m[:20 + sum(m[16:20])]; o += [2, len(m), *m]
+            if t: t = row_of(t); o += [3, len(t), *t]
+            return s.song(255 if w == 4 else w, o)
+        s.raw_send(data)
+    def raw_send(s, data): s.d.cmd(f'usbd Send "00{frame(data).hex()}"')
+    def song(s, place, o):                   # a full song: place 0 to 15, or 255 = play it now
+        n = -(-len(o) // 66)
+        for k in range(n): s.raw_send(b'p' + bytes([place, k, n]) + struct.pack('<H66H', len(o), *(list(o[66 * k:66 * k + 66]) + [0] * 66)[:66]))
+    def ask(s, place, sec=3):                # the full song of a place, as numbers. The frames that come meanwhile are in s.extra
+        s.raw_send(b'o' + bytes([place])); got = {}; t0 = s.d.t
+        while s.d.t - t0 < sec:
+            s.d.run(.03)
+            for f in s.take():
+                if f[0] == ord('O') and f[1] == place: got[f[2]] = f[6:]; n, size = f[3], struct.unpack('<H', f[4:6])[0]
+                else: s.extra.append(f)
+            if got and len(got) >= max(1, n): return list(struct.unpack(f'<{66 * len(got)}H', b''.join(got[k] for k in sorted(got))))[:size]
     def take(s):
         b = bytes.fromhex(s.d.cmd('usbd Take').strip()); s.raw += b; s.rest += b; *full, s.rest = s.rest.split(b'\0'); out = []
         for f in full:
@@ -90,8 +111,16 @@ class Link:
             if len(x) >= 2 and crc8(x[:-1]) == x[-1]: out.append(x[:-1])
             elif f: s.bad += 1
         return out
+def row_of(t):                               # a row of parts without the zeros after it
+    i = 2 + t[1]
+    for _ in range(max(t[2:i]) + 1): i += t[i]
+    return t[:i]
+def pieces(o):                               # {kind: numbers} of a full song; own sounds and waves are lists of lists
+    i = 0; q = {}
+    while i + 2 <= len(o) and o[i]: d = list(o[i + 2:i + 2 + o[i + 1]]); q.setdefault(o[i], []).append(d) if o[i] in (4, 7) else q.__setitem__(o[i], d); i += 2 + o[i + 1]
+    return q
 def state(f):
-    v = STATE.unpack(f.ljust(56, b'\0')); k = dict(seq=v[1], state=v[2:15], undo=v[15], turn=v[16], active=v[17], led=v[18:26], more=v[26:31], saves=v[31], events=v[32], recnew=v[33], down=v[34], pos=v[35:39], load=v[39], peak=v[40], mv=v[41], flags=v[42], gaps=v[43], long=v[44:47]); return k
+    v = STATE.unpack(f.ljust(65, b'\0')); k = dict(seq=v[1], state=v[2:15], undo=v[15], turn=v[16], active=v[17], led=v[18:26], more=v[26:31], saves=v[31], events=v[32], recnew=v[33], down=v[34], pos=v[35:39], load=v[39], peak=v[40], mv=v[41], flags=v[42], gaps=v[43], long=v[44:47], bank=v[47], used=v[48], own=v[49], end=v[50], song=v[51], data=v[52]); return k
 def song(ch, g=(100, 160, 420, 450, 0, 13, 0), seed=(1, 2, 3, 4), own=(0, 0, 0, 0)):
     return struct.pack('<65h', *[x for c in ch for x in c], *g, -1, 0, *seed, *own)
 R = lambda snd, chord, rhy, mode=0, octv=3: [0, octv, chord, rhy, 500, snd, mode, 1, 0, 0, 0, 800]

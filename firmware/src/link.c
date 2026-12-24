@@ -18,6 +18,7 @@
 #include "inputs.h"
 #include "link.h"
 #include "safety.h"
+#include "store.h"
 #include "synth.h"
 
 #define PERIOD_MS	25		/* 40 states each second */
@@ -42,8 +43,14 @@ struct wire_state {
 	uint8_t flags;
 	uint16_t gaps;
 	uint8_t parts, part, next;	/* a long song: how many parts, the one that plays, and 1 + the one for the next bar */
+	uint8_t bank;			/* the present bank of songs */
+	uint16_t used;			/* one bit for each place with a song */
+	uint8_t own;			/* one bit for each channel with an own sound, 16 = this song has more data */
+	uint16_t end;			/* the last step of the song, 0 = it goes round */
+	int8_t song;			/* its place, -1 = none */
+	uint16_t data;			/* another number for each song with parts or own sounds, and after a change of its sounds. 0 = it has no data */
 } __packed;
-BUILD_ASSERT(sizeof(struct wire_state) == 56);
+BUILD_ASSERT(sizeof(struct wire_state) == 65);
 
 static const struct device *const cdc = DEVICE_DT_GET(DT_NODELABEL(cdc_acm_uart0));
 
@@ -67,18 +74,26 @@ static struct {				/* what the page already has */
 	int16_t p[48], g[7];
 	uint16_t own[4], seed[4];
 	int8_t notes[256];
-	uint8_t saves;
 	int32_t moved, easy[2];
 	bool all;
 } known;
-static uint8_t songs_left;		/* songs that still go to the page, one bit for each */
-static uint8_t tapes_done;		/* of these, the ones whose long song is on the way already */
-static int16_t moves_in[MOVES_WORDS];	/* loops from the page, for the next song */
-static uint8_t moves_for = 0xff, moves_got;
 #define PART	66			/* numbers in one frame */
-#define TAPE_PARTS	DIV_ROUND_UP(TAPE_WORDS, PART)
-static uint8_t tape_for = 0xff, tape_got;	/* a long song from the page, for the next song */
-#define NOW	4			/* not a song, but the present settings */
+#define PLACES	16
+#define NOW	4			/* the loops of the present settings */
+#define PLAY	255			/* not a place: this song plays now */
+#define NONE	254
+static uint32_t list_left;		/* the places that the page does not know yet, one bit for each */
+static uint32_t get_want;		/* the page wants these songs, one bit for each, and bit 16 for the present song */
+static uint8_t get_place = NONE;	/* this one goes now */
+static bool get_ready;			/* it is in the buffer */
+static bool get_soon;			/* the sound thread writes it there */
+static uint16_t get_len;
+static uint8_t get_at;
+static struct {				/* a song that comes from the page */
+	uint8_t place, got;
+	uint16_t len;
+} in = { .place = NONE };
+static int16_t failed = -1;			/* this song from the page did not arrive, or the sound is off */
 static uint8_t seq, peak;
 static uint32_t rx_bad;
 
@@ -240,6 +255,12 @@ static void send_state(void)
 	w.parts = (uint8_t)(snap.more[2] >> 8);
 	w.part = (uint8_t)(snap.more[2] >> 16);
 	w.next = (uint8_t)((uint32_t)snap.more[2] >> 24);
+	w.bank = (uint8_t)snap.more[24];
+	w.used = (uint16_t)(snap.more[24] >> 8);
+	w.own = (uint8_t)snap.more[25];
+	w.end = (uint16_t)(snap.more[25] >> 8);
+	w.song = (int8_t)snap.more[26];
+	w.data = (uint16_t)snap.more[27];
 	key = k_spin_lock(&info_lock);
 	memcpy(w.pos, info.pos, sizeof(w.pos));
 	w.batt_mv = info.batt_mv;
@@ -322,7 +343,7 @@ static bool send_moves(uint8_t which, const int16_t m[MOVES_WORDS])
 	}
 	f[3] = any ? (uint8_t)DIV_ROUND_UP(CLAMP(n, 1, MOVES_WORDS), PART) : 0;
 	if (!any) {
-		return which < NOW || send(f, 4);
+		return send(f, 4);
 	}
 	for (; f[2] < f[3]; f[2]++) {
 		memcpy(f + 4, m + PART * f[2], PART * 2);
@@ -333,62 +354,115 @@ static bool send_moves(uint8_t which, const int16_t m[MOVES_WORDS])
 	return true;
 }
 
-/* A long song has up to 31 parts, more than the buffer holds: true = all of it is on the way */
-static bool send_tape(uint8_t which)
+/* What the page must know about each place: its settings, and then its name and what else it has */
+static void send_list(void)
 {
-	static uint8_t at, last = 0xff;
-	static uint16_t id;
-	uint8_t f[4 + PART * 2 + 1] = { 'K', which };
+	uint8_t l[2 + INFO_BYTES + 1] = { 'L' }, q[3 + SONG_BASE * 2 + 1] = { 'Q' };
+	int16_t set[SONG_BASE];
 
-	for (;;) {
-		uint16_t now, d[PART];
-		int size = synth_tape_read(which, last == which ? at * PART : 0, PART, d, &now);
+	list_left |= store_changed() & (BIT(PLACES) - 1);
+	for (uint8_t k = 0; k < PLACES; k++) {
+		int filled;
 
-		if (size < 0 || last != which || now != id) {	/* the first part, or the song has changed: from its start */
-			last = which;
-			id = now;
-			at = 0;
-			if (size < 0 || synth_tape_read(which, 0, PART, d, &now) != size || now != id) {
-				return false;
-			}
+		if (!(list_left & BIT(k))) {
+			continue;
 		}
-		f[2] = at;
-		f[3] = (uint8_t)DIV_ROUND_UP(size, PART);
-		memcpy(f + 4, d, sizeof(d));
-		if (!send(f, f[3] ? 4 + PART * 2 : 4)) {
-			return false;
+		filled = store_info(k, l + 2, set);
+		if (filled < 0) {
+			return;
 		}
-		if (++at >= f[3]) {
-			last = 0xff;
-			return true;
+		l[1] = q[1] = k;
+		q[2] = 1;
+		memcpy(q + 3, set, sizeof(set));
+		if ((filled && !send(q, 3 + SONG_BASE * 2)) || !send(l, 2 + INFO_BYTES)) {
+			return;
 		}
+		list_left &= ~BIT(k);
 	}
 }
 
-/* One song each time, so that the buffer does not get full */
-static void send_song(void)
+/* A full song has up to 62 parts, more than the buffer holds: the rest goes later */
+static void send_object(void)
 {
-	static int16_t song[SONG_WORDS];
-	uint8_t f[3 + SONG_BASE * 2 + 1] = { 'G' };
+	uint8_t f[6 + PART * 2 + 1] = { 'O' };
 
-	for (uint8_t s = 0; s < 4; s++) {
-		if (!(songs_left & BIT(s))) {
-			continue;
+	if (get_place == NONE) {
+		if (!get_want) {
+			return;
 		}
-		if (!(tapes_done & BIT(s))) {
-			if (!send_tape(s)) {
-				return;
+		get_place = (uint8_t)__builtin_ctz(get_want);
+		get_want &= ~BIT(get_place);
+		get_place = get_place == PLACES ? PLAY : get_place;
+	}
+	f[1] = get_place;
+	if (!get_ready) {
+		int n = -1;
+
+		if (!get_soon && !synth_obj_take()) {
+			return;
+		}
+		if (get_soon) {
+			n = synth_obj_length();
+			if (n < 0) {
+				return;		/* the next time */
 			}
-			tapes_done |= BIT(s);
+			get_soon = false;
+		} else if (get_place == PLAY) {
+			(void)synth_obj_length();
+			get_soon = synth_post(M_GET, 0, 0);
+		} else {
+			n = store_get(get_place);
 		}
-		f[1] = s;
-		f[2] = synth_song_read(s, song) ? 1 : 0;
-		memcpy(f + 3, song, SONG_BASE * 2);
-		if ((!f[2] || send_moves(s, song + SONG_BASE)) && send(f, 3 + SONG_BASE * 2)) {
-			songs_left &= (uint8_t)~BIT(s);
-			tapes_done &= (uint8_t)~BIT(s);
+		if (get_soon) {
+			return;
 		}
-		return;
+		if (n < 0) {
+			synth_obj_release();
+			return;
+		}
+		get_len = (uint16_t)n;
+		get_at = 0;
+		get_ready = true;
+	}
+	f[3] = (uint8_t)DIV_ROUND_UP(get_len, PART);
+	sys_put_le16(get_len, f + 4);
+	do {
+		int at = get_at * PART;
+
+		f[2] = get_at;
+		memset(f + 6, 0, PART * 2);
+		if (at < get_len) {
+			memcpy(f + 6, synth_obj_buffer() + at, (size_t)MIN(PART, get_len - at) * 2);
+		}
+		if (!send(f, 6 + PART * 2)) {
+			return;
+		}
+	} while (++get_at < f[3]);
+	get_place = NONE;
+	get_ready = false;
+	synth_obj_release();
+}
+
+/* The page knows with this that its song has arrived, or that it was not a song */
+static void send_answer(void)
+{
+	int now = synth_obj_result(), saved = store_answer();
+	uint8_t f[4] = { 'A' };
+
+	if (failed >= 0) {
+		f[1] = (uint8_t)failed;
+		failed = -1;
+		(void)send(f, 3);
+	}
+	if (now >= 0) {
+		f[1] = PLAY;
+		f[2] = (uint8_t)now;
+		(void)send(f, 3);
+	}
+	if (saved >= 0) {
+		f[1] = (uint8_t)saved;
+		f[2] = saved >> 8 & 1;
+		(void)send(f, 3);
 	}
 }
 
@@ -435,43 +509,76 @@ static void send_text(void)
 	(void)send(f, 1 + (size_t)MIN(n, (int)sizeof(f) - 4));
 }
 
-/* The sound thread needs a moment to take the last song */
-static void song_wait(void)
+/* The song that was on its way does not come */
+static void drop_part(void)
 {
-	for (int i = 0; i < 30 && !synth_song_free(); i++) {
-		k_msleep(1);
+	if (in.place != NONE) {
+		in.place = NONE;
+		synth_obj_release();
 	}
 }
 
-/* A song from the page, with the loops and the long song that came just before it */
-static void take_song(const uint8_t *numbers, uint8_t which)
+/* One part of a song from the page: place, this part, how many parts, the length, 66 numbers.
+ * False = the song before it is not finished: this frame must wait, and all that comes after it
+ */
+static bool take_part(const uint8_t *f)
 {
-	int16_t *song;
-	bool loops = moves_for == which && moves_got == 0xff;
-	bool tape = tape_for == which && tape_got == 0xff;
+	uint16_t len = sys_get_le16(f + 4);
 
-	moves_for = tape_for = 0xff;
-	song_wait();
-	song = synth_song_buffer();
-	if (!song) {
-		return;
+	if (f[2] == 0) {
+		drop_part();			/* the one before it did not arrive */
+		if (!synth_running()) {
+			failed = f[1];
+			return true;
+		}
+		if (!synth_obj_take()) {
+			return false;
+		}
+		in.place = f[1];
+		in.got = 0;
+		in.len = len;
 	}
-	if (!tape) {
-		synth_tape_buffer()[0] = 0;
+	if (in.place == NONE) {
+		return true;
 	}
-	memcpy(song, numbers, SONG_BASE * 2);
-	if (loops) {
-		memcpy(song + SONG_BASE, moves_in, sizeof(moves_in));
-	} else {
-		memset(song + SONG_BASE, 0, sizeof(moves_in));
+	if (in.place != f[1] || in.got != f[2] || in.len != len || len < 1 ||
+	    len > OBJ_WORDS || f[3] != DIV_ROUND_UP(len, PART)) {	/* a part is missing: not a song */
+		failed = in.place;
+		drop_part();
+		return true;
 	}
-	synth_post(which < NOW ? M_SONG : M_LIVE, which, 0);
+	memcpy(synth_obj_buffer() + PART * f[2], f + 6, (size_t)MIN(PART, len - PART * f[2]) * 2);
+	if (++in.got < f[3]) {
+		return true;
+	}
+	if (f[1] != PLAY) {
+		store_put(f[1], len);
+	} else if (!synth_post(M_OBJ, 0, len)) {
+		failed = PLAY;
+		drop_part();
+	}
+	in.place = NONE;
+	return true;
 }
 
-static void take(const uint8_t *f, size_t n)
+/* False = not now: the same frame comes again later */
+static bool take(const uint8_t *f, size_t n)
 {
 	switch (f[0]) {
 	case 'h':
+		/* A new page, or the same one again: it does not wait for what came before */
+		drop_part();
+		if (get_soon) {		/* the sound thread needs 2 ms at most */
+			for (int i = 0; i < 40 && synth_obj_length() < 0; i++) {
+				k_msleep(1);
+			}
+		}
+		if (get_ready || get_soon) {
+			synth_obj_release();
+		}
+		get_ready = get_soon = false;
+		get_place = NONE;
+		get_want = 0;
 		atomic_set(&fresh, 1);
 		break;
 	case 'd':
@@ -487,49 +594,19 @@ static void take(const uint8_t *f, size_t n)
 			synth_post(M_EASY, 0, f[1] != 0);
 		}
 		break;
-	case 'm':
-		if (n != 4 + PART * 2 || f[1] > NOW || f[3] < 1 || f[3] > MOVES_WORDS / PART || f[2] >= f[3]) {
-			break;
-		}
-		if (f[2] == 0) {
-			moves_for = f[1];
-			moves_got = 0;
-			memset(moves_in, 0, sizeof(moves_in));
-		}
-		if (moves_for != f[1] || moves_got != f[2]) {	/* a part is missing: no loops */
-			moves_for = 0xff;
-			break;
-		}
-		memcpy(moves_in + PART * f[2], f + 4, PART * 2);
-		moves_got = f[2] + 1 == f[3] ? 0xff : f[2] + 1;
-		break;
-	case 'k':
-		if (n != 4 + PART * 2 || f[1] > NOW || f[3] < 1 || f[3] > TAPE_PARTS || f[2] >= f[3]) {
-			break;
-		}
-		if (f[2] == 0) {
-			song_wait();
-			tape_for = synth_song_free() ? f[1] : 0xff;
-			tape_got = 0;
-		}
-		if (tape_for != f[1] || tape_got != f[2]) {	/* a part is missing: not a long song */
-			tape_for = 0xff;
-			break;
-		}
-		if (f[2] == 0) {
-			memset(synth_tape_buffer(), 0, TAPE_WORDS * 2);
-		}
-		memcpy(synth_tape_buffer() + PART * f[2], f + 4, MIN(PART, TAPE_WORDS - PART * f[2]) * 2);
-		tape_got = f[2] + 1 == f[3] ? 0xff : f[2] + 1;
-		break;
-	case 'w':
-		if (n == 2 + SONG_BASE * 2 && f[1] < NOW) {
-			take_song(f + 2, f[1]);
+	case 'p':
+		if (n == 6 + PART * 2 && (f[1] < PLACES || f[1] == PLAY)) {
+			return take_part(f);
 		}
 		break;
-	case 'l':
-		if (n == 1 + SONG_BASE * 2) {
-			take_song(f + 1, NOW);
+	case 'o':
+		if (n == 2 && (f[1] < PLACES || f[1] == PLAY)) {
+			get_want |= BIT(f[1] == PLAY ? PLACES : f[1]);
+		}
+		break;
+	case 'c':
+		if (n == 2 && f[1] < PLACES) {
+			(void)synth_post(M_CLEAR, f[1], 0);
 		}
 		break;
 	case 'B':
@@ -540,16 +617,23 @@ static void take(const uint8_t *f, size_t n)
 	default:
 		break;
 	}
+	return true;
 }
 
 static void receive(void)
 {
 	static uint8_t f[FRAME_MAX];
-	static size_t n;
+	static size_t n, waits;		/* a full frame that waits for its turn */
 	static uint8_t code, left;	/* COBS: this block, and its bytes that are still to come */
 	static bool bad;
 	uint8_t b;
 
+	if (waits) {
+		if (!take(f, waits)) {
+			return;
+		}
+		waits = 0;
+	}
 	for (;;) {
 		k_spinlock_key_t key = k_spin_lock(&rx_lock);
 		uint32_t got = ring_buf_get(&rx_rb, &b, 1);
@@ -563,13 +647,16 @@ static void receive(void)
 		}
 		if (b == 0) {			/* the end of a frame */
 			if (!bad && left == 0 && n >= 2 && crc8(f, n - 1) == f[n - 1]) {
-				take(f, n - 1);
+				waits = take(f, n - 1) ? 0 : n - 1;
 			} else if (n) {
 				rx_bad++;
 			}
 			n = 0;
 			code = left = 0;
 			bad = false;
+			if (waits) {
+				return;
+			}
 			continue;
 		}
 		if (left == 0) {
@@ -610,12 +697,10 @@ static void link_thread(void *a, void *b, void *c)
 		if (!synth_snap(&snap, 20)) {
 			continue;
 		}
-		if (known.all || known.saves != (uint8_t)snap.more[5]) {
-			known.saves = (uint8_t)snap.more[5];
-			songs_left = 0x0f;
-			tapes_done = 0;
+		if (known.all) {
+			list_left = BIT(PLACES) - 1;
 		}
-		send_song();
+		send_answer();
 		send_settings();
 		if (known.all) {
 			known.moved = ~snap.more[21];
@@ -627,6 +712,8 @@ static void link_thread(void *a, void *b, void *c)
 		send_easy();
 		known.all = false;
 		send_state();
+		send_list();
+		send_object();
 	}
 }
 

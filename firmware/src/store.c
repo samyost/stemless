@@ -12,16 +12,19 @@
 #include "synth.h"
 
 #define PAGE	4096u
-#define PAGES	8			/* six for long songs, two for the log */
+#define PAGES	56			/* 48 for the songs, and the eight of the versions before 0.11 */
 #define BASE	FIXED_PARTITION_OFFSET(songs_partition)
 
 /* Never near the program or the bootloader */
-BUILD_ASSERT(BASE == 0xf7000 && FIXED_PARTITION_SIZE(songs_partition) == PAGES * PAGE);
+BUILD_ASSERT(BASE == 0xc7000 && FIXED_PARTITION_SIZE(songs_partition) == PAGES * PAGE);
 BUILD_ASSERT(FIXED_PARTITION_OFFSET(slot0_partition) == 0x20000 &&
 	     FIXED_PARTITION_OFFSET(slot0_partition) + FIXED_PARTITION_SIZE(slot0_partition) <= BASE);
 
 static const struct device *const flash = DEVICE_DT_GET(DT_CHOSEN(zephyr_flash_controller));
 static K_MUTEX_DEFINE(lock);
+#define NOTHING	(-1)
+static atomic_t put_place = ATOMIC_INIT(NOTHING), put_len;	/* a song from the page that waits for the slow thread */
+static atomic_t answer = ATOMIC_INIT(NOTHING);			/* its place, and 256 if it is written */
 K_THREAD_STACK_DEFINE(store_stack, 1536);
 static struct k_thread store_thread_data;
 
@@ -62,6 +65,17 @@ static void store_thread(void *a, void *b, void *c)
 		k_msleep(40);
 		k_mutex_lock(&lock, K_FOREVER);
 		core_work();
+		if (atomic_get(&put_place) != NOTHING) {
+			int k = (int)atomic_get(&put_place);
+			bool ok = core_place_put(k, synth_obj_buffer(), (int)atomic_get(&put_len)) != 0;
+
+			atomic_set(&put_place, NOTHING);
+			synth_obj_release();	/* now the next one can come */
+			if (ok) {
+				(void)synth_post(M_PLACE, k, 0);
+			}
+			atomic_set(&answer, k | (ok ? 256 : 0));
+		}
 		k_mutex_unlock(&lock);
 	}
 }
@@ -71,6 +85,54 @@ void store_start(void)
 	k_thread_create(&store_thread_data, store_stack, K_THREAD_STACK_SIZEOF(store_stack),
 			store_thread, NULL, NULL, NULL, K_PRIO_PREEMPT(10), 0, K_NO_WAIT);
 	k_thread_name_set(&store_thread_data, "store");
+}
+
+void store_put(int place, int n)
+{
+	atomic_set(&put_len, n);
+	atomic_set(&put_place, place);
+}
+
+int store_answer(void)
+{
+	return (int)atomic_set(&answer, NOTHING);
+}
+
+/* These three do not wait: while the slow thread writes, the page gets its answer a little later */
+int store_get(int place)
+{
+	int n;
+
+	if (k_mutex_lock(&lock, K_NO_WAIT) != 0) {
+		return -1;
+	}
+	n = core_place_get(place, synth_obj_buffer());
+	k_mutex_unlock(&lock);
+	return n;
+}
+
+int store_info(int place, uint8_t *info, int16_t *settings)
+{
+	int filled;
+
+	if (k_mutex_lock(&lock, K_NO_WAIT) != 0) {
+		return -1;
+	}
+	filled = core_place_info(place, info, settings);
+	k_mutex_unlock(&lock);
+	return filled;
+}
+
+uint32_t store_changed(void)
+{
+	uint32_t m;
+
+	if (k_mutex_lock(&lock, K_NO_WAIT) != 0) {
+		return 0;
+	}
+	m = core_changed();
+	k_mutex_unlock(&lock);
+	return m;
 }
 
 void store_last(void)

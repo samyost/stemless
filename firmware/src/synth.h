@@ -17,8 +17,10 @@ enum synth_msg {
 	M_ANCHOR,	/* id, value 0..1023: the reading changed, the fader did not */
 	M_VOLUME,	/* value 0..16 */
 	M_RULE,		/* value: 0 = jump, 1 = catch */
-	M_SONG,		/* id: the song from synth_song_buffer() goes to this place */
-	M_LIVE,		/* the settings from synth_song_buffer() play now */
+	M_OBJ,		/* value: the length of the song in synth_obj_buffer(). It plays now */
+	M_GET,		/* writes the present song there: see synth_obj_length() */
+	M_PLACE,	/* id: this place has a new song in the memory */
+	M_CLEAR,	/* id: this place gets empty */
 	M_EASY,		/* value: the easy mode, 0 = off, 1 = on */
 };
 
@@ -28,14 +30,14 @@ struct synth_view {		/* for the lights and the control loop */
 	uint8_t volume;
 };
 
-#define SONG_BASE	65	/* one song without its loops, in numbers of 16 bits: see core_io() in core.c */
+#define SONG_BASE	65	/* one song without its loops, in numbers of 16 bits: see obj_make() in core.c */
 #define MOVES_WORDS	198	/* its loops */
-#define SONG_WORDS	(SONG_BASE + MOVES_WORDS)
-#define TAPE_WORDS	2040	/* a long song: a row of parts */
+#define OBJ_WORDS	4080	/* a full song as a row of numbers */
+#define INFO_BYTES	46	/* see core_place_info() in core.c */
 
 struct synth_snap {		/* everything, for the live view */
 	int32_t state[24];
-	int32_t more[24];
+	int32_t more[28];
 	int16_t p[48], g[7];
 	int8_t notes[256];
 	int16_t moves[MOVES_WORDS];
@@ -59,17 +61,18 @@ int synth_start(int volume);
 int synth_volume(void);		/* the saved one, before synth_start() */
 bool synth_running(void);
 
-void synth_post(enum synth_msg type, int id, int value);
+/* False = the sound thread has no time to take it. Buttons and songs wait up to 20 ms. */
+bool synth_post(enum synth_msg type, int id, int value);
 void synth_view(struct synth_view *out);
 /* Waits for the sound thread, @ms at most. False = no answer. */
 bool synth_snap(struct synth_snap *out, int ms);
 
-int16_t *synth_song_buffer(void);	/* fill it, then post M_SONG or M_LIVE, then wait for synth_song_free() */
-uint16_t *synth_tape_buffer(void);	/* before that, for a long song: fill this, zeros at the end. It is empty again after the post */
-bool synth_song_free(void);
-bool synth_song_read(int n, int16_t out[SONG_WORDS]);
-/* Copies n numbers of a saved long song, from number @at. Returns its length, 0 = none; @id: another number after each change */
-int synth_tape_read(int song, int at, int n, uint16_t *out, uint16_t *id);
+/* One song on its way: take the buffer, fill it, and post M_OBJ or call store_put(). They release it. */
+bool synth_obj_take(void);		/* false = it is in use */
+uint16_t *synth_obj_buffer(void);
+void synth_obj_release(void);
+int synth_obj_result(void);		/* after M_OBJ: 1 = it plays, 0 = it is not a song, below 0 = nothing new */
+int synth_obj_length(void);		/* after M_GET: the length of the present song, below 0 = not yet */
 
 void synth_stats(struct synth_stats *out, bool reset);
 

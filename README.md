@@ -10,7 +10,7 @@ There is also an [easy mode](#the-easy-mode). In the easy mode, you lead a band 
 
 ![The page on a computer. On the left is the drawn SP-1. Above its four faders is a display, and the notes fall into the faders. On the right is the box for a real SP-1](docs/picture.png)
 
-> This is an early version. It runs on a real SP-1, but only one person has tested it until now (December 2026). It also passes the tests on a simulated SP-1 chip in `test/device`.
+> This is an early version. Only one person has tested Stemless on a real SP-1 until now (December 2026). Version 0.11 is new, and it has passed only the tests on a simulated SP-1 chip in `test/device`.
 >
 > **After you load this firmware, the original firmware of the SP-1 cannot come back.**
 
@@ -21,6 +21,8 @@ There is also an [easy mode](#the-easy-mode). In the easy mode, you lead a band 
 3. On the page, open **Put the firmware on your SP-1**. Set the check mark, push the button, and choose the SP-1 from the list. It takes about ten seconds.
 
 The updater of the SP-1 is in a part of the memory that neither this firmware nor the page can change. For this reason, these steps always work, also when a firmware is broken. [Solderless](https://solderless.engineering) can load the file `stemless-sp1.bin` too.
+
+If your SP-1 already has Stemless and songs, connect it to the page before you load a new version. The page then keeps a copy of its songs, and you can put them back with one push.
 
 ## How to turn it on and off
 
@@ -42,8 +44,22 @@ What a control does depends on the button that you hold. If you hold no button, 
 | Track buttons | A push turns the sound off or on. | | A push gives the button another sound. |
 | Rocker | Two fast pushes give every arpeggio a new order of notes. | It starts an arpeggio that goes up or down. The next push gives you another arpeggio. | It moves all sounds one semitone up or down. |
 | Minus and plus | They change the volume. | They move the sound one octave down or up. | Minus takes back your last change, and plus brings it back. |
-| Function | A push opens the four songs. From there, you can also tap a rhythm, tap drums and record. | It changes between full chords, an arpeggio and random notes. | |
+| Function | A push opens the songs. From there, you can also tap a rhythm, tap drums and record. | It changes between full chords, an arpeggio and random notes. | |
 | Play | It starts and stops the song. | | The four sounds play in turn, or together again. |
+
+### The songs
+
+Push Function to open the songs. The four track buttons are then four songs. Push one of them to open it. To save your own song, hold one of them until the four side lights are full. If the place has a song already, hold the button longer, and your song takes its place.
+
+There are 16 places in four banks. Plus and minus go from one bank to the next, and the side lights show which bank is open. The lowest light is bank A. The page calls the places A1 to D4.
+
+To clear a place, hold minus, and then also hold its button until the four side lights are off.
+
+### More sounds
+
+The SP-1 has nine sounds and four drum kits. The page has 14 more sounds and four more kits. Choose them for each of the four buttons on the screen of a song, or in the guide. The music goes on while you try them.
+
+These sounds are only numbers in a song, so a new sound needs no new firmware. If you save the song on a real SP-1, the SP-1 has its sounds too. A song can have two sounds with a wave of their own. The list is in `web/sounds.js`.
 
 ### What the page shows
 
@@ -79,30 +95,32 @@ There are four drum kits and twelve ready beats. While you tap, push the rocker 
 
 The page can make a song from a recording, for example an MP3 file or a video file. Use music that you made yourself, or music that you are allowed to use.
 
-1. Push the plus button above the text, and then push **Choose a recording**. The recording stays on your device.
+1. Push the plus button above the text, and then push **Choose a recording**. You can also push **Record now** and use the microphone. The recording stays on your device.
 2. The page finds the beat, the drums, the bass, the chords and the melody. If somebody sings, the voice becomes a melody without words. A song of four minutes takes about one minute.
 3. Play the recording and the song to compare them. The page shows the chords that it heard. You can change them, or paste the chords that you have, also in another key.
 4. If your SP-1 is connected, the song goes to it directly. You can also save the song in a file.
 
-Such a song is longer than others. It is a row of parts with 8 bars each, and a verse or a chorus can come back. Push the rocker two times, fast, to go to the next part or to the part before it. You can change everything as in other songs, and you can save it as one of the four songs.
+Such a song is longer than others. It is a row of parts with 8 bars each, and a verse or a chorus can come back. Push the rocker two times, fast, to go to the next part or to the part before it. You can change everything as in other songs, and you can save it like them.
 
 In tests with made-up music, the page finds about 9 of 10 drum hits and chords, and 8 to 9 of 10 notes of the bass and the melody. Real recordings are harder. In four real songs with a singer, the page found 5 to 7 of 10 sung notes. If somebody raps, there is almost no melody, so most of these notes are wrong. The page tells you when the melody is not clear.
 
-### The tabs and the history
+### The tabs and the list of all songs
 
-Each song from a recording has a tab above the text. The tab shows the name of the song and the time since you made it, for example "2d ago". Push a tab to open its song. Push it again to change the lyrics, the length or the chords of this song.
+Each song from a recording has a tab above the text. The tab shows the name of the song and the time since you made it, for example "2d ago". Push a tab to open its song. Push it again to change the sounds, the lyrics, the length or the chords of this song.
 
-To save a song on a track button, push the small arrow on its tab or in the history. You then see four lights, and a light is on if its button has a song. An empty button takes the song at once. For another one, the page shows the name of its song first. The tab then shows the number and the colour of the button. If your SP-1 is connected, these are the buttons of the real SP-1.
+To save a song, push the small arrow on its tab or in the list. You then see one light for each of the 16 places, and a light is on if its place has a song. An empty place takes the song at once. For another one, the page shows the name of its song first. You can also clear a place there. The tab then shows the name of the place in the colour of its button. If your SP-1 is connected, these are the places of the real SP-1.
 
-The tab keeps what you change in its song, and the button keeps the song as you saved it. A small mark on the number shows that the two are different. You can then save the song again, or go back to the saved version. The page also keeps the original that it made from the recording, so you can always go back to that one too.
+The tab keeps what you change in its song, and the place keeps the song as you saved it. A small mark shows that the two are different. You can then save the song again, or go back to the saved version. The page also keeps the original that it made from the recording, so you can always go back to that one too.
 
-The tabs show the last eight songs, and the history shows all of them. The browser keeps the notes and the lyrics of these songs on your device. It does not keep the recordings.
+The tabs show the last eight songs, and **All songs** shows all of them. The browser keeps the notes and the lyrics of these songs on your device. It does not keep the recordings.
+
+At the bottom of this list are four sample songs, one for each kind of music in the easy mode. The music is in `core/samples.py`.
 
 ### The lyrics
 
 The page can also show the lyrics of the recording. They take the place of the sentences above the SP-1, and they scroll as in a karaoke app. Each word lights up when it is sung. The Lyrics button at the top of the page changes between the lyrics and the usual sentences.
 
-![The page on a phone. On the left, the lyrics are above the drawn SP-1, and the words that were sung are pink. On the right are the sections of the short version](docs/lyrics.png)
+![The page on a phone. On the left, the lyrics are above the drawn SP-1, and the words that were sung are pink. On the right is the screen of the song, with its four sounds and its short version](docs/lyrics.png)
 
 - The page reads the artist and the title in the sound file, and it asks [LRCLIB](https://lrclib.net) for the lyrics. LRCLIB is a free collection of lyrics on the internet. The page sends only these two names, and never the recording. You can turn this search off.
 - If the sound file has no names in it, write the artist and the title in the two fields. You can also choose a lyrics file from your device.
@@ -113,7 +131,7 @@ The page can also show the lyrics of the recording. They take the place of the s
 
 Most songs are too long for karaoke. The page can make a short version of a song, usually with a length of about two minutes. Push the tab of the song two times, and then push **The short version**.
 
-The page first finds the sections of the song. It uses the lines of the lyrics that come back, the parts in which nobody sings, and the places where the music changes. Then it keeps a short start, the first verse, the first chorus and the last chorus. If there is time, it adds other sections, for example the lines before the last chorus. The short version has a real end, and then the music stops. A real SP-1 plays some silence there and starts again, so push Play to stop it.
+The page first finds the sections of the song. It uses the lines of the lyrics that come back, the parts in which nobody sings, and the places where the music changes. Then it keeps a short start, the first verse, the first chorus and the last chorus. If there is time, it adds other sections, for example the lines before the last chorus. The short version has a real end, and then the music stops.
 
 These rules are only a guess about what people like. All sections are in a list with check marks, and you can choose others. You can also make the song shorter or longer with one push.
 
@@ -145,9 +163,10 @@ The guide on the page has all details.
 |---|---|
 | `core/core.c` | The synth, the sequencer, the controls and the song memory. One C file without other libraries. The browser runs the same file as WebAssembly. |
 | `core/styles.py` | The music of the easy mode, with its chords, beats and parts. It writes `core/styles.h` and the words on the page. |
+| `core/samples.py` | The four sample songs. It writes `web/samples.js`. |
 | `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/link.h` describes the USB protocol. |
 | `listen/` | The part of the page that listens to a recording: the note network of Basic Pitch in C, small networks for the drums, the bass, the chords, the singer and the melody, and the programs that trained them. |
-| `web/` | The page. `lyrics.js` finds the lyrics of a recording and the time of each word. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
+| `web/` | The page. `sounds.js` has more sounds and drum kits. `lyrics.js` finds the lyrics of a recording and the time of each word. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
 | `docs/` | The finished website. `site.sh` makes it, and `stemless-sp1.html`, which is the same in one file. |
 | `test/` | Tests of the core, of the page, and of the firmware file on a simulated SP-1 (`test/device/sim`, with Renode 1.16.1). |
 
@@ -155,6 +174,7 @@ The guide on the page has all details.
 
 ```sh
 python3 core/styles.py    # only after a change of a style
+python3 core/samples.py   # only after a change of a sample song or of web/sounds.js
 ./build.sh                # core -> WebAssembly (clang) and a library for the tests (gcc)
 listen/build.sh           # only after a change in listen/: makes web/listen.js
 firmware/build.sh         # needs Zephyr 4.3.1 and its SDK 0.17.4; see the top of the script
@@ -166,9 +186,9 @@ firmware/build.sh         # needs Zephyr 4.3.1 and its SDK 0.17.4; see the top o
 | Address | Use |
 |---|---|
 | `0x00000` to `0x1FFFF` | The updater of the SP-1. Never written. |
-| `0x20000` to `0xF6FFF` | This firmware (about 156 KB). |
-| `0xF7000` to `0xFCFFF` | Songs from recordings, one page for each. They stay there when you load a new version. |
-| `0xFD000` to `0xFEFFF` | The other songs, the last settings and the easy mode. They also stay there. |
+| `0x20000` to `0xC6FFF` | This firmware (about 170 KB). |
+| `0xC7000` to `0xF6FFF` | The 16 songs and the last settings, one or two pages for each. Nobody has measured yet if they stay there when you load a new version, so the page keeps a copy. |
+| `0xF7000` to `0xFEFFF` | The songs of the versions before 0.11, and the easy mode. This part stays when you load a new version. |
 | `0xFF000` to `0xFFFFF` | Belongs to the updater. Never written. |
 
 ## Thanks

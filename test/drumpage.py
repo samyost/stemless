@@ -4,7 +4,7 @@ check = Check("the page with drums"); SND, CH, RHY, MUTE = 5, 2, 3, 10; DRUMS = 
 with sync_playwright() as pw:
     v = Look(pw); now = lambda: v.p.evaluate("()=>performance.now()")
     # while the song plays: the fourth button, Function, rocker up, a beat of one bar at 116 BPM, Play
-    v.tap(PLAY); v.wait(900); v.tap(3); v.wait(300); check("a sound is off", v.say() == "The glass sound is off." and v.small() == "Push Glass again to turn it on.", v.say(), v.small()); v.tap(FN); v.wait(200); check("the four songs show the way to the drums", v.say() == "Now save your song." and v.names() == ["Song 1", "Song 2", "Song 3", "Song 4"] and v.rock() == ["Drums", "Record"] and v.label('hp') == "Rhythm" and v.tone() == 'grey', v.say(), v.names(), v.rock()); v.shot("D0")
+    v.tap(PLAY); v.wait(900); v.tap(3); v.wait(300); check("a sound is off", v.say() == "The glass sound is off." and v.small() == "Push Glass again to turn it on.", v.say(), v.small()); v.tap(FN); v.wait(200); check("the four songs show the way to the drums", v.say() == "Now save your song." and v.names() == ["A1", "A2", "A3", "A4"] and v.rock() == ["Drums", "Record"] and v.label('hp') == "Rhythm" and v.tone() == 'grey', v.say(), v.names(), v.rock()); v.shot("D0")
     v.tap(UP); v.wait(250); check("it says what to do", v.say() == "Now you play the drums." and v.small() == "Your first tap starts the beat. The drums take the place of the glass sound." and v.names() == DRUMS and v.has('board') and v.tone() == 3, v.say(), v.small(), v.names(), v.tone()); v.shot("D1")
     step = 60000 / 116 / 4; t0 = now(); plan = [(0, 0), (4, 1), (6, 2), (8, 0), (10, 0), (12, 1), (14, 2)]; said = []
     for st, d in plan: v.wait(st * step - (now() - t0)); v.tap(d, 30); said.append(v.say())
@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     for x in (.2, .7, .4, .9, .1): v.fader(1, x); v.wait(330)
     check("it records", v.say().startswith("You record ") and v.icon() == 'loop', v.say()); v.shot("D9"); v.tap(PLAY); v.wait(250); check("Play: it repeats", v.say() == "The strings repeat what you did.", v.say()); v.wait(1300); m = v.state()['m']; check("the loop is in the page", m[4] >= 16 and m[17] > 2, m[:20]); check("the song plays on", v.icon() == 'stop')
     # the buttons stay down after one push: Function two times for the songs; the taps are hits
-    v.guide(); v.p.locator("#lock").tap(); v.guide(False); v.tap(3); v.wait(600); v.tap(3); v.wait(300); v.tap(FN); v.wait(200); v.tap(FN); v.wait(200); check("the buttons stay down: Function two times opens the songs", v.names()[0] == "Song 1", v.names()); v.tap(UP); v.wait(200); check("and the drums", v.names() == DRUMS, v.names())
+    v.guide(); v.p.locator("#lock").tap(); v.guide(False); v.tap(3); v.wait(600); v.tap(3); v.wait(300); v.tap(FN); v.wait(200); v.tap(FN); v.wait(200); check("the buttons stay down: Function two times opens the songs", v.names()[0] == "A1", v.names()); v.tap(UP); v.wait(200); check("and the drums", v.names() == DRUMS, v.names())
     for d in (0, 0, 1, 0): v.tap(d); v.wait(int(4 * step) - 50)
     v.tap(PLAY); v.wait(1500); m = v.state(); check("a beat", m['p'][36 + SND] == 8 and m['m'][19] == 4, m['m'][:20]); v.tap(PLAY); v.wait(200); check("done", v.names() != DRUMS, v.names()); check("no error", not v.errs, v.errs); v.close()
     # with the keyboard, and from silence

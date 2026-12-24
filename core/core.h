@@ -1,12 +1,13 @@
-/* The synth core for a host in C. The sound thread calls these; only core_work, core_off and core_slot_read may come from another thread. */
+/* The synth core for a host in C. The sound thread calls these. Only core_work, core_off, core_changed and the core_place functions with a buffer come from the slow side, always from one thread at a time. */
 #ifndef STEMLESS_CORE_H
 #define STEMLESS_CORE_H
 #include <stdint.h>
 #define CORE_BLOCK 32                        /* core_render takes a multiple of this */
 #define CORE_BASE  65                        /* one song without loops: 48 channel settings, 7 for the full song, 2 spare, 4 loop numbers, 4 tapped rhythms */
 #define CORE_MOVES 198                       /* its loops: 16 lengths, 4 counts, 178 changes */
-#define CORE_SONG  (CORE_BASE + CORE_MOVES)
-#define CORE_TAPE  2040                      /* a long song has up to so many numbers: a row of parts, see core.c */
+#define CORE_OBJ   4080                      /* a song as a row of numbers has up to so many, see obj_make() in core.c */
+#define CORE_PLACES 16                       /* the places for songs */
+#define CORE_INFO  46                        /* what the page must know about a place, see core_place_info() */
 #define CORE_MASTER 5                        /* the volume in core_globals */
 void     core_init(float rate);
 int      core_boot(void);                    /* read the permanent memory, once, after core_init */
@@ -23,23 +24,22 @@ void     core_late(float s);
 void     core_ease(int n);                    /* 0..3: play fewer notes, because the processor is late */
 int      core_down(void);
 int32_t *core_state(void);                   /* 24 numbers */
-int32_t *core_more(void);                    /* 24 numbers */
+int32_t *core_more(void);                    /* 27 numbers */
 int32_t *core_params(void);                  /* 48 */
 int32_t *core_globals(void);                 /* 7 */
 int8_t  *core_hist(void);                    /* 256 */
-int16_t *core_io(void);                      /* CORE_SONG numbers, for core_song_in and core_live */
 int16_t *core_moves(void);                   /* CORE_MOVES numbers: the loops that play now */
-void     core_song_in(int n);                /* core_io becomes song n, and it is saved */
-void     core_live(void);                    /* core_io plays now; undo takes it back */
 void     core_easy(int on, int parts);       /* the easy mode; parts: -1 = as before */
-int      core_slot_read(int n, int16_t *out);/* song n, CORE_SONG numbers; 0 = empty */
-uint16_t *core_tape_new(int n);              /* the long song of place n, to write there. Then core_tape_slot, and then core_song_in */
-int      core_tape_slot(int n);              /* returns its length; 0 = this place has no long song */
-uint16_t *core_tape(int n);                  /* 0 to 3 to read; -1: a free place for the present song. Write there after core_live, and then core_tape_in */
-int      core_tape_in(void);                 /* the present song is a long one now */
-int      core_tape_size(int n);              /* its length, 0 = none */
-int      core_tape_id(int n);                /* another number after each change */
-/* The host gives these three. Eight pages of 4096 bytes, one after the other, empty = 0xFFFFFFFF */
+int      core_obj_now(const uint16_t *o, int n, int mark); /* this song plays now; mark: undo takes it back. 0 = it is not a song */
+int      core_obj_get(int n, uint16_t *o);    /* n = -1: the present song as a row of numbers. Returns its length */
+void     core_place_new(int k);              /* the slow side has put a new song at this place */
+void     core_clear(int k);                  /* empty a place */
+/* The slow side */
+int      core_place_put(int k, const uint16_t *o, int n); /* write a song to a place. 0 = it is not a song, or the memory does not work */
+int      core_place_get(int k, uint16_t *o); /* returns its length, 0 = empty */
+int      core_place_info(int k, uint8_t *b, int16_t *set); /* CORE_INFO bytes and CORE_BASE numbers; 0 = empty */
+uint32_t core_changed(void);                 /* one bit for each place with a change since the last call; bit 16: the present song, at power-off */
+/* The host gives these three. 56 pages of 4096 bytes, one after the other, empty = 0xFFFFFFFF */
 const uint32_t *chip_map(void);
 void     chip_write(int word, uint32_t value);
 void     chip_wipe(int page);

@@ -11,12 +11,12 @@ class Core:
         L=s.L=ct.CDLL(f); os.unlink(f); s.sr=sr
         for n in('core_params','core_globals','core_state'): getattr(L,n).restype=ct.POINTER(ct.c_int32)
         L.core_hist.restype=ct.POINTER(ct.c_int8)
-        L.core_more.restype=ct.POINTER(ct.c_int32); L.core_own.restype=ct.POINTER(ct.c_uint16); L.core_chip.restype=ct.POINTER(ct.c_uint32); L.core_late.argtypes=[ct.c_float]
+        L.core_more.restype=ct.POINTER(ct.c_int32); L.core_own.restype=ct.POINTER(ct.c_uint16); L.core_chip.restype=L.core_chip_all.restype=ct.POINTER(ct.c_uint32); L.core_late.argtypes=[ct.c_float]
         for n in('core_left','core_right','core_faders'): getattr(L,n).restype=ct.POINTER(ct.c_float)
         L.core_init.argtypes=[ct.c_float]; L.core_fader.argtypes=[ct.c_int,ct.c_float]
         L.core_init(sr); s.P=np.ctypeslib.as_array(L.core_params(),(4,12)); s.G=np.ctypeslib.as_array(L.core_globals(),(7,))
         L.core_moves.restype=ct.POINTER(ct.c_int16); s.M=np.ctypeslib.as_array(L.core_moves(),(198,))   # 16 lengths, 4 counts, 178 changes
-        s.H=np.ctypeslib.as_array(L.core_hist(),(4,16,4)); s.l=np.ctypeslib.as_array(L.core_left(),(1024,)); s.r=np.ctypeslib.as_array(L.core_right(),(1024,)); s.F=np.ctypeslib.as_array(L.core_faders(),(4,)); s.own=np.ctypeslib.as_array(L.core_own(),(4,)); s.chip=np.ctypeslib.as_array(L.core_chip(),(2048,))
+        s.H=np.ctypeslib.as_array(L.core_hist(),(4,16,4)); s.l=np.ctypeslib.as_array(L.core_left(),(1024,)); s.r=np.ctypeslib.as_array(L.core_right(),(1024,)); s.F=np.ctypeslib.as_array(L.core_faders(),(4,)); s.own=np.ctypeslib.as_array(L.core_own(),(4,)); s.chip=np.ctypeslib.as_array(L.core_chip_all(),((L.core_chip_pages()+8)*1024,)); s.log=np.ctypeslib.as_array(L.core_chip(),(2048,))   # chip: all pages; log: the part that versions before 0.11 used for songs without parts
         if walk: s.load(*WALK)
     def st(s): return np.ctypeslib.as_array(s.L.core_state(),(24,)).copy()
     def more(s): return np.ctypeslib.as_array(s.L.core_more(),(24,)).copy()

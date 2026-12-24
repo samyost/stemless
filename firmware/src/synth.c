@@ -26,7 +26,8 @@
 #define LATE_S		0.013f
 
 BUILD_ASSERT(FRAMES % CORE_BLOCK == 0);
-BUILD_ASSERT(SONG_WORDS == CORE_SONG && SONG_BASE == CORE_BASE && TAPE_WORDS == CORE_TAPE);
+BUILD_ASSERT(SONG_BASE == CORE_BASE && MOVES_WORDS == CORE_MOVES && OBJ_WORDS == CORE_OBJ &&
+	     INFO_BYTES == CORE_INFO);
 BUILD_ASSERT(IN_FLIGHT <= CONFIG_I2S_NRFX_TX_BLOCK_COUNT);
 
 static const struct device *const i2s = DEVICE_DT_GET(DT_NODELABEL(i2s0));
@@ -46,9 +47,8 @@ static struct synth_view view;
 static volatile uint32_t view_seq;
 static struct synth_snap *volatile snap_to;
 static K_SEM_DEFINE(snap_done, 0, 1);
-static int16_t song_in[SONG_WORDS];
-static uint16_t tape_in[TAPE_WORDS];		/* the long song for song_in; it starts with 0 if there is none */
-static atomic_t song_busy;
+static uint16_t obj[OBJ_WORDS];			/* a song on its way from the page or to it */
+static atomic_t obj_busy, obj_len = ATOMIC_INIT(-1), obj_result = ATOMIC_INIT(-1);	/* 1 = the last song from the page plays now, 0 = it was not a song */
 
 static struct synth_stats stats;
 static uint32_t cycles_avg, cycles_max;
@@ -77,23 +77,18 @@ static void take(const struct msg *m)
 	case M_RULE:
 		core_catch(m->value != 0);
 		break;
-	case M_SONG:
-		memcpy(core_tape_new(m->id), tape_in, sizeof(tape_in));	/* 0.1 ms */
-		(void)core_tape_slot(m->id);
-		memcpy(core_io(), song_in, sizeof(song_in));
-		core_song_in(m->id);
-		tape_in[0] = 0;
-		atomic_set(&song_busy, 0);
+	case M_OBJ:
+		atomic_set(&obj_result, core_obj_now(obj, m->value, 1));	/* 0.3 ms */
+		atomic_set(&obj_busy, 0);
 		break;
-	case M_LIVE:
-		memcpy(core_io(), song_in, sizeof(song_in));
-		core_live();
-		if (tape_in[0]) {
-			memcpy(core_tape(-1), tape_in, sizeof(tape_in));
-			(void)core_tape_in();
-		}
-		tape_in[0] = 0;
-		atomic_set(&song_busy, 0);
+	case M_GET:
+		atomic_set(&obj_len, core_obj_get(-1, obj));
+		break;
+	case M_PLACE:
+		core_place_new(m->id);
+		break;
+	case M_CLEAR:
+		core_clear(m->id);
 		break;
 	case M_EASY:
 		core_easy(m->value != 0, -1);
@@ -348,12 +343,13 @@ bool synth_running(void)
 	return running;
 }
 
-void synth_post(enum synth_msg type, int id, int value)
+bool synth_post(enum synth_msg type, int id, int value)
 {
 	struct msg m = { .type = (uint8_t)type, .id = (uint8_t)id, .value = (int16_t)value };
+	bool must = type == M_BUTTON || type == M_OBJ || type == M_GET || type == M_PLACE || type == M_CLEAR;
 
-	/* A button must never get lost; 64 places are 40 ms of moving all faders */
-	(void)k_msgq_put(&inbox, &m, type == M_BUTTON ? K_MSEC(20) : K_NO_WAIT);
+	/* A button or a song must never get lost; 64 places are 40 ms of moving all faders */
+	return k_msgq_put(&inbox, &m, must ? K_MSEC(20) : K_NO_WAIT) == 0;
 }
 
 void synth_view(struct synth_view *out)
@@ -380,38 +376,29 @@ bool synth_snap(struct synth_snap *out, int ms)
 	return false;
 }
 
-int16_t *synth_song_buffer(void)
+bool synth_obj_take(void)
 {
-	return atomic_cas(&song_busy, 0, 1) ? song_in : NULL;
+	return atomic_cas(&obj_busy, 0, 1);
 }
 
-uint16_t *synth_tape_buffer(void)
+uint16_t *synth_obj_buffer(void)
 {
-	return tape_in;
+	return obj;
 }
 
-bool synth_song_free(void)
+void synth_obj_release(void)
 {
-	return atomic_get(&song_busy) == 0;
+	atomic_set(&obj_busy, 0);
 }
 
-bool synth_song_read(int n, int16_t out[SONG_WORDS])
+int synth_obj_result(void)
 {
-	return core_slot_read(n, out) != 0;
+	return (int)atomic_set(&obj_result, -1);
 }
 
-int synth_tape_read(int song, int at, int n, uint16_t *out, uint16_t *id)
+int synth_obj_length(void)
 {
-	/* The sound thread can change it at any time. Then the number changes too, and the caller starts again */
-	int size;
-
-	*id = (uint16_t)core_tape_id(song);
-	size = core_tape_size(song);
-	memset(out, 0, (size_t)n * 2);
-	if (at < size) {
-		memcpy(out, core_tape(song) + at, (size_t)MIN(n, size - at) * 2);
-	}
-	return *id == (uint16_t)core_tape_id(song) ? size : -1;
+	return (int)atomic_set(&obj_len, -1);
 }
 
 void synth_stats(struct synth_stats *out, bool reset)
