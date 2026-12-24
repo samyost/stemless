@@ -5,9 +5,9 @@ cpu: CPU.CortexM @ sysbus
     cpuType: "cortex-m4f"
     nvic: nvic
 flash: Memory.MappedMemory @ sysbus 0x0
-    size: 0xC7000
+    size: 0xC6000
 nvmc: SP1.Nvmc @ sysbus 0x4001E000
-songs: SP1.SongPages @ sysbus 0xC7000
+songs: SP1.SongPages @ sysbus 0xC6000
 lastpage: SP1.LastPage @ sysbus 0xFF000
 ram: Memory.MappedMemory @ sysbus 0x20000000
     size: 0x40000
@@ -35,7 +35,10 @@ egu0: SP1.Quiet @ sysbus 0x40014000
 pwm0: SP1.Pwm @ sysbus 0x4001C000
     id: 0
     IRQ -> nvic@28
-ppi: SP1.Quiet @ sysbus 0x4001F000
+ppi: SP1.Ppi @ sysbus 0x4001F000
+timer4: SP1.Counter @ sysbus 0x4001B000
+uart: SP1.Uarte @ sysbus 0x40002000
+radio: SP1.Radio @ sysbus 0x60002000
 pwm1: SP1.Pwm @ sysbus 0x40021000
     id: 1
     IRQ -> nvic@33

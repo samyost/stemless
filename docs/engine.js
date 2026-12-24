@@ -52,6 +52,7 @@ function wrapCore(x, rate) {
     moves: () => loops(M),
     beat: () => new Int32Array(m, x.core_state(), 2),   /* does it play, and the step in the bar */
     bar: () => more()[24] >> 4 & 7,          /* which bar of the loops is it? */
+    still: mask => x.core_still(mask),       /* these sounds are silent from the next bar on, one bit for each */
     /* the notes of the next 15 steps, for the display: the synth goes on without sound, and then it gets its old memory back */
     ahead() { if (!x.core_state || !new Int32Array(m, x.core_state(), 1)[0]) return null; copy.set(all); x.core_ahead(15); const n = Hb.slice(); all.set(copy); return n; },
     /* for the page: the numbers, the songs after a save, the loops after a change, the parts and the sounds of another song, and each second the easy mode: its parts, and what the person has tapped */
@@ -73,25 +74,34 @@ function wrapCore(x, rate) {
   };
 }
 const makeCore = (bytes, rate) => wrapCore(new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports, rate);
-/* The sound while the page records with the microphone: the music goes on without a sound, from the next bar that is not too near. Then the page knows the time of this bar, which bar of the loops it is, and what the music was before it */
+/* The sound while the page records one sound with the microphone. First, the page compares what the synth has played with what the microphone hears.
+   If the microphone does not hear the music, the person uses headphones: then the song plays on, and only the sound that he records is silent. If it hears the music, all of it gets silent.
+   Both start with a bar, and then the page knows the time of this bar, and which bar of the loops it is */
 class Hush {
-  constructor() { this.want = this.off = false; this.g = 1; this.old = 0; this.from = 0; }
-  ask(on, t) { this.want = !!on; this.from = t + 1; if (!on) this.off = false; this.was = on ? new Float32Array(65536) : null; this.at = 0; }
-  run(c, n, t, rate) {                       /* after each block. Returns this once, when it gets silent */
-    const [plays, step] = c.beat(), bar = step === 0 && this.old !== 0; this.old = step; let turn = null;
-    if (this.want && !this.off && (!plays || (bar && t >= this.from))) { const w = this.was, a = this.at; this.off = true; this.was = null; turn = plays ? { t, bar: c.bar(), was: new Float32Array([...w.subarray(a), ...w.subarray(0, a)]) } : { t: -1 }; }
-    if (this.was) for (let i = 0; i < n; i++) { this.was[this.at] = (c.L[i] + c.R[i]) / 2; this.at = this.at + 1 & 65535; }
-    const to = this.off ? 0 : 1, d = 1 / (.012 * rate); if (this.g === 1 && to === 1) return turn;
-    for (let i = 0; i < n; i++) { this.g = to > this.g ? Math.min(1, this.g + d) : Math.max(0, this.g - d); c.L[i] *= this.g; c.R[i] *= this.g; } return turn;
+  constructor() { this.how = 0; this.off = false; this.g = 1; this.old = 0; this.from = 0; this.was = null; this.at = 0; }
+  ask(how, t, ch, c) {                       /* 1: listen first, 2: all silent, 3: only sound ch is silent, 0: all sounds play again */
+    this.how = how; if (how === 1) { this.from = t + 1; this.was = new Float32Array(65536); this.at = 0; } else this.was = null;
+    c.still(how === 3 ? 1 << ch : 0); if (!how) this.off = false;
+  }
+  run(c, n, t, rate) {                       /* after each block. Returns once what the synth has played, and once the start of the bar */
+    const [plays, step] = c.beat(), bar = step === 0 && this.old !== 0; this.old = step; let news = null;
+    if (this.how && !plays) { this.how = 0; this.was = null; this.off = true; news = { turn: { t: -1 } }; }
+    else if (this.how > 1 && bar) { this.off = this.how === 2; this.how = 0; news = { turn: { t, bar: c.bar() } }; }
+    if (this.was) {
+      for (let i = 0; i < n; i++) { this.was[this.at] = (c.L[i] + c.R[i]) / 2; this.at = this.at + 1 & 65535; }
+      if (t >= this.from) { const w = this.was, a = this.at; this.was = null; news = { heard: { t: t + n / rate, was: new Float32Array([...w.subarray(a), ...w.subarray(0, a)]) } }; }
+    }
+    const to = this.off ? 0 : 1, d = 1 / (.012 * rate); if (this.g === 1 && to === 1) return news;
+    for (let i = 0; i < n; i++) { this.g = to > this.g ? Math.min(1, this.g + d) : Math.max(0, this.g - d); c.L[i] *= this.g; c.R[i] *= this.g; } return news;
   }
 }
 if (typeof AudioWorkletProcessor === 'function') registerProcessor('stemless', class extends AudioWorkletProcessor {
   constructor(o) {
     super(); const p = o.processorOptions; this.c = makeCore(p.wasm, sampleRate); this.k = 0; this.h = new Hush();
-    this.port.onmessage = e => e.data[0] === 'hush' ? this.h.ask(e.data[1], currentTime) : this.c.on(e.data);
+    this.port.onmessage = e => e.data[0] === 'hush' ? this.h.ask(e.data[1], currentTime, e.data[2], this.c) : this.c.on(e.data);
   }
   process(_, [out]) {
-    const n = out[0].length; this.c.render(n); const w = this.h.run(this.c, n, currentTime, sampleRate); out[0].set(this.c.L.subarray(0, n)); if (out[1]) out[1].set(this.c.R.subarray(0, n)); if (w) this.port.postMessage({ turn: w });
+    const n = out[0].length; this.c.render(n); const w = this.h.run(this.c, n, currentTime, sampleRate); out[0].set(this.c.L.subarray(0, n)); if (out[1]) out[1].set(this.c.R.subarray(0, n)); if (w) this.port.postMessage(w);
     if ((this.k = (this.k + 1) % 6) === 0) { const d = this.c.post(); d.t = currentTime; this.port.postMessage(d, [d.s.buffer]); }
     return true;
   }

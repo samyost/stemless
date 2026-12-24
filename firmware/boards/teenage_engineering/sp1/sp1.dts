@@ -219,9 +219,14 @@ zephyr_udc0: &usbd {
 
 		slot0_partition: partition@20000 {
 			label = "image-0";
-			reg = <0x00020000 0x000a7000>;
+			reg = <0x00020000 0x000a6000>;
 		};
 
+		/* The Bluetooth headphones: who they are, and their key */
+		bt_partition: partition@c6000 {
+			label = "bt";
+			reg = <0x000c6000 0x00001000>;
+		};
 		/* The songs: 48 pages, and after them the eight pages of the
 		 * versions before 0.11 (0xf7000-0xfefff). An update through
 		 * the bootloader does not erase those eight (SP-Mix measured

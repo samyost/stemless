@@ -343,6 +343,9 @@ static int roll(int c, int part);
 static int easy_plays(int c);
 static void easy_fire(int c, int s), easy_step(void), easy_rest(void);
 static int easy_part(int s, int part);
+/* The page records one sound with the microphone: from the next bar on, this sound is silent, and the others go on. One bit for each channel */
+static uint8_t still, stillAsk;
+static void still_now(void) { still = stillAsk; for (int c = 0; c < CH; c++) if (still >> c & 1) release(c); }
 static void fire(int s) {
   if (playing && s == 0 && nextSong >= 0) go_song(nextSong);
   if (playing && G[G_TURN] && s == 0) { if (turn < 0) next_turn(1); else next_turn(0); }
@@ -352,7 +355,7 @@ static void fire(int s) {
     if (nh == 2 && !k->pend) release(c);
     const int mine = dr ? tapped(c, 0) : 0; hit &= ~mine;
     if (playing && hitAt[c] == stepAbs) { k->pend = 0; continue; }   /* the user has just tapped this step */
-    if (solo ? !k->man : ((P[c][P_MUTE] || (G[G_TURN] && c != turn)) && !(k->pend && heldT == c))) { if (!k->man) k->pend = 0; if (!solo) hist[c][s][0] = hist[c][s][1] = hist[c][s][2] = hist[c][s][3] = -1; continue; }
+    if (solo ? !k->man : ((P[c][P_MUTE] || still >> c & 1 || (G[G_TURN] && c != turn)) && !(k->pend && heldT == c))) { if (!k->man) k->pend = 0; if (!solo) hist[c][s][0] = hist[c][s][1] = hist[c][s][2] = hist[c][s][3] = -1; continue; }
     if (easy && easy_plays(c)) { easy_fire(c, s); hitAt[c] = stepAbs; }
     else if (dr) { if (mine) hs = s; drum_hit(c, hit, accent(s), 0); hs = -1; hitAt[c] = stepAbs; }
     else if (hit || k->pend) { trig(c, accent(s), gate_for(c, s)); hitAt[c] = stepAbs; }
@@ -362,7 +365,7 @@ static void fire(int s) {
 static uint32_t part_ph(int part) { return part == 1 ? 0x55555555u : part == 2 ? 0x80000000u + swingThr / 2 : 0xAAAAAAAAu; }   /* swing also moves the 32nds; triplets stay */
 static void fire_part(int part) {            /* the hits of a tapped beat that are between two steps */
   for (int c = 0; c < CH; c++) {
-    if (SOUND(c) != DRUMS || (!playing ? !C[c].man : P[c][P_MUTE] || (G[G_TURN] && c != turn))) continue;
+    if (SOUND(c) != DRUMS || (!playing ? !C[c].man : P[c][P_MUTE] || still >> c & 1 || (G[G_TURN] && c != turn))) continue;
     int hit = easy ? easy_part(step, part) : (beat(c, step, part) | roll(c, part)) & ~tapped(c, part); if (hit) { hs = step; drum_hit(c, hit, part == 2 ? .62f : .76f, part); hs = -1; }
   }
 }
@@ -2153,7 +2156,7 @@ static void clock_tick(void) {
   if (!run) return;
   uint32_t thr = (step & 1) ? swingThr : 0;
   if (!fired && stepPh >= thr && tape_over()) { stop(); if (tapeNow >= 0) { tapeAt = 0; tapeGo = -1; tape_load(); } event(E_END, 0); return; }
-  if (!fired && stepPh >= thr) { fired = 1; if (playing && !step) ver_tick(); tape_tick(); loops_now(); if (easy) easy_step(); fire(step); }
+  if (!fired && stepPh >= thr) { fired = 1; if (playing && !step) { ver_tick(); if (still != stillAsk) still_now(); } tape_tick(); loops_now(); if (easy) easy_step(); fire(step); }
   for (int k = 1; k < 4; k++) if (!(partly >> k & 1) && stepPh >= part_ph(k)) { partly |= 1 << k; fire_part(k); }
   uint32_t old = stepPh; stepPh += stepInc; if (old >> 31 < stepPh >> 31) tones_next();
   if (stepPh < old) { step = (step + 1) & 15; stepAbs++; fired = partly = 0; }
@@ -2255,6 +2258,7 @@ EXPORT void     core_levels(void) {         /* at power-on: the levels are where
 }
 EXPORT void     core_chance(uint32_t v) { rng ^= v; if (!rng) rng = 1; }
 EXPORT int      core_down(void) { int m = 0; for (int i = 0; i < NB; i++) m |= B[i].down << i; return m; }
+EXPORT void core_still(int mask) { stillAsk = mask & 15; if (!playing || !stillAsk) still_now(); }   /* see "still". 0 = all sounds play again, at once */
 EXPORT void core_mark(void) { if (easy) core_easy(0, -1); uKey = -1; change(1); }   /* call before the host writes new settings, so that undo can take them back. They are for the normal mode */
 static int limit(int i, int v) {
   static const int16_t hi[NP] = { 11, 6, 11, FREE, 1000, NS - 1, 2, 1, 4, 2, 1, 1000 };

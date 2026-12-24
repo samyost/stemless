@@ -4,7 +4,7 @@ The parts below come from other projects or use facts that they measured. Their 
 
 | Project | Copyright | Used for |
 |---|---|---|
-| [SP-Mix](https://github.com/chillingartist/sp-mix) | (c) 2026 chillingartist | Copied with small changes: `firmware/src/safety.*`, `board_io.*`, `codec.*`, `inputs.*`, `fader.*`, the start of `usb.c`, and the board files in `firmware/boards`. Followed: the I2S set-up in `synth.c`, and which part of the memory stays after an update. |
+| [SP-Mix](https://github.com/chillingartist/sp-mix) | (c) 2026 chillingartist | Copied with small changes: `firmware/src/safety.*`, `board_io.*`, `codec.*`, `inputs.*`, `fader.*`, the start of `usb.c`, and the board files in `firmware/boards`. Followed: the I2S set-up in `synth.c`, which part of the memory stays after an update, and the messages for the Bluetooth chip, their order and its pins in `bt.c`. |
 | [SP-1-dev](https://github.com/timknapen/SP-1-dev) | (c) 2026 Tim Knapen | The pins of the SP-1, the start-up of the headphone chip, the rules of the bootloader. |
 | [sp1-tape-looper](https://github.com/chattock/sp1-tape-looper) | (c) 2026 chattock | The levels of the button ladders, the set-up of the speaker chip, the way to turn off without a pop. |
 | [Wakes](https://github.com/worldwave/wakes) | (c) 2026 Adara Barami, Worldwave | The safety rules, the battery divider. |

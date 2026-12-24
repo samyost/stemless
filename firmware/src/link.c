@@ -14,6 +14,7 @@
 #include <zephyr/sys/ring_buffer.h>
 
 #include "codec.h"
+#include "bt.h"
 #include "control.h"
 #include "inputs.h"
 #include "link.h"
@@ -335,6 +336,17 @@ static void send_easy(void)
 	}
 }
 
+static void send_bt(void)
+{
+	static uint8_t told[2 + BT_NAME];
+	uint8_t f[3 + BT_NAME + 1 + 1] = { 'Z', (uint8_t)bt_view() };
+
+	f[2] = bt_known((char *)f + 3);
+	if ((known.all || memcmp(told, f + 1, sizeof(told))) && send(f, 3 + BT_NAME)) {
+		memcpy(told, f + 1, sizeof(told));
+	}
+}
+
 /* 16 lengths, 4 counts, and the changes: only the parts with something in them */
 static bool send_moves(uint8_t which, const int16_t m[MOVES_WORDS])
 {
@@ -510,6 +522,10 @@ static void send_text(void)
 		     (unsigned int)(in.no_start + in.timeouts + in.short_scans), i.raw1, i.raw2,
 		     (int)(i.unit * 1000.0f), (unsigned int)rx_bad);
 	(void)send(f, 1 + (size_t)MIN(n, (int)sizeof(f) - 4));
+
+	f[0] = 'T';
+	n = bt_tell((char *)f + 1, sizeof(f) - 3);
+	(void)send(f, 1 + (size_t)n);
 }
 
 /* The song that was on its way does not come */
@@ -564,6 +580,14 @@ static bool take_part(const uint8_t *f)
 	return true;
 }
 
+/* While the page records with its microphone. 0: all sounds play, 1: no sound, 2 to 5: only this sound is silent, from the next bar on */
+static void quiet(uint8_t v)
+{
+	quiet_till = v ? k_uptime_get() + 45000 : 0;
+	synth_quiet(v == 1);
+	(void)synth_post(M_STILL, 0, v > 1 ? 1 << (v - 2) : 0);
+}
+
 /* False = not now: the same frame comes again later */
 static bool take(const uint8_t *f, size_t n)
 {
@@ -597,15 +621,19 @@ static bool take(const uint8_t *f, size_t n)
 			synth_post(M_EASY, 0, f[1] != 0);
 		}
 		break;
+	case 'b':
+		if (n == 2 && f[1] <= BT_GO_NEW) {
+			bt_switch(f[1]);
+		}
+		break;
 	case 'v':
 		if (n == 3 && f[1] < 4 && f[2] < 8) {
 			(void)synth_post(M_VERSION, f[1], f[2]);
 		}
 		break;
 	case 'q':
-		if (n == 2) {
-			quiet_till = f[1] ? k_uptime_get() + 45000 : 0;
-			synth_quiet(f[1] != 0);
+		if (n == 2 && f[1] < 6) {
+			quiet(f[1]);
 		}
 		break;
 	case 'p':
@@ -699,8 +727,7 @@ static void link_thread(void *a, void *b, void *c)
 		k_msleep(PERIOD_MS);
 		receive();
 		if (quiet_till && (!atomic_get(&dtr) || k_uptime_get() > quiet_till)) {
-			quiet_till = 0;		/* the page is gone: the sound must come back */
-			synth_quiet(false);
+			quiet(0);		/* the page is gone: the sound must come back */
 		}
 		if (!atomic_get(&dtr)) {
 			continue;
@@ -728,6 +755,7 @@ static void link_thread(void *a, void *b, void *c)
 		}
 		send_notes();
 		send_easy();
+		send_bt();
 		known.all = false;
 		send_state();
 		send_list();

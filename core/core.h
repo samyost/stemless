@@ -31,6 +31,7 @@ int8_t  *core_hist(void);                    /* 256 */
 int16_t *core_moves(void);                   /* CORE_MOVES numbers: the loops that play now */
 void     core_version(int c, int what);      /* the versions of a sound. what: 0 to 3 = this one, 4 and 5 = the next one and the one before, 6 = one more, 7 = the present one goes away */
 void     core_easy(int on, int parts);       /* the easy mode; parts: -1 = as before */
+void     core_still(int mask);               /* one bit for each channel that is silent from the next bar on; 0 = all play again */
 int      core_obj_now(const uint16_t *o, int n, int mark); /* this song plays now; mark: undo takes it back. 0 = it is not a song */
 int      core_obj_get(int n, uint16_t *o);    /* n = -1: the present song as a row of numbers. Returns its length */
 void     core_place_new(int k);              /* the slow side has put a new song at this place */

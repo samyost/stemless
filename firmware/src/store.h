@@ -8,6 +8,7 @@
 #ifndef SL_STORE_H_
 #define SL_STORE_H_
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* Starts the slow thread that writes the songs. */
@@ -30,5 +31,21 @@ int store_get(int place);
 int store_info(int place, uint8_t *info, int16_t *settings);
 /* One bit for each place that has changed since the last call. */
 uint32_t store_changed(void);
+
+/* The Bluetooth headphones: who they are, and their key. They have a page of their own. */
+#define BT_KEYS		256
+struct bt_saved {
+	uint8_t known, on;	/* on: call them when the SP-1 starts */
+	uint8_t who[6];		/* their address, the last number first */
+	char name[20];		/* with zeros at the end, if it is shorter */
+	uint16_t nkeys;
+	uint8_t spare[5];
+	uint8_t head[5];	/* free: the start of the message that gives the key to the module */
+	uint8_t keys[BT_KEYS];
+};
+void store_bt_read(struct bt_saved *b);
+void store_bt_take(const struct bt_saved *b);	/* makes a copy, and ... */
+void store_bt_write(void);			/* ... writes it. This needs 0.2 s */
+void store_bt_switch(bool on);
 
 #endif /* SL_STORE_H_ */

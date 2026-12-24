@@ -22,6 +22,8 @@
  *   'A' a song from the page has arrived: its place, or 255 = it plays now; 1 = good, 0 = it
  *       is not a song
  *   'E' the easy mode, after each change: two numbers of 32 bits, 22 and 23 of core_more()
+ *   'Z' the Bluetooth headphones, after each change: enum bt_view in bt.h, 1 = it knows a pair
+ *       of headphones, and their name (20 letters)
  *   'T' text for a fault report
  * From the page (versions before 0.11 had 'm', 'k', 'w' and 'l' for songs, see usb.js):
  *   'h' hello: send everything again      'd' send the text for a fault report
@@ -31,8 +33,10 @@
  *   'o' send the full song of this place, or the present song with 255
  *   'c' empty this place
  *   'v' the versions of a sound: its channel, 0 to 3, and what to do, see core_version()
- *   'q' 1: the music goes on without sound, because the page records. 0: the sound comes back.
- *       It also comes back by itself after 45 s, or when the page is gone
+ *   'q' the page records with its microphone. 2 to 5: this sound (0 to 3) is silent from the next
+ *       bar on. 1: the music goes on without any sound. 0: all sounds play again, which also happens
+ *       after 45 s, or when the page is gone
+ *   'b' Bluetooth: 0 = off, 1 = on, 2 = search for other headphones (enum bt_want in bt.h)
  *   'r' 0 or 1: the fader rule            'e' 0 or 1: the easy mode
  *   'B' "oot!": restart in the updater
  */
@@ -44,7 +48,7 @@
 #include <stdint.h>
 
 #define SL_NAME		"Stemless"
-#define SL_VERSION	"0.12.0"
+#define SL_VERSION	"0.13.0"
 
 struct link_info {		/* from the control loop */
 	uint16_t pos[4];	/* faders, 0..1023 */
@@ -60,6 +64,7 @@ struct link_info {		/* from the control loop */
 #define LINK_SOUND	0x10	/* the sound chips work */
 #define LINK_RULE	0x20	/* faders: 0 = jump, 1 = catch */
 #define LINK_EASE	0x40	/* the processor is late: chords have fewer notes */
+#define LINK_BT		0x80	/* the sound goes to Bluetooth headphones */
 
 int link_init(void);
 void link_update(const struct link_info *i);

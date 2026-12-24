@@ -10,7 +10,7 @@ There is also an [easy mode](#the-easy-mode). In the easy mode, you lead a band 
 
 ![The page on a computer. On the left is the drawn SP-1. Above its four faders is a display, and the notes fall into the faders. On the right is the box for a real SP-1](docs/picture.png)
 
-> This is an early version. Only one person has tested Stemless on a real SP-1 until now (December 2026). Version 0.12 is new, and it has passed only the tests on a simulated SP-1 chip in `test/device`.
+> This is an early version. Only one person has tested Stemless on a real SP-1 until now (December 2026). Version 0.13 is new, and it has passed only the tests on a simulated SP-1 chip in `test/device`. Its Bluetooth part is new too, and nobody has tested it on a real SP-1 yet.
 >
 > **After you load this firmware, the original firmware of the SP-1 cannot come back.**
 
@@ -34,6 +34,25 @@ If your SP-1 already has Stemless and songs, connect it to the page before you l
 
 After the start, the side lights show the battery for one second. The level of each sound is where its fader is, so move the faders up if you hear nothing. If the side lights blink, a sound chip does not answer.
 
+## Bluetooth headphones
+
+Since version 0.13, the sound can go to your Bluetooth headphones, or to a Bluetooth speaker.
+
+1. Put your headphones in pairing mode.
+2. Hold minus and plus together for 1 second, until the four side lights are full. One side light then runs while the SP-1 searches.
+3. The side lights blink when your headphones are connected. The speaker and the headphone jack are then silent.
+
+- Hold minus and plus for 1 second again to turn Bluetooth off or on. The SP-1 knows your headphones now, so it calls them directly. It also calls them when you turn the SP-1 on.
+- To use other headphones, put them in pairing mode, and hold minus and plus for 3 seconds.
+- If your headphones go away, the music stops. The SP-1 then calls them for about half a minute.
+- If the side lights blink very fast, the Bluetooth chip does not answer.
+
+You can do the same on the page if your SP-1 is connected. The page also shows the name of your headphones.
+
+Bluetooth is always a little late, about 0.1 to 0.3 seconds. This is no problem if you listen. If you want to tap a beat, use headphones with a cable.
+
+The SP-1 has a chip of its own for Bluetooth, and Stemless uses the program that is already on this chip. It never changes the memory of the chip.
+
 ## What the controls do
 
 What a control does depends on the button that you hold. If you hold no button, you play. If you hold a track button, you change its sound. If you hold Function, you change the full song.
@@ -43,7 +62,7 @@ What a control does depends on the button that you hold. If you hold no button, 
 | Faders 1 to 4 | They change how loud the four sounds are. | They change the root note, the chord, the rhythm and the tone. | They change the tempo, the swing, the echo and the reverb. |
 | Track buttons | A push turns the sound off or on. If you hold the rocker, a push changes the version of the sound. | | A push gives the button another sound. |
 | Rocker | Two fast pushes give every arpeggio a new order of notes. | It starts an arpeggio that goes up or down. The next push gives you another arpeggio. | It moves all sounds one semitone up or down. |
-| Minus and plus | They change the volume. | They move the sound one octave down or up. | Minus takes back your last change, and plus brings it back. |
+| Minus and plus | They change the volume. Hold both for Bluetooth. | They move the sound one octave down or up. | Minus takes back your last change, and plus brings it back. |
 | Function | A push opens the songs. From there, you can also tap a rhythm, tap drums and record. | It changes between full chords, an arpeggio and random notes. | |
 | Play | It starts and stops the song. | | The four sounds play in turn, or together again. |
 
@@ -95,8 +114,12 @@ While you hold the rocker, the lights of the track buttons are bright if their s
 You can make a beat with your mouth, or sing a melody, and one of the four sounds then plays it.
 
 1. Push the microphone beside the drawn SP-1, and then push the track button of the sound.
-2. If the music plays, it gets silent at the next bar. Then it is your turn. If the music is stopped, you can start when you want.
-3. Push the same button again. The music goes on, and the sound repeats what you did. It is a new version of this sound, so the old one is still there.
+2. If the music plays, you start with the next bar. Use headphones, and the song plays on while you record. Only the sound that you record is silent. If the music is stopped, you can start when you want.
+3. Push the same button again, and the sound repeats what you did. It is a new version of this sound, so the old one is still there.
+
+Without headphones, the microphone hears the song. The page notices this, and then the full song gets silent while you record.
+
+With headphones, the page cannot know exactly how late you hear the song, and Bluetooth headphones are later than others. The page finds the right place from your rhythm. If it is wrong, push the rocker down one time, and your recording comes one step earlier. Push it up, and the recording comes one step later. The page remembers this for the next time.
 
 ![The page on a phone. On the left, somebody records a beat, and the display shows its sound over the beats of the song. On the right, the drums play this beat, and two small lights show that this button has two versions](docs/voice.png)
 
@@ -211,7 +234,8 @@ firmware/build.sh         # needs Zephyr 4.3.1 and its SDK 0.17.4; see the top o
 | Address | Use |
 |---|---|
 | `0x00000` to `0x1FFFF` | The updater of the SP-1. Never written. |
-| `0x20000` to `0xC6FFF` | This firmware (about 180 KB). |
+| `0x20000` to `0xC5FFF` | This firmware (about 190 KB). |
+| `0xC6000` to `0xC6FFF` | Your Bluetooth headphones: their address, their name and their key. |
 | `0xC7000` to `0xF6FFF` | The 16 songs and the last settings, one or two pages for each. Nobody has measured yet if they stay there when you load a new version, so the page keeps a copy. |
 | `0xF7000` to `0xFEFFF` | The songs of the versions before 0.11, and the easy mode. This part stays when you load a new version. |
 | `0xFF000` to `0xFFFFF` | Belongs to the updater. Never written. |

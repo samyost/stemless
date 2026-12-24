@@ -13,7 +13,7 @@
 | Loops and beats from simulated hands with timing errors: is the loop what the person meant? | `python3 hands.py`, `beats.py` | the same |
 | The notes that come, on the display: are they what the synth plays later? | `node ahead.cjs` | `../build.sh` first, node |
 | The first song: the same in the core and on the page, its loudness and its load | `python3 firstsong.py` | the same, and node |
-| The page, with simulated fingers: what the display says and what the controls show | `python3 touch.py`, `undopage.py`, `songpage.py`, `looppage.py`, `drumpage.py`, `easypage.py`, `recpage.py`, `lyricspage.py`, `historypage.py`, `savepage.py`, `placespage.py`, `versionspage.py`, `tall.py` | Playwright with Chromium. `FONT` can be a copy of the font Archivo |
+| The page, with simulated fingers: what the display says and what the controls show | `python3 touch.py`, `undopage.py`, `songpage.py`, `looppage.py`, `drumpage.py`, `easypage.py`, `recpage.py`, `lyricspage.py`, `historypage.py`, `savepage.py`, `placespage.py`, `versionspage.py`, `headphones.py`, `guidepage.py`, `tall.py` | Playwright with Chromium. `FONT` can be a copy of the font Archivo |
 | All sentences of the page: does each one fit on all screens? | `python3 fits.py` (add `quick` for a shorter one, and `show` to print them) | the same |
 | The sections of a song and its short version for karaoke: does each bar go to the right place, and is there a real end? | `node short.cjs` | node |
 | The lyrics: the names in sound files, texts with times, the choice between the answers of LRCLIB, the time of each word | `node lyrics.cjs` | node, ffmpeg |
@@ -23,7 +23,8 @@
 | Its sound against the core in the browser, sample by sample | `python3 device/sim/third.py`, `easysound.py` | the same |
 | The firmware loader of the website, byte by byte against `flash_firmware.py` | `python3 site/flash_test.py` (add `one` for the one-file page) | Playwright, copies of two other projects (see `site/boot.py`) |
 | The website with the simulated SP-1 | `python3 site/live_test.py` (add `one`, or `android` for WebUSB, or `old` with an older firmware file in `OLD_FIRMWARE`, and `OLD_VERSION=0.6` for version 0.6) | Playwright, Renode |
+| The same with the microphone of the page, and with simulated Bluetooth headphones | `python3 site/live_voice.py`, `python3 site/live_blue.py` | the same, and the recordings of `mouth.py` |
 
-`device/sim/sp1.cs`, `usb.cs` and `boot.cs` are the simulated SP-1: the parts of the nRF52840 that the firmware uses, the two sound chips, the buttons and faders with their real voltages, the battery, a computer at the other end of the cable, and what the bootloader leaves behind. They complain when the firmware does something that a real chip does not allow, for example a write outside its own memory, or sleep while a part of the board still has power.
+`device/sim/sp1.cs`, `usb.cs` and `boot.cs` are the simulated SP-1: the parts of the nRF52840 that the firmware uses, the two sound chips, the Bluetooth chip and some headphones near it, the buttons and faders with their real voltages, the battery, a computer at the other end of the cable, and what the bootloader leaves behind. They complain when the firmware does something that a real chip does not allow, for example a write outside its own memory, or sleep while a part of the board still has power.
 
 A simulation is not the real thing. It cannot show how the SP-1 sounds, if a part of the board works in a different way than its documents say, or how long the battery lasts.

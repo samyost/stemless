@@ -93,6 +93,9 @@ static void take(const struct msg *m)
 	case M_VERSION:
 		core_version(m->id, m->value);
 		break;
+	case M_STILL:
+		core_still(m->value);
+		break;
 	case M_EASY:
 		core_easy(m->value != 0, -1);
 		break;
@@ -349,7 +352,8 @@ bool synth_running(void)
 bool synth_post(enum synth_msg type, int id, int value)
 {
 	struct msg m = { .type = (uint8_t)type, .id = (uint8_t)id, .value = (int16_t)value };
-	bool must = type == M_BUTTON || type == M_OBJ || type == M_GET || type == M_PLACE || type == M_CLEAR || type == M_VERSION;
+	bool must = type == M_BUTTON || type == M_OBJ || type == M_GET || type == M_PLACE || type == M_CLEAR || type == M_VERSION ||
+		    type == M_STILL;
 
 	/* A button or a song must never get lost; 64 places are 40 ms of moving all faders */
 	return k_msgq_put(&inbox, &m, must ? K_MSEC(20) : K_NO_WAIT) == 0;

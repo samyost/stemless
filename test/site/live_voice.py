@@ -1,14 +1,14 @@
 """The website and the simulated SP-1: the versions of a sound, and the microphone of the page while a real SP-1 plays. Add `old` with an older firmware in OLD_FIRMWARE.
 It needs the recordings of ../mouth.py in /tmp/mouth. The simulated SP-1 must run as fast as the real one, so do not start other work at the same time"""
-import os, sys; HERE = os.path.dirname(os.path.abspath(__file__)); src = open(HERE + '/live_test.py').read().split('with sync_playwright() as pw:')[0]; exec(compile(src, HERE + '/live_test.py', 'exec')); import numpy as np; from singer import FAKE, rec, alike, in_time
+import os, sys; HERE = os.path.dirname(os.path.abspath(__file__)); src = open(HERE + '/live_test.py').read().split('with sync_playwright() as pw:')[0]; exec(compile(src, HERE + '/live_test.py', 'exec')); import numpy as np; from singer import FAKE, SLOW, rec, alike, in_time; F = float(os.environ.get('SPEED', .5))      # the simulated SP-1 and the microphone of the page run at this part of the usual speed, so that also a slow computer can do it
 clock = [time.time(), d.t]; slow = [0.]
-def sim_read():                              # not faster than a real SP-1
-    d.run(.025); ahead = (d.t - clock[1]) - (time.time() - clock[0])
+def sim_read():                              # not faster than this
+    d.run(.025); ahead = (d.t - clock[1]) / F - (time.time() - clock[0])
     if ahead > 0: time.sleep(min(ahead, .05))
     elif ahead < -.25: slow[0] -= ahead; clock[0], clock[1] = time.time(), d.t
     return None if sim['lost'] else d.cmd('usbd Take').strip()
 with sync_playwright() as pw:
-    b = pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required']); c = b.new_context(viewport=dict(width=1360, height=940)); c.add_init_script(MOCK); c.add_init_script(FAKE); c.add_init_script("addEventListener('DOMContentLoaded',()=>{for(const e of document.querySelectorAll('#vSong .ch'))e.open=true;for(const e of document.querySelectorAll('#guide .ch')){e.removeAttribute('name');e.open=true}})"); p = c.new_page(); errs = []
+    b = pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required']); c = b.new_context(viewport=dict(width=1360, height=940)); c.add_init_script(MOCK); c.add_init_script(SLOW.replace('SPEED', str(F))); c.add_init_script(FAKE); c.add_init_script("addEventListener('DOMContentLoaded',()=>{for(const e of document.querySelectorAll('#vSong .ch'))e.open=true;for(const e of document.querySelectorAll('#guide .ch')){e.removeAttribute('name');e.open=true}})"); p = c.new_page(); errs = []
     p.on('pageerror', lambda e: errs.append(str(e))); p.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'ERR_' not in m.text else None)
     for n, f in (('simOpen', sim_open), ('simWrite', sim_write), ('simRead', sim_read)): p.expose_function(n, f)
     p.goto(URL); p.wait_for_timeout(400); T = lambda q: p.evaluate("q=>{const e=document.querySelector(q);return e?e.innerText.replace(/\\u2060/g,'').replace(/\\s+/g,' ').trim():''}", q); wait = pause; say = lambda: T('#say'); small = lambda: T('#small')

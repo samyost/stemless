@@ -23,6 +23,7 @@ enum synth_msg {
 	M_CLEAR,	/* id: this place gets empty */
 	M_EASY,		/* value: the easy mode, 0 = off, 1 = on */
 	M_VERSION,	/* id: the channel, value: see core_version() */
+	M_STILL,	/* value: one bit for each channel that is silent from the next bar on, while the page records */
 };
 
 struct synth_view {		/* for the lights and the control loop */
@@ -79,7 +80,7 @@ void synth_stats(struct synth_stats *out, bool reset);
 
 /* On: a fast fade to silence, and it returns when it is silent. Off: the sound comes back. */
 void synth_hush(bool on);
-/* On: the music goes on, but without sound, while the page records with its microphone. */
+/* On: the music goes on, but without sound, while the page records with its microphone. For one sound only: M_STILL */
 void synth_quiet(bool on);
 /* Fade out and stop the thread. */
 void synth_stop(void);

@@ -143,4 +143,9 @@ for t in range(6000):
 check(f'6000 rows of wrong numbers: the synth took {took}, and it is still well',took>200)
 # ---------- 8. songs of older versions have no versions, and an older synth can read a new song
 c=new(); play(c,song(name='Old',end=0)); o=get(c); check('a song without versions is as short as before',not [k for k,v in pieces(o) if k in (9,10)]); fresh(c,T1); check('with two versions, it has one more piece for each, and one for the present ones',[k for k,v in pieces(get(c)) if k>7]==[9,10],[k for k,v in pieces(get(c))])
+# while the page records one sound with the microphone, this sound is silent from the next bar on, and the others play the same notes as before
+a=new(); play(a,song(WALK[0],name='A')); a.tap(PLAY); a.run(1.); b=new(); play(b,song(WALK[0],name='A')); b.tap(PLAY); b.run(1.); bar_=240/WALK[1][0]; step0=lambda c: int(c.st()[1])
+a.L.core_still(2); check('not before the next bar',(a.H[1]>=0).any() and int(a.P[1,10])==0); n=0
+while step0(a)!=0 and n<4000: a.run(.002); b.run(.002); n+=1
+a.run(bar_*.97); b.run(bar_*.97); check('one sound is silent for the full bar',not (a.H[1]>=0).any() and (b.H[1]>=0).any(),a.H[1][:,0]); check('the others play the same notes',all((a.H[k]==b.H[k]).all() for k in (0,2,3))); check('its settings do not change',(a.P==b.P).all()); a.L.core_still(0); a.run(bar_*1.1); b.run(bar_*1.1); check('and it comes back',(a.H[1]>=0).any()); a.tap(PLAY); a.L.core_still(8); a.btn(T4,1); a.run(.2); a.btn(T4,0); check('stopped: the person can still play this sound alone',True); a.L.core_still(0)
 print(f'versions: passed {ok} failed {bad}'); sys.exit(bool(bad))

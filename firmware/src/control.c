@@ -9,6 +9,7 @@
 #include <nrf.h>
 
 #include "board_io.h"
+#include "bt.h"
 #include "buttons.h"
 #include "codec.h"
 #include "control.h"
@@ -34,6 +35,12 @@
 #define SCAN_FAIL_MS	1000		/* ... and then restart */
 #define JACK_MS		50
 #define PHONES_VOLUME	9		/* the first volume for headphones, 0..16 */
+#define BT_VOLUME	11		/* and for Bluetooth: they have a volume of their own too */
+#define BT_SHOW_MS	250		/* minus + plus: the side lights start to fill, or to go out ... */
+#define BT_HOLD_MS	1000		/* ... and Bluetooth is on, or off */
+#define BT_NEW_MS	3000		/* still held: it searches for other headphones */
+#define BT_CUE_MS	1200		/* the side lights blink: the headphones are there */
+#define BT_GONE_MS	5000		/* the headphones went away: no sound for this time */
 #define BATT_SHOW_MS	1200		/* the battery on the side lights, after the start */
 /* The battery: raw * 3600 mV / 4095 * 2.005 (divider measured by Wakes) */
 #define BATT_MV(raw)	((uint32_t)(raw) * 7218u / 4095u)
@@ -57,8 +64,11 @@ static uint32_t now, last_scan, last_touch;
 static uint32_t batt_mv;
 static bool rule;
 
+enum { OUT_SPEAKER, OUT_PHONES, OUT_BT };
 static bool phones, phones_known, speaker;
-static uint8_t volume[2] = { 13, PHONES_VOLUME };	/* one for the speaker, one for headphones */
+static uint8_t output;					/* where the sound goes now */
+static uint8_t volume[3] = { 13, PHONES_VOLUME, BT_VOLUME };	/* each output has its own */
+static uint8_t volume_was;				/* before the first of the two volume buttons went down */
 
 void control_post(enum ctrl_cmd type, int arg)
 {
@@ -172,6 +182,8 @@ static void quiet(void)
 	synth_stop();
 	safety_wdt_feed();
 	codec_power_down();
+	bt_save(true);
+	bt_down();
 	safety_wdt_feed();
 	store_last();
 }
@@ -215,6 +227,71 @@ static void buttons_out(uint32_t mask)
 	down = mask;
 }
 
+/* ---------- Bluetooth: minus and plus together, for one second; or for three, to use other headphones ---------- */
+
+static uint32_t bt_since, bt_cue;
+static bool bt_both;
+static uint8_t bt_done;
+
+/* The synth does not see the two buttons then: the volume stays as it was */
+static uint32_t bt_buttons(uint32_t mask)
+{
+	const uint32_t two = BIT_OF(B_VDN) | BIT_OF(B_VUP);
+	struct synth_view v;
+
+	if ((mask & two) && !(down & two) && !bt_both) {
+		synth_view(&v);
+		volume_was = v.volume;
+	}
+	if ((mask & two) == two && !(mask & ~two) && !bt_both) {
+		bt_both = true;
+		bt_done = 0;
+		bt_since = now;
+		synth_post(M_VOLUME, 0, volume_was);
+	}
+	if (bt_both) {
+		last_touch = now;
+		if ((mask & two) != two) {
+			bt_done = 2;				/* one of them is up: no more for this push */
+		} else if (bt_done == 0 && now - bt_since >= BT_HOLD_MS) {
+			bt_done = 1;
+			bt_switch(bt_view() == BT_OFF || bt_view() == BT_DEAD ? BT_GO_ON : BT_GO_OFF);
+		} else if (bt_done == 1 && now - bt_since >= BT_NEW_MS) {
+			bt_done = 2;
+			bt_switch(BT_GO_NEW);
+		}
+		bt_both = (mask & two) != 0;		/* until both are up again */
+		mask &= ~two;
+	}
+	return mask;
+}
+
+/* On the side lights, l[4] (next to Function) to l[7] */
+static void bt_lights(uint8_t l[LEDS_COUNT], bool playing)
+{
+	enum bt_view b = bt_view();
+	uint32_t t = now - bt_since;
+
+	if (bt_both && !bt_done && t >= BT_SHOW_MS) {
+		uint32_t part = MIN((t - BT_SHOW_MS) * 100u / (BT_HOLD_MS - BT_SHOW_MS), 100u);
+
+		leds_side_bar(l, b == BT_OFF || b == BT_DEAD ? part : 100u - part, 255);
+	} else if (b == BT_DEAD) {
+		leds_side_bar(l, 100, now & 128 ? 200 : 0);
+	} else if (b == BT_ON && now - bt_cue < BT_CUE_MS) {
+		leds_side_bar(l, 100, (now - bt_cue) % 400 < 200 ? 255 : 0);
+	} else if ((b == BT_SEARCHING || b == BT_JOINING) && (bt_asked() || !playing)) {
+		if (b == BT_SEARCHING) {		/* one light runs */
+			memset(l + 4, 0, 4);
+			l[4 + now / 110 % 4] = 255;
+		} else {				/* the headphones do not answer yet: all four, slowly */
+			uint32_t w = now % 1000;
+
+			leds_side_bar(l, 100, (uint8_t)((w < 500 ? w : 1000 - w) * 180u / 500u));
+		}
+	}
+}
+
 static void read_inputs(void)
 {
 	int err = inputs_scan(&raw);
@@ -246,6 +323,8 @@ static void read_inputs(void)
 		fn_wait = raw.fn || (mask & BIT_OF(B_FUNC)) != 0;
 		mask &= ~BIT_OF(B_FUNC);
 	}
+
+	mask = bt_buttons(mask);
 
 	/* A button lowers the supply of the faders. The reader knows by how much */
 	for (int i = 0; i < 4; i++) {
@@ -352,26 +431,22 @@ static bool gestures(uint8_t l[LEDS_COUNT])
 
 /* ---------- headphones and speaker ---------- */
 
+/* Bluetooth headphones first, then the jack, then the speaker */
 static void outputs(void)
 {
-	static uint32_t next, retry;
-	static bool seen;
+	static uint32_t next, retry, lost;
+	static bool seen, quiet_jack, gone;
 	static uint8_t same;
 	struct synth_view v;
-	bool p, want;
+	bool p, want, bt = bt_view() == BT_ON;
+	uint8_t to;
 
 	if ((int32_t)(now - next) >= 0) {
 		next = now + JACK_MS;
 		if (codec_headphones_read(&p) == 0) {
 			same = p == seen ? MIN(same + 1, 3) : 1;
 			seen = p;
-			if (same >= 3 && (p != phones || !phones_known)) {
-				/* Each output has its own volume */
-				synth_view(&v);
-				if (phones_known) {
-					volume[phones] = v.volume;
-					synth_post(M_VOLUME, 0, volume[p]);
-				}
+			if (same >= 3) {
 				phones = p;
 				phones_known = true;
 			}
@@ -380,8 +455,41 @@ static void outputs(void)
 		}
 	}
 
+	to = bt ? OUT_BT : phones ? OUT_PHONES : OUT_SPEAKER;
+	if (to != output && (bt || output == OUT_BT || phones_known)) {
+		/* Each output has its own volume */
+		synth_view(&v);
+		volume[output] = v.volume;
+		synth_post(M_VOLUME, 0, volume[to]);
+		if (to == OUT_BT) {
+			bt_cue = now;
+		}
+		output = to;
+	}
+	if (bt_lost()) {
+		/* The headphones went away. Do not play on through the speaker: stop, as a phone does.
+		 * The speaker waits until the echo is over, or until Play
+		 */
+		lost = now;
+		gone = true;
+		synth_view(&v);
+		if (v.playing) {
+			synth_post(M_BUTTON, B_PLAY, 1);
+			synth_post(M_BUTTON, B_PLAY, 0);
+		}
+	}
+	if (gone) {
+		synth_view(&v);
+		gone = now - lost < 100 || (!v.playing && now - lost < BT_GONE_MS);
+	}
+	bt = bt || gone;
+	if (bt != quiet_jack) {
+		quiet_jack = bt;
+		codec_headphones_mute(bt);
+	}
+
 	/* Off until the jack is known. Without the headphone chip: speaker only */
-	want = phones_known ? !phones : !codec_jack_usable();
+	want = !bt && (phones_known ? !phones : !codec_jack_usable());
 	if (want != speaker && (int32_t)(now - retry) >= 0) {
 		if (codec_speaker_enable(want)) {
 			speaker = want;
@@ -407,6 +515,7 @@ static void jack_at_start(void)
 	if (reads) {
 		phones = 2 * yes >= reads;	/* in doubt: headphones, so the speaker stays off */
 		phones_known = true;
+		output = phones ? OUT_PHONES : OUT_SPEAKER;
 	}
 }
 
@@ -451,6 +560,7 @@ FUNC_NORETURN void control_run(void)
 	k_msleep(10);
 	codec_headphones_mute(false);
 	store_start();
+	bt_start();
 	safety_wdt_feed();
 
 	k_timer_init(&tick, NULL, NULL);
@@ -464,6 +574,7 @@ FUNC_NORETURN void control_run(void)
 		now = k_uptime_get_32();
 
 		read_inputs();
+		bt_step(now);
 		outputs();
 
 		if (++n % 4 == 0) {			/* 125 times each second */
@@ -475,8 +586,10 @@ FUNC_NORETURN void control_run(void)
 			if (err) {
 				/* A sound chip does not answer: the side lights blink */
 				leds_side_bar(l, 100, now & 256 ? 160 : 0);
-			} else if (now - started < BATT_SHOW_MS && !v.playing) {
+			} else if (now - started < BATT_SHOW_MS && !v.playing && !bt_both) {
 				leds_side_bar(l, MAX(batt_percent(batt_mv), 12u), 200);
+			} else {
+				bt_lights(l, v.playing != 0);
 			}
 			(void)gestures(l);
 			leds_set(l);
@@ -492,7 +605,7 @@ FUNC_NORETURN void control_run(void)
 			memcpy(i.pos, pos, sizeof(i.pos));
 			i.flags = (board_usb_power() ? LINK_POWER : 0) | (board_charging() ? LINK_CHARGING : 0) |
 				  (phones ? LINK_PHONES : 0) | (speaker ? LINK_SPEAKER : 0) |
-				  (err ? 0 : LINK_SOUND) | (rule ? LINK_RULE : 0);
+				  (err ? 0 : LINK_SOUND) | (rule ? LINK_RULE : 0) | (output == OUT_BT ? LINK_BT : 0);
 			link_update(&i);
 		}
 

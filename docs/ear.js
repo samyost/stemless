@@ -1,6 +1,7 @@
 /* The microphone of one sound: a beat from mouth sounds, or a melody from a voice. The page asks for only one of them, so this is much smaller and faster than the part that listens to a full recording.
    Ear.beat(x, rate, how) and Ear.tune(x, rate, how) take the sound as numbers from -1 to 1.
-   how: bpm = the tempo of the song, or 0 if the recording can choose it; at = where the bar of the song starts in the recording, in seconds, or null if the music was silent before; end = when the person pushed Stop */
+   how: bpm = the tempo of the song, or 0 if the recording can choose it; at = where the bar of the song starts in the recording, in seconds, or null if the music was silent before; end = when the person pushed Stop;
+   more = [[seconds, cost], ...]: with headphones, nobody knows how late the person hears the song. These are the possible delays after "at", and the rhythm of the recording shows which one is right */
 const Ear = (() => {
   /* ---------- the spectrum ---------- */
   const plan = {};
@@ -103,6 +104,7 @@ const Ear = (() => {
     }
     return out;
   }
+  const ways = (t, how, o) => how.at === null || !how.more ? follow(t, how, o) : how.more.map(([d, c]) => { const w = follow(t, { ...how, at: how.at + d }, o)[0]; return w && { ...w, cost: w.cost + c, more: d }; }).filter(Boolean).sort((a, b) => a.cost - b.cost);
   /* the best straight line through the places: the mean tempo, and where place 0 is */
   function line(t, at) { let n = 0, a = 0, b = 0, c = 0, d = 0; at.forEach((u, i) => { if (u === null) return; n++; a += u; b += t[i]; c += u * u; d += u * t[i]; }); const q = n * c - a * a, P = q > 0 ? (n * d - a * b) / q : 0; return { P, zero: (b - P * a) / n }; }
   const LIKE = [[.8, .1, .1], [.25, .05, .7], [.3, .1, .6], [.2, .1, .7], [.12, .75, .13], [.2, .1, .7], [.35, .1, .55], [.25, .12, .63], [.55, .15, .3], [.2, .08, .72], [.35, .1, .55], [.2, .1, .7], [.12, .75, .13], [.2, .1, .7], [.3, .15, .55], [.2, .2, .6]];   /* how often most beats have a kick, a snare or a hat at each step */
@@ -117,7 +119,7 @@ const Ear = (() => {
     const s = starts(x, rate, .062), l = sounds(s); if (l.length < 2) return null;
     const loud = part(sorted(l.map(o => o.loud)), .8), keep = tails(l.filter(o => o.loud > loud - 24 && (!how.end || o.t < how.end + .02))); if (keep.length < 2) return null;
     const g = groups(keep), t = keep.map(o => o.t); let f = null, shift = 0, least = 1e9, name = null;
-    for (const w of [0, 1].flatMap(swing => follow(t, how, { only16: false, dev: .021, turn: .3, swing }))) for (let k = 0; k < (how.at === null ? 4 : 1); k++) {   /* which tempo is it, and which beat is the first one of the bar? The kinds of the drums say it: most people have the snare on the second and the fourth beat */
+    for (const w of [0, 1].flatMap(swing => ways(t, how, { only16: false, dev: .021, turn: .3, swing }))) for (let k = 0; k < (how.at === null ? 4 : 1); k++) {   /* which tempo is it, and which beat is the first one of the bar? The kinds of the drums say it: most people have the snare on the second and the fourth beat */
       const z = naming(g, i => w.at[i] === null ? -1 : Math.round((w.at[i] + k * 24) / 6) & 15, LIKE), v = w.cost + (k ? 3.5 : 0) - z.v + (how.at === null ? odd(Math.min(...w.at.filter(u => u !== null)) + k * 24, Math.max(...w.at) + k * 24) : 0); if (v < least) { least = v; f = w; shift = k * 24; name = z.k; }
     }
     if (!f) return null; const kind = []; g.forEach((q, j) => { for (const i of q.of) kind[i] = name[j]; });
@@ -127,7 +129,7 @@ const Ear = (() => {
     function add(w, less, i) { const d = kind[i], key = w + ',' + d; if (less && [...hits.values()].some(h => h.w === w)) return; hits.set(key, { w, d }); }
     const list = [...hits.values()]; if (L > n) for (let b = n; b < L; b++) for (const h of [...list]) if ((h.w / 96 | 0) === (b - L / 2 >= 0 ? b - L / 2 : b % n) && b - L / 2 < n) list.push({ ...h, w: h.w % 96 + b * 96 });   /* the bars that are missing are the same as the ones before them */
     for (const h of early) if (h.w >= 0 && !list.some(q => q.w === h.w && q.d === h.d)) list.push(h);   /* a sound right before the first bar belongs to the end of the loop */
-    return { bpm: 60 / (P * 24), bars: L, late: base / 96, hits: list.sort((a, b) => a.w - b.w), times: t.map((v, i) => ({ t: v, u: at[i], kind: kind[i] })), cost: least / t.length };
+    return { bpm: 60 / (P * 24), bars: L, late: base / 96, hits: list.sort((a, b) => a.w - b.w), times: t.map((v, i) => ({ t: v, u: at[i], kind: kind[i] })), cost: least / t.length, more: f.more || 0 };
   }
 
   /* ---------- the notes of a voice ---------- */
@@ -227,14 +229,14 @@ const Ear = (() => {
 
   function tune(x, rate, how) {
     const { list, off } = how.heard ? { list: how.heard, off: how.off || 0 } : notes(down(x, rate), x, rate), l = list.filter(o => !how.end || o.t < how.end - .02); if (!l.length) return null;
-    const best = ways => { if (how.at !== null || !ways.length) return ways[0]; const size = l.at(-1).end - l.at(-1).t, cost = w => w.cost + odd(w.first, Math.max(...w.at) + Math.min(48, size / w.P)); return ways.reduce((a, b) => cost(b) < cost(a) ? b : a); };
-    const t = l.map(o => o.t), one = l.length < 2, quick = 60 / (how.bpm || 104) / 24, f = one ? { at: [how.at === null ? 0 : Math.max(0, Math.round((t[0] - how.at) / quick / 6) * 6)], P: quick } : best(follow(t, how, { only16: true, dev: SET.dev, turn: SET.turn, empty: SET.empty, gain: SET.gain })); if (!f) return null;
+    const best = l_ => { if (how.at !== null || !l_.length) return l_[0]; const size = l.at(-1).end - l.at(-1).t, cost = w => w.cost + odd(w.first, Math.max(...w.at) + Math.min(48, size / w.P)); return l_.reduce((a, b) => cost(b) < cost(a) ? b : a); };
+    const t = l.map(o => o.t), one = l.length < 2, quick = 60 / (how.bpm || 104) / 24, f = one ? { at: [how.at === null ? 0 : Math.max(0, Math.round((t[0] - how.at) / quick / 6) * 6)], P: quick } : best(ways(t, how, { only16: true, dev: SET.dev, turn: SET.turn, empty: SET.empty, gain: SET.gain })); if (!f) return null;
     const used = l.filter((o, i) => f.at[i] !== null), at = f.at.filter(u => u !== null), m = one ? { P: f.P, zero: t[0] } : line(used.map(o => o.t), at), P = m.P > 0 ? m.P : f.P;
     const end = i => { const u = at[i] + (used[i].end - used[i].t) / P; return Math.max(at[i] + 6, i + 1 < at.length && u > at[i + 1] - 7 ? at[i + 1] : Math.min(i + 1 < at.length ? at[i + 1] : 1e9, Math.round(u / 6) * 6)); };
     const late = Math.max(0, Math.floor(Math.min(...at) / 96)) * 16, all = used.map((o, i) => ({ s: at[i] / 6 - late, e: end(i) / 6 - late, p: o.p })), { L, n } = bars(Math.max(6, ...all.map(o => o.s * 6)), 0), g = []; for (const o of all) if (o.s < n * 16) g.push(o.s < 0 ? { ...o, s: o.s + L * 16, e: Math.min(L * 16, o.e + L * 16) } : { ...o, e: Math.min(o.e, L * 16) });
     const key = how.fits ? intoKey(g, how.fits.map((_, i, a) => a[(i + late) % a.length]), false, off) : intoKey(g, ownKey(g), true, off); g.forEach((o, i) => { o.n = key.out[i]; });
     if (L > n) for (let b = n; b < L; b++) { const from = b - L / 2 >= 0 ? b - L / 2 : b % n; for (const o of [...g]) if ((o.s >> 4) === from && o.s < n * 16) g.push({ ...o, s: o.s + 16 * (b - from), e: Math.min(L * 16, o.e + 16 * (b - from)) }); }
-    return { bpm: 60 / (P * 24), bars: L, late: late / 16, notes: g.sort((a, b) => a.s - b.s), moved: key.d, off, times: t, heard: l };
+    return { bpm: 60 / (P * 24), bars: L, late: late / 16, notes: g.sort((a, b) => a.s - b.s), moved: key.d, off, times: t, heard: l, more: f.more || 0 };
   }
 
   /* ---------- a new version of one sound of a song: piece 9 of the song's numbers, see core.c ----------
@@ -275,15 +277,17 @@ const Ear = (() => {
       e = [...at].map(([k, m]) => [((k >> 2) + from) % (16 * L), 64 | (k & 3) << 4 | m]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([s, q]) => s << 9 | 2 << 7 | q); len[2] = 16 * L; r.bars = L; if (!drum) { P.splice(0, 12, 0, 4, 7, OWN, 500, DRUMS, 0, 1, 0, 0, 0, 0); own = null; } P[3] = OWN;
     }
     P[10] = P[11] = 0; const mine = own ? [own[0] + 1, ...own.slice(1), ...Array(22).fill(0)].slice(0, 22) : [], u = q => q & 65535;
-    return { o: [9, 17 + e.length + mine.length, c | 15 << 4 | 8 << 8 | (own ? 1 << 12 : 0) | (how.over ? 1 << 14 : 0), ...P.map(u), u(v.s?.[c] ?? 1), u(v.r?.[c] ?? 0), len[0] | len[1] << 8, len[2] | len[3] << 8, ...e, ...mine.map(u), ...how.bpm ? [] : [8, 2, 48, Math.round(Math.max(60, Math.min(180, r.bpm)))]], what, bars: r.bars, bpm: r.bpm };
+    return { o: [9, 17 + e.length + mine.length, c | 15 << 4 | 8 << 8 | (own ? 1 << 12 : 0) | (how.over ? 1 << 14 : 0), ...P.map(u), u(v.s?.[c] ?? 1), u(v.r?.[c] ?? 0), len[0] | len[1] << 8, len[2] | len[3] << 8, ...e, ...mine.map(u), ...how.bpm ? [] : [8, 2, 48, Math.round(Math.max(60, Math.min(180, r.bpm)))]], what, bars: r.bars, bpm: r.bpm, more: r.more || 0 };
   }
 
   /* ---------- how late does the microphone hear the music? ----------
-     If the sound comes from a speaker, the microphone hears it too. was: what the synth played, up to the bar line; x: the recording; at: where this bar line would be in it without a delay, in seconds. Returns the delay t, and ok if the page can use it: with headphones, the music is not in the recording */
+     If the sound comes from a speaker, the microphone hears it too. was: what the synth played, up to some moment; x: the recording; at: where this moment would be in it without a delay, in seconds. Returns the delay t, ok if the page can use it, and how loud the music is in the recording: with headphones, it is not there */
   function lag(was, x, rate, at) {
     const q = 4, r = rate / q, few = (a, from, n) => { const o = new Float64Array(n); for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < q; k++) s += a[from + i * q + k] || 0; o[i] = s / q; } return o; }, m = Math.floor(was.length / q), far = Math.floor(.5 * r), a = few(was, 0, m), b = few(x, Math.round(at * rate) - m * q, m + far); let N = 1024; while (N < m + far + m) N *= 2;
-    const A = new Float64Array(N), Ai = new Float64Array(N), B = new Float64Array(N), Bi = new Float64Array(N); A.set(a); B.set(b); fft(A, Ai); fft(B, Bi); for (let k = 0; k < N; k++) { const f = Math.min(k, N - k) * r / N, re = B[k] * A[k] + Bi[k] * Ai[k], im = Bi[k] * A[k] - B[k] * Ai[k], w = f > 250 && f < 5000 ? 1 / (Math.hypot(re, im) + 1e-12) : 0; A[k] = re * w; Ai[k] = -im * w; } fft(A, Ai);   /* only the phases: then the peak is narrow */
-    let top = 0, k_ = 0, all = 0; for (let k = 0; k < far; k++) { all += A[k] * A[k]; if (A[k] > top) { top = A[k]; k_ = k; } } let next = 0; for (let k = 0; k < far; k++) if (Math.abs(k - k_) > .012 * r) next = Math.max(next, A[k]); const sure = top / Math.sqrt(all / far + 1e-30), two = next / (top + 1e-30); return { t: k_ / r, sure, next: two, ok: sure > 10.5 && two < .75 };   /* music repeats itself, so a second peak that is nearly as high makes the first one doubtful */
+    const A = new Float64Array(N), Ai = new Float64Array(N), B = new Float64Array(N), Bi = new Float64Array(N); A.set(a); B.set(b); fft(A, Ai); fft(B, Bi); const S = [A, Ai, B, Bi].map(q => q.slice(0, N / 2)); for (let k = 0; k < N; k++) { const f = Math.min(k, N - k) * r / N, re = B[k] * A[k] + Bi[k] * Ai[k], im = Bi[k] * A[k] - B[k] * Ai[k], w = f > 250 && f < 5000 ? 1 / (Math.hypot(re, im) + 1e-12) : 0; A[k] = re * w; Ai[k] = -im * w; } fft(A, Ai);   /* only the phases: then the peak is narrow */
+    let top = 0, k_ = 0, all = 0; for (let k = 0; k < far; k++) { all += A[k] * A[k]; if (A[k] > top) { top = A[k]; k_ = k; } } let next = 0; for (let k = 0; k < far; k++) if (Math.abs(k - k_) > .012 * r) next = Math.max(next, A[k]); const sure = top / Math.sqrt(all / far + 1e-30), two = next / (top + 1e-30); let e = 0;
+    for (let f = 250; f < 5000; f *= 1.45) { let re = 0, im = 0, p = 0; for (let k = Math.ceil(f * N / r), z = Math.min(N / 2, f * 1.45 * N / r); k < z; k++) { const [ar, ai, br, bi] = [S[0][k], S[1][k], S[2][k], S[3][k]], w = 2 * Math.PI * k * k_ / N, c = Math.cos(w), s = Math.sin(w), x_ = br * ar + bi * ai, y_ = bi * ar - br * ai; re += x_ * c - y_ * s; im += x_ * s + y_ * c; p += ar * ar + ai * ai; } e += (re * re + im * im) / (p + 1e-30); }   /* what of the recording has the same phases as the music, in each band */
+    return { t: k_ / r, sure, next: two, ok: sure > 10.5 && two < .75, loud: Math.sqrt(2 * e / N / m) };   /* music repeats itself, so a second peak that is nearly as high makes the first one doubtful */
   }
   return { make, harmony, lag, sings, beat, tune, starts, sounds, groups, notes, follow, pitch, down, sight, hear, SET };
 })();

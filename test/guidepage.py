@@ -5,7 +5,7 @@ KEYS = {'fn': 'function', 'play': 'play', '-': 'minus', '+': 'plus'}
 with sync_playwright() as pw:
     for w, h, dark in ((390, 744, False), (320, 568, True), (1280, 800, False)):
         v = Look(pw, w, h, dark=dark, mobile=w < 900, real=True); at = f"{w}x{h}"; v.guide(); ch = v.p.locator('#guide .ch'); n = ch.count(); push = lambda q: q.tap() if v.mobile else q.click(); is_open = lambda: v.p.evaluate("()=>[...document.querySelectorAll('#guide .ch')].map((e,i)=>e.open?i:-1).filter(i=>i>=0)")
-        check(at + ": all chapters are closed at first", is_open() == [] and n == 10, is_open(), n)
+        check(at + ": all chapters are closed at first", is_open() == [] and n == 11, is_open(), n)
         for k in range(n):
             push(ch.nth(k).locator('summary')); v.wait(60); check(f"{at}: chapter {k + 1} opens, and the others are closed", is_open() == [k], is_open())
             wide = v.p.evaluate("k=>{const g=document.querySelector('#guide'),W=g.getBoundingClientRect().right;return [...document.querySelectorAll('#guide .ch')[k].querySelectorAll('*')].filter(e=>!e.closest('svg')&&(e.getBoundingClientRect().right>W+.5||e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline'&&!e.matches('select,input')&&e.clientWidth)).map(e=>e.tagName+' '+e.textContent.slice(0,40))}", k); check(f"{at}: chapter {k + 1} fits", not wide, wide[:4])

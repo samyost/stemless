@@ -146,6 +146,7 @@ class Player {
     }
     else if (type === 'A' && f.length === 3) { this.waits[f[1]]?.(f[2]); delete this.waits[f[1]]; }
     else if (type === 'E' && f.length === 9) { s[165] = v.getInt32(1, true); s[166] = v.getInt32(5, true); }   /* the easy mode */
+    else if (type === 'Z' && f.length === 23) { const n = f.subarray(3), z = n.indexOf(0); this.bt = { is: f[1], known: !!f[2], name: new TextDecoder().decode(z < 0 ? n : n.subarray(0, z)).trim() || 'your headphones' }; this.blue?.(); }   /* Bluetooth, since version 0.13 */
     else if (type === 'T') this.text.push(new TextDecoder().decode(f.subarray(1)));
     else if (type === 'S' && (f.length === 53 || f.length === 56 || f.length === 65 || f.length === 69) && this.set) {   /* before version 0.10, there were no long songs, before 0.11 only four songs, and before 0.12 only one version of each sound */
       for (let i = 0; i < 13; i++) s[i] = v.getInt8(2 + i);
@@ -238,6 +239,11 @@ const box = document.createElement('section'); box.id = 'sp1'; box.innerHTML = `
   <p id="uDid" role="status"></p>
   <input type="file" id="uBack" accept=".json,application/json" hidden>
 </details>
+<details id="uBlue" hidden><summary>bluetooth headphones</summary>
+  <p id="uEar" role="status"></p>
+  <button type="button" class="do" data-u="ear"></button>
+  <button type="button" class="do less" data-u="other">search for other headphones</button>
+</details>
 <details id="uHelp" hidden><summary>help</summary>
   <p>no sound? move the four faders up.</p>
   <p>for all other faults, copy the fault text into <a href="https://github.com/samyost/stemless/issues" style="color:inherit">a report on github</a>.</p>
@@ -266,24 +272,31 @@ async function connect(link, quiet) {
   const me = new Player(link);
   try {
     await me.start(); sp1 = me; const info = { rule: r => me.send('r', [r]), play: q => { now(me, q); return tooOld(me, q) && OLDER; }, easy: on => before(me, 8) ? OLDER : void me.send('e', [on]), places: me.places, songs: () => me.songs, ready: () => me.ready, save: (n, q) => give(me, n, q),
-      old: before(me, 12) ? OLDER : null, add: o => me.row(255, o), ver: (c, what) => before(me, 12) ? OLDER : void me.send('v', [c, what]), hush: on => before(me, 12) ? OLDER : void me.send('q', [on]), async clear(n) { const done = new Promise(ok => { me.waits['c' + n] = ok; setTimeout(() => ok(0), 5000); }); await me.send('c', [n]); return await done ? '' : 'the SP-1 did not clear this place. try again.'; } };
+      old: before(me, 12) ? OLDER : null, add: o => me.row(255, o), ver: (c, what) => before(me, 12) ? OLDER : void me.send('v', [c, what]), hush: v => before(me, 12) ? OLDER : void me.send('q', [before(me, 13) && v ? 1 : v]), near: () => !before(me, 13) && !!(me.now?.flags & 132), far: () => !!(me.now?.flags & 128),   /* near: only this person hears the SP-1, in headphones. far: they are Bluetooth headphones */
+      async clear(n) { const done = new Promise(ok => { me.waits['c' + n] = ok; setTimeout(() => ok(0), 5000); }); await me.send('c', [n]); return await done ? '' : 'the SP-1 did not clear this place. try again.'; } };
     page.begin(info);
     me.changed = () => { songsShown(); page.slots(); }; me.state = (s, mask, pos, m) => {
       page.show(s, mask, pos, m); const n = me.now; mv = mv ? mv + (n.mv - mv) * .05 : n.mv;
       if (performance.now() - told > 1000) { told = performance.now(); page.ruleShown(n.flags >> 5 & 1); put('uState', state(n)); put('uNow', `its battery is ${battery(mv)}% full, and its processor is ${n.load}% busy.`); $('uNow').hidden = false; }
     };
     link.lost = () => over('the connection to the SP-1 ended. the page makes its own sound again.');
-    songsShown(); for (const i of ['uSongs', 'uHelp']) $(i).hidden = false; $('uLoad').hidden = true; $('uGo').textContent = 'disconnect my SP-1'; await me.send('h');
+    me.blue = blue; blue(); songsShown(); for (const i of ['uSongs', 'uHelp']) $(i).hidden = false; $('uLoad').hidden = true; $('uGo').textContent = 'disconnect my SP-1'; await me.send('h');
     if ($('close').offsetParent) $('close').click();   /* on a phone, the guide is over the display */
   } catch (e) { await link.close(); put('uState', quiet ? NOT : why(e, 'live')); }
   busy = false; $('uGo').disabled = false;
 }
 function state(n) {
   const v = sp1.name.split(' ')[1]?.replace(',', '') || '?';
-  return `your SP-1 is connected. it has version ${v}.` + (n.flags & 16 ? '' : ' a sound chip in it does not answer. copy the fault text below.') + (n.flags & 64 ? ' its processor is at its limit, so some chords have fewer notes.' : '') + (v !== FW.version ? ` this page has version ${FW.version}. to load it, restart the SP-1 in its updater.` : '') + (n.flags & 4 ? ' the sound comes from the headphones.' : '');
+  return `your SP-1 is connected. it has version ${v}.` + (n.flags & 16 ? '' : ' a sound chip in it does not answer. copy the fault text below.') + (n.flags & 64 ? ' its processor is at its limit, so some chords have fewer notes.' : '') + (v !== FW.version ? ` this page has version ${FW.version}. to load it, restart the SP-1 in its updater.` : '') + (n.flags & 128 ? ` the sound goes to ${sp1.bt?.name || 'your headphones'} over bluetooth.` : n.flags & 4 ? ' the sound comes from the headphones.' : '');
+}
+/* the same as minus + plus on the SP-1. is: 0 = off, 1 = it calls the headphones, 2 = it searches, 3 = they play, 4 = the chip does not answer */
+function blue() {
+  const b = sp1?.bt; $('uBlue').hidden = !b; if (!b) return; const [go, other] = $('uBlue').querySelectorAll('button');
+  put('uEar', [b.known ? `it knows ${b.name}.` : 'put your headphones in pairing mode, and then push the button. on the SP-1, you can also hold \u2212 and + for 1 second.', b.known ? `the SP-1 calls ${b.name}.` : 'the SP-1 starts bluetooth.', 'the SP-1 searches. are your headphones in pairing mode?', `the sound goes to ${b.name}. it is a little late.`, 'the bluetooth chip does not answer. copy the fault text below.'][b.is] || '');
+  go.textContent = b.is === 3 ? 'disconnect' : b.is === 1 || b.is === 2 ? 'stop' : b.known ? 'connect' : 'search'; other.hidden = !b.known || b.is === 2;
 }
 async function over(text) {
-  if (!sp1) return; const l = sp1.link; sp1 = null; mv = 0; ask(null); page.end(); $('uNow').hidden = true; for (const i of ['uSongs', 'uHelp']) { $(i).hidden = true; $(i).open = false; } $('uLoad').hidden = false; $('uGo').textContent = 'connect my SP-1'; put('uState', text); await l.close();
+  if (!sp1) return; const l = sp1.link; sp1 = null; mv = 0; ask(null); page.end(); $('uNow').hidden = true; for (const i of ['uSongs', 'uBlue', 'uHelp']) { $(i).hidden = true; $(i).open = false; } $('uLoad').hidden = false; $('uGo').textContent = 'connect my SP-1'; put('uState', text); await l.close();
 }
 function why(e, what) {
   if (e.name === 'NotFoundError') return what === 'live' ? 'you did not choose an SP-1. if the list was empty, turn the SP-1 on and make sure that it has stemless.' : 'you did not choose an SP-1. if the list was empty, do steps 1 and 2 again.';
@@ -349,6 +362,7 @@ const DO = {
   },
   open() { $('uBack').click(); },
   yes() { const q = sure; ask(null); q?.(); }, no() { ask(null); put('uDid', ''); },
+  ear() { return sp1.send('b', [sp1.bt.is === 0 || sp1.bt.is === 4 ? 1 : 0]); }, other() { return sp1.send('b', [2]); },
   async fault() {
     sp1.text = []; await sp1.send('d'); await sleep(400); const t = [`Stemless, fault text`, sp1.name, ...sp1.text, `page ${FW.version}, ${navigator.userAgent}`].join('\n');
     try { await navigator.clipboard.writeText(t); put('uTold', 'ready. paste it into your report.'); }

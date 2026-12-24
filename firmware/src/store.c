@@ -2,10 +2,15 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include <string.h>
+
 #include <zephyr/drivers/flash.h>
 #include <zephyr/kernel.h>
 #include <zephyr/storage/flash_map.h>
 
+#include <zephyr/sys/crc.h>
+
+#include "bt.h"
 #include "core.h"
 #include "safety.h"
 #include "store.h"
@@ -15,10 +20,13 @@
 #define PAGES	56			/* 48 for the songs, and the eight of the versions before 0.11 */
 #define BASE	FIXED_PARTITION_OFFSET(songs_partition)
 
+#define BT_AT	FIXED_PARTITION_OFFSET(bt_partition)
+
 /* Never near the program or the bootloader */
 BUILD_ASSERT(BASE == 0xc7000 && FIXED_PARTITION_SIZE(songs_partition) == PAGES * PAGE);
+BUILD_ASSERT(BT_AT == BASE - PAGE && FIXED_PARTITION_SIZE(bt_partition) == PAGE);
 BUILD_ASSERT(FIXED_PARTITION_OFFSET(slot0_partition) == 0x20000 &&
-	     FIXED_PARTITION_OFFSET(slot0_partition) + FIXED_PARTITION_SIZE(slot0_partition) <= BASE);
+	     FIXED_PARTITION_OFFSET(slot0_partition) + FIXED_PARTITION_SIZE(slot0_partition) <= BT_AT);
 
 static const struct device *const flash = DEVICE_DT_GET(DT_CHOSEN(zephyr_flash_controller));
 static K_MUTEX_DEFINE(lock);
@@ -55,6 +63,97 @@ void chip_wipe(int page)
 	}
 }
 
+/* ---------- the Bluetooth headphones ----------
+ * One page: a sign, the length of the key and a check number, the address, the
+ * name, the key; and then one word each time they are switched on (1) or off (0). The sign
+ * is written last, so a power cut leaves "no headphones", never half a key.
+ */
+#define BT_SIGN		0x31484c53u
+#define BT_WORDS	(9 + BT_KEYS / 4)
+#define BT_LOG_END	(PAGE / 4)
+
+static uint32_t bt_check(const uint32_t *w)
+{
+	return crc16_ccitt(0x5354, (const uint8_t *)(w + 2), 28 + BT_KEYS);
+}
+
+static int bt_log(const uint32_t *w)	/* the first free place for "on" or "off" */
+{
+	int i = BT_WORDS;
+
+	while (i < BT_LOG_END && w[i] != UINT32_MAX) {
+		i++;
+	}
+	return i;
+}
+
+void store_bt_read(struct bt_saved *b)
+{
+	const uint32_t *w = (const uint32_t *)BT_AT;
+	int i;
+
+	memset(b, 0, sizeof(*b));
+	if (w[0] != BT_SIGN || (w[1] & 0xffff) > BT_KEYS || w[1] >> 16 != bt_check(w)) {
+		return;
+	}
+	i = bt_log(w);
+	b->known = 1;
+	b->on = i == BT_WORDS || w[i - 1] != 0;
+	b->nkeys = (uint16_t)w[1];
+	memcpy(b->who, w + 2, sizeof(b->who));
+	memcpy(b->name, w + 4, sizeof(b->name));
+	memcpy(b->keys, w + 9, BT_KEYS);
+}
+
+static uint32_t bt_page[BT_WORDS];
+static bool bt_page_on;
+
+static void bt_new_page(void)
+{
+	synth_hush(true);		/* see chip_wipe() */
+	(void)flash_erase(flash, BT_AT, PAGE);
+	k_msleep(5);
+	synth_hush(false);
+	(void)flash_write(flash, BT_AT + 4, bt_page + 1, sizeof(bt_page) - 4);
+	(void)flash_write(flash, BT_AT, bt_page, 4);
+}
+
+void store_bt_take(const struct bt_saved *b)
+{
+	memset(bt_page, 0, sizeof(bt_page));
+	memcpy(bt_page + 2, b->who, sizeof(b->who));
+	memcpy(bt_page + 4, b->name, sizeof(b->name));
+	memcpy(bt_page + 9, b->keys, MIN(b->nkeys, BT_KEYS));
+	bt_page[0] = BT_SIGN;
+	bt_page[1] = b->nkeys | bt_check(bt_page) << 16;
+	bt_page_on = b->on;
+}
+
+void store_bt_write(void)
+{
+	bt_new_page();
+	if (!bt_page_on) {
+		store_bt_switch(false);
+	}
+}
+
+void store_bt_switch(bool on)
+{
+	const uint32_t *w = (const uint32_t *)BT_AT;
+	int i = bt_log(w);
+	uint32_t v = on;
+
+	if (w[0] != BT_SIGN) {
+		return;
+	}
+	if (i == BT_LOG_END) {			/* 951 times on or off: a new page */
+		memcpy(bt_page, w, sizeof(bt_page));
+		bt_new_page();
+		i = BT_WORDS;
+	}
+	(void)flash_write(flash, BT_AT + 4 * i, &v, 4);
+}
+
 static void store_thread(void *a, void *b, void *c)
 {
 	ARG_UNUSED(a);
@@ -63,7 +162,8 @@ static void store_thread(void *a, void *b, void *c)
 
 	for (;;) {
 		k_msleep(40);
-		k_mutex_lock(&lock, K_FOREVER);
+		k_mutex_lock(&lock, K_FOREVER);		/* store_last() waits for all of this */
+		bt_save(false);
 		core_work();
 		if (atomic_get(&put_place) != NOTHING) {
 			int k = (int)atomic_get(&put_place);

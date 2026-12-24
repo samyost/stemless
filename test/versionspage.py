@@ -7,7 +7,7 @@ with sync_playwright() as pw:
     def dots(): return v.p.evaluate("()=>[...document.querySelectorAll('.ver')].map(e=>e.hidden?'':[...e.querySelectorAll('i')].map(i=>i.className==='is'?'x':i.className==='to'?'>':'-').join(''))")
     def sing(kind, k, c, over=0, stop=True):  # over: he goes on for so many ms after the end. Returns what the sentence said while he did it
         t, b = rec(kind, k); v.p.evaluate("([b,r,at])=>singNow(b,r,at)", [b, t['rate'], t['at'] or 0]); a = v.say(), v.small(); v.wait(1000 * (t['end'] - (t['at'] or 0)) + over - 60)
-        if stop: v.tap(c); v.wait(1300)
+        if stop: v.tap(c); v.wait(200); v.p.wait_for_function("()=>!stemless.hum.on", timeout=9000); v.wait(500)
         return a
     # the button, and how to go back
     check("the microphone is there", v.p.locator('#hum').is_visible() and label() == 'Record one sound with the microphone' and v.p.evaluate("()=>{const a=document.querySelector('#hum').getBoundingClientRect(),b=document.querySelector('#body').getBoundingClientRect();return a.left>=0&&a.right<=b.left+.5&&a.width>=34&&a.bottom<=b.bottom}"), label())
@@ -16,7 +16,7 @@ with sync_playwright() as pw:
     mic(); v.tap(PLAY); v.wait(500); check("Play still works while the page asks", hum() == 'pick' and v.icon() == 'stop', hum(), v.icon())
     # a beat while the music plays: the bass becomes drums, as version 2
     v.tap(0); v.wait(120); check("wait for the bar", hum() in ('wait', 'ask') and v.say() in ('The next bar is yours.', 'Get ready to start.') and v.looks() == ['held', 'gone', 'gone', 'gone'] and v.tone() == 0, hum(), v.say(), v.looks(), v.tone()); a = sing('mouth', 3, 0)
-    check("what he can do", a[0] in ('Now sing your bass line.', 'The next bar is yours.'), a); check("the drums play it", v.say() == 'The drums play your beat.' and v.names()[0] == 'Drums' and v.small() == 'This is version 2 of 2. Hold (the rocker up) and push Drums for the next one.', v.say(), v.names(), v.small()); check("two lights over the first fader", dots() == ['-x', '', '', ''], dots())
+    check("what he can do", a[0] in ('Now sing your bass line.', 'The next bar is yours.'), a); check("the drums play it", v.say() == 'The drums play your beat.' and v.names()[0] == 'Drums' and v.small() == 'Is it late? Push (the rocker down). Is it early? Push (the rocker up).', v.say(), v.names(), v.small()); check("two lights over the first fader", dots() == ['-x', '', '', ''], dots())
     st = v.state(); v.wait(1100); st = v.state(); check("the page keeps both versions", len(st['v']) == 1 and st['u'][0] == 1 and st['p'][5] == 8 and st['p'][3] == 12, len(st.get('v') or []), st.get('u'), st['p'][:12]); check("the microphone is closed", v.p.evaluate("()=>fake.d.stream.getTracks().every(t=>t.readyState==='ended')") and v.p.evaluate("()=>wanted.audio.echoCancellation===false"))
     # change with the rocker and the button, with the lights, and in the guide
     v.down(UP); v.wait(450); check("the rocker shows the versions", v.names() == ['2 of 2', '1 of 1', '1 of 1', '1 of 1'], v.names()); v.tap(0); v.wait(120); check("the next bar", v.say() == 'The next bar starts version 1.' and v.small() == 'The drums have 2 versions.' and dots()[0] == '>x', v.say(), v.small(), dots()); v.wait(2300); check("and then it plays", v.say() == 'The bass plays version 1 of 2.' and dots()[0] == 'x-' and v.names()[0] == '1 of 2', v.say(), dots(), v.names()); v.up(UP); v.wait(200); check("the names come back", v.names()[0] == 'Bass', v.names())

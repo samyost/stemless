@@ -348,7 +348,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
   </details>
   <details class="ch" name="guide"><summary>record</summary>
     <ul class="how">
-      <li data-p="p1:mic p2:2"><h3>your voice</h3><p>push the microphone, and then a track button. sing, or make a beat with your mouth. push the track button again at the end.</p></li>
+      <li data-p="p1:mic p2:2"><h3>your voice</h3><p>push the microphone, and then a track button. sing, or make a beat with your mouth. push the button again at the end. with headphones, the song plays on.</p></li>
       <li data-p="pp:2 m:3"><h3>a loop</h3><p>push a track button two times, and keep it down. move a fader. let go, and the sound repeats it.</p></li>
       <li data-p="h:2 m:3"><h3>end a loop</h3><p>hold the track button, and move the same fader.</p></li>
       <li data-p="p1:fn p2:dn m:3"><h3>a loop with both hands</h3><p>push {fn}, and then the rocker down. move a fader. push {play}, and the sound that you touched last repeats it.</p></li>
@@ -388,6 +388,16 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <li data-p="h:fn h:play"><h3>a band plays for you</h3><p>push easy mode at the top. on an SP-1, hold {fn} and {play} for 3 seconds. your own song stays as it is.</p></li>
     </ul>
   </details>
+  <details class="ch" name="guide"><summary>bluetooth headphones</summary>
+    <p class="lead">this works on an SP-1 with version 0.13 or later.</p>
+    <ul class="how">
+      <li data-p="h:- h:+ l:4"><h3>connect</h3><p>put your headphones in pairing mode. hold {-} and {+} until the side lights are full.</p></li>
+      <li data-p="l:1"><h3>wait</h3><p>one side light runs while it searches. all four blink when it is connected.</p></li>
+      <li data-p="h:- h:+ l:0"><h3>off and on</h3><p>hold {-} and {+} for 1 second. it knows your headphones now.</p></li>
+      <li data-p="h:- h:+"><h3>other headphones</h3><p>hold {-} and {+} for 3 seconds.</p></li>
+      <li><h3>a little late</h3><p>to tap a beat, use a cable.</p></li>
+    </ul>
+  </details>
   <details class="ch" name="guide"><summary>settings</summary>
     <ul class="how">
       <li class="own" data-p="h:2 s:2"><h3>one hand</h3><p id="how">slide your finger up on a button, and it stays down. push it again to let it go.</p><p><button type="button" class="act" id="lock" aria-pressed="false">all buttons stay down</button></p></li>
@@ -400,11 +410,11 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
     <ul class="how">
       <li><h3>no sound?</h3><p>turn off the silent mode of your phone, and move the faders up.</p></li>
       <li><h3>no bass?</h3><p>use headphones. the speaker of a phone cannot play low notes.</p></li>
-      <li><h3>late sound?</h3><p>do not use bluetooth. <span id="lag"></span></p></li>
+      <li><h3>late sound?</h3><p>bluetooth is always late. use a cable. <span id="lag"></span></p></li>
       <li data-p="h:fn"><h3>on and off</h3><p>hold {fn} for 1 second to turn an SP-1 on. hold it for 3 seconds to turn it off.</p></li>
     </ul>
   </details>
-  <p class="fine_">this is test version 17 of stemless, a private project. teenage engineering did not make it. some goofball did. the <a href="https://github.com/samyost/stemless" style="color:inherit">source code</a> is open, and it uses <a href="https://github.com/samyost/stemless/blob/main/NOTICE.md" style="color:inherit">the work of others</a>.</p>
+  <p class="fine_">this is test version 18 of stemless, a private project. teenage engineering did not make it. some goofball did. the <a href="https://github.com/samyost/stemless" style="color:inherit">source code</a> is open, and it uses <a href="https://github.com/samyost/stemless/blob/main/NOTICE.md" style="color:inherit">the work of others</a>.</p>
 </aside>
 </div>
 
@@ -541,12 +551,12 @@ async function sound() {
     if (!ctx.audioWorklet) throw new Error('no worklet');
     await worklet(ctx);
     node = new AudioWorkletNode(ctx, 'stemless', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
-    node.port.onmessage = e => { if (e.data.turn) return humTurn(e.data.turn); if (live) return; take(e.data, e.data.t); if (e.data.songs) saveSongs(e.data.songs); if (e.data.e) opt.keep = e.data.e; };
+    node.port.onmessage = e => { if (e.data.turn || e.data.heard) return humNews(e.data); if (live) return; take(e.data, e.data.t); if (e.data.songs) saveSongs(e.data.songs); if (e.data.e) opt.keep = e.data.e; };
     send = e => node.port.postMessage(e);
   } catch (e) {                              /* an older way, on the page itself */
     const c = wrapCore((await WebAssembly.instantiate(wasm, {})).instance.exports, ctx.sampleRate), h = new Hush(); node = ctx.createScriptProcessor(512, 0, 2);
-    node.onaudioprocess = v => { for (let i = 0; i < 4; i++) { c.render(128); const w = h.run(c, 128, v.playbackTime + i * 128 / ctx.sampleRate, ctx.sampleRate); if (w) humTurn(w); c.L.copyWithin(512 + 128 * i, 0, 128); c.R.copyWithin(512 + 128 * i, 0, 128); } c.L.copyWithin(0, 512, 1024); c.R.copyWithin(0, 512, 1024); v.outputBuffer.getChannelData(0).set(c.L.subarray(0, 512)); v.outputBuffer.getChannelData(1).set(c.R.subarray(0, 512)); const d = c.post(); if (live) return; take(d, ctx.currentTime); if (d.songs) saveSongs(d.songs); if (d.e) opt.keep = d.e; };
-    send = m => m[0] === 'hush' ? h.ask(m[1], ctx.currentTime) : c.on(m);
+    node.onaudioprocess = v => { for (let i = 0; i < 4; i++) { c.render(128); const w = h.run(c, 128, v.playbackTime + i * 128 / ctx.sampleRate, ctx.sampleRate); if (w) humNews(w); c.L.copyWithin(512 + 128 * i, 0, 128); c.R.copyWithin(512 + 128 * i, 0, 128); } c.L.copyWithin(0, 512, 1024); c.R.copyWithin(0, 512, 1024); v.outputBuffer.getChannelData(0).set(c.L.subarray(0, 512)); v.outputBuffer.getChannelData(1).set(c.R.subarray(0, 512)); const d = c.post(); if (live) return; take(d, ctx.currentTime); if (d.songs) saveSongs(d.songs); if (d.e) opt.keep = d.e; };
+    send = m => m[0] === 'hush' ? h.ask(m[1], ctx.currentTime, m[2], c) : c.on(m);
   }
   send(['load', loadOf(patch, phys)]); send(['songs', songs.map(asRow)]); send(['catch', opt.rule]); if (opt.easy || opt.keep) send(['easy', opt.easy ? 1 : 0, opt.keep]); queue.forEach(send); queue = []; node.connect(ctx.destination);
 }
@@ -558,11 +568,11 @@ const down = {}, latched = {}, pushed = {}, slid = {};   /* the buttons that are
 const canSlide = b => last && down[b] && !latched[b] && (easyOn() ? b === FUNC : (b < 4 || b === FUNC) && !last[143] && !(last[144] & 15));
 const easyOn = () => last ? last[165] & 15 : 0;   /* 1 = the band: the buttons are the four players; 2 = you play one of them */
 let usedFn = false;                          /* Function was used while it was locked */
-function press(b) { if (live) return hands(); if (down[b]) return; down[b] = 1; for (const k in pushed) if (+k !== b) delete pushed[k]; if (b !== FUNC && latched[FUNC]) usedFn = true; if ((b === 6 || b === 7) && !easyOn() && down[FUNC] && !(down[0] || down[1] || down[2] || down[3])) step(b); cls(keys[b], 'down', true); went(b); tell(['b', b, 1]); sound(); }
-function lift(b) { if (!down[b]) return; delete down[b]; delete latched[b]; delete slid[b]; cls(keys[b], 'down', false); tell(['b', b, 0]); }
+function press(b) { if (live) return hands(); if (down[b]) return; down[b] = 1; for (const k in pushed) if (+k !== b) delete pushed[k]; if (b !== FUNC && latched[FUNC]) usedFn = true; if ((b === 6 || b === 7) && !easyOn() && down[FUNC] && !(down[0] || down[1] || down[2] || down[3])) step(b); cls(keys[b], 'down', true); went(b); tell(['b', b, 1]); sound(); if ((b === 6 || b === 7) && down[13 - b] && Object.keys(down).length === 2 && !easyOn()) note('On a real SP-1, this', 'connects headphones', 'Hold both for one second, and it searches', 'for Bluetooth headphones.'); }
+function lift(b) { if (short?.b === b) { const d = b === 8 ? -1 : 1; shortEnd(); if (nudges()) nudge(d); return; } if (!down[b]) return; delete down[b]; delete latched[b]; delete slid[b]; cls(keys[b], 'down', false); tell(['b', b, 0]); }
 function liftAll() { for (const b in down) lift(+b); }
 function hit(b) {                            /* with Lock hold, a track button or Function stays down */
-  if (hum.on && humPush(b)) return; if (live) return hands();
+  if (hum.on && humPush(b) || nudged(b)) return; if (live) return hands();
   if (latched[b] && slid[b]) return lift(b);   /* it stayed down after a slide up: this push releases it */
   const from = b < 4 ? Object.keys(slid).find(k => k < 4) : undefined; if (from !== undefined) { lift(+from); press(b); latched[b] = slid[b] = 1; return; }   /* another one: now this one stays down */
   const quick = last && (last[143] || last[144] || easyOn());   /* in the songs, while you tap a rhythm, and in the easy mode, a push is only a push */
@@ -598,7 +608,7 @@ const KEY = { 1: 0, 2: 1, 3: 2, 4: 3, ' ': 4, f: 5, '-': 6, _: 6, '=': 7, '+': 7
 addEventListener('keydown', e => {
   const b = KEY[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (b === undefined || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target !== body && !dev.contains(e.target)) return;
-  e.preventDefault(); if (hum.on && humPush(b)) return; typed[e.code] = b; press(b);
+  e.preventDefault(); if (hum.on && humPush(b)) return; typed[e.code] = b; if (!nudged(b)) press(b);
 });
 addEventListener('keyup', e => { const b = typed[e.code]; if (b !== undefined) { delete typed[e.code]; lift(b); } });
 addEventListener('blur', () => { for (const b in down) if (!latched[b]) lift(+b); });
@@ -657,6 +667,8 @@ function view(s) {
     v.vers = true; const lean = leans(), which = verOf(s, n.c & 3), t = sounds(n.c & 3); if (lean) v.names = [0, 1, 2, 3].map(c => { const q = verOf(s, c); return `${q.next} of ${q.n}`; });
     if (NEWS.includes(n.k)) v.focus = v.hue = n.c & 3;
     if (is('version')) which.next !== which.now ? put('The next bar starts', `version ${which.next}`, `${t.The} ${t.have} ${which.n} versions.`) : put(`${t.The} ${t.play}`, `version ${which.now} of ${which.n}`, ...lean ? [] : help('version', [`Hold {up} and push {${(n.c & 3) + 1}} for the next one.`]));
+    else if (is('moved')) { v.focus = v.hue = n.c; put(`${t.The} ${t.play}`, n.x < 0 ? 'one step earlier' : 'one step later', 'Is it still late? Push {dn}.', 'Is it early? Push {up}.'); }
+    else if (is('vnew') && n.x && nudges()) put(`${t.The} ${t.play}`, `your ${n.x}`, 'Is it late? Push {dn}.', 'Is it early? Push {up}.');
     else if (is('vnew') && n.x) put(`${t.The} ${t.play}`, `your ${n.x}`, ...which.n > 1 ? [`This is version ${which.now} of ${which.n}.`, lean ? '' : `Hold {up} and push {${(n.c & 3) + 1}} for the next one.`] : play ? [`Hold {h${(n.c & 3) + 1}} to change ${t.it}.`] : ['Push {play} to hear it.']);
     else if (is('vnew')) put(`${t.The} ${t.have}`, `${which.n} versions now`, 'The new one is a copy.', 'Change it, and the other one stays as it is.');
     else if (is('voff')) put(`${t.The} ${t.have}`, which.n > 1 ? `${which.n} versions now` : 'one version now', 'To bring the other one back,', 'hold {hfn} and push {-}.');
@@ -727,7 +739,7 @@ function volume(put, v, n, what) { put('The volume is', v ? `${v} of 16` : 'zero
 /* the versions of each sound, see core_version() in core.c. now, next and n: the number of this version, of the one for the next bar, and how many there are */
 const verOf = (s, c) => { const x = s[171] >> 8 * c & 255, l = [0, 1, 2, 3].filter(k => x >> 4 + k & 1); return { now: l.indexOf(x & 3) + 1 || 1, next: l.indexOf(x >> 2 & 3) + 1 || 1, n: l.length || 1, l }; };
 const setVer = (c, what) => { if (live) { const t = live.ver?.(c, what); if (t) note(...t); } else tell(['ver', c, what]); };
-const NEWS = ['version', 'vnew', 'voff', 'vno'], leans = () => [8, 9].find(b => keys[b]._down && !keys[FUNC]._down && tick - (downAt[b] || 0) > 320);   /* the rocker stays down: now the track buttons change the versions */
+const NEWS = ['version', 'vnew', 'voff', 'vno', 'moved'], leans = () => [8, 9].find(b => keys[b]._down && !keys[FUNC]._down && tick - (downAt[b] || 0) > 320);   /* the rocker stays down: now the track buttons change the versions */
 const loopLen = (s, c, l, p = patch.p) => l === T_RHY && snd(p, c) === DRUMS && p[c * 12 + RHY] < 12 ? 0 : s[159 + c] >>> 8 * l & 255,   /* a tapped beat waits while a ready beat plays */
   longest = (s, c) => Math.max(...[0, 1, 2, 3].map(l => loopLen(s, c, l)));
 const bars = n => n < 8 ? 'one beat' : n < 16 ? 'half a bar' : n < 32 ? '1 bar' : `${n / 16} bars`, nearest = d => [4, 8, 16, 32, 48, 64, 80, 96, 112, 128].reduce((a, k) => Math.abs(d - k) < Math.abs(d - a) ? k : a);
@@ -947,7 +959,7 @@ function lookTips() {                        /* for each picture: is the tip don
 const tips = () => tipNow && tipNow[1](), help = (k, own) => (opt.told[k] || 0) < 4 ? own : tips() || own;   /* after three times he knows it, and the next tip has the place */
 
 /* ---------- what has just happened. It comes from the synth and not from the finger, so it is the same for a real SP-1. What a loop does is not news ---------- */
-let lastPatch = '', tick = 0, loaded = -1e9, said = null, prev = null, shuf = -1e9, undone = -1e9, looped = -1e9, once = -1e9, rock = -1e9, fnAt = 0, fnUsed = false, kinds = ['', '', '', ''], asked = null, seen = 0, muted = -1;
+let lastPatch = '', tick = 0, loaded = -1e9, said = null, prev = null, shuf = -1e9, undone = -1e9, looped = -1e9, once = -1e9, rock = -1e9, rockAt = 8, fnAt = 0, fnUsed = false, kinds = ['', '', '', ''], asked = null, seen = 0, muted = -1;
 const base = [0, 0, 0, 0], downAt = {}, taps = [];
 function went(b) { b = +b; taps.push(b); downAt[b] = performance.now(); if (b === FUNC) { fnAt = downAt[b]; fnUsed = false; } else fnUsed = true; }   /* a button went down, here or on the real SP-1. A fast push can be over before the next picture */
 const happen = (k, c = 0, x) => { if (said?.k !== k || said.c !== c) opt.told[k] = (opt.told[k] || 0) + 1; said = { k, c, x }; lastSay = tick; };
@@ -992,14 +1004,14 @@ function news(s) {
   if (asked && s[13] !== asked.n) { const d = diff(asked, { ...patch, s }); if (d.length) { happen(asked.w, 0, d); if (asked.w === 'undo') undone = tick; asked = null; return; } }
   if (s[149] !== seen) {                     /* what the synth reports: saved, a new song, a song for the next bar, an empty place, a loop */
     seen = s[149]; const n = seen & 15, e = seen >> 4 & 15; if (e === 1) savedAt = tick; if (e === 6 || e === 7) looped = tick;
-    const w = [, 'saved', 'open', 'next', 'empty', 'failed', L === 5 ? '' : 'looped', 'full', 'cleared', 'bank', 'over', 'version', 'vnew', 'voff', 'vno'][e]; if (w) { muted = -1; const own = w === 'vnew' && hum.sent?.c === (n & 3) ? hum.sent.what : undefined; if (w === 'vnew') hum.sent = null; return happen(w, n, own); } return;
+    const w = [, 'saved', 'open', 'next', 'empty', 'failed', L === 5 ? '' : 'looped', 'full', 'cleared', 'bank', 'over', 'version', 'vnew', 'voff', 'vno'][e]; if (w) { muted = -1; if (w === 'vnew' && hum.done?.c === (n & 3) && tick - (hum.moved || -1e9) < 1500) return; const own = w === 'vnew' && hum.sent?.c === (n & 3) ? hum.sent.what : undefined; if (w === 'vnew') hum.sent = null; return happen(w, n, own); } return;
   }
   if (L === 0) {
     if (NEWS.includes(said?.k) && edge.some(b => b === 8 || b === 9)) said = null;
     if (s[0] !== a[0]) s[0] ? said = null : happen('stop');
-    const rocks = edge.filter(b => b > 7).length; if (rocks) { const two = rocks > 1 || tick - once < 460;   /* both can come in one picture */ rock = tick; once = two ? -1e9 : tick; if (two && s[145] >> 8) said = null; else if (two && !kinds.some(Boolean)) happen('one'); }
-    if (other && tick - rock < 500 && !(s[145] >> 8)) { shuf = tick; once = -1e9; happen('shuffle'); } else if (once > 0 && tick - once > 520) { once = -1e9; if (!keys[8]._down && !keys[9]._down) happen('one'); }   /* one push of the rocker does nothing: say so */
-    const v = one(c => moved[c]); if (muted >= 0) { happen('mute', muted); muted = -1; } if (v >= 0) happen('level', v); if (G(5)) happen('vol');
+    const rocks = edge.filter(b => b > 7).length; if (rocks) { const two = rocks > 1 || tick - once < 460; rockAt = edge.find(b => b > 7);   /* both can come in one picture */ rock = tick; once = two ? -1e9 : tick; if (two && s[145] >> 8) said = null; else if (two && !kinds.some(Boolean)) happen('one'); }
+    if (other && tick - rock < 500 && !(s[145] >> 8)) { shuf = tick; once = -1e9; happen('shuffle'); } else if (once > 0 && tick - once > 520) { once = -1e9; if (!keys[8]._down && !keys[9]._down) live && nudges() ? nudge(rockAt === 8 ? -1 : 1) : happen('one'); }   /* one push of the rocker does nothing: say so */
+    const v = one(c => moved[c]); if (muted >= 0) { happen('mute', muted); muted = -1; } if (v >= 0) happen('level', v); if (G(5) && !(down[6] && down[7])) happen('vol');
   } else if (L === 1) {
     const free = k => !loopLen(s, c, LANE[k]);
     if (dr) { if (changed(c, ROOT)) happen('tune', c); if ((P(s, c, CH) / 3 | 0) !== (P(a, c, CH) / 3 | 0)) happen('kit', c); if (changed(c, RHY)) happen('beat', c); if (changed(c, TONE) && free(TONE)) happen('tone', c); }
@@ -1015,7 +1027,7 @@ let heard, stamp = 0, late = 0, shown = 0, easyT = -1e9;   /* shown: the page lo
 function loop(now) {
   requestAnimationFrame(loop); tick = now;
   if (last) {
-    const t = ctx && !live ? ctx.currentTime - Math.min(.4, ctx.outputLatency || ctx.baseLatency || 0) : 1e9;
+    const t = live?.far?.() ? now / 1000 - .2 : ctx && !live ? ctx.currentTime - Math.min(.4, ctx.outputLatency || ctx.baseLatency || 0) : 1e9;   /* Bluetooth headphones of a real SP-1 are later than the SP-1 */
     while (frames.length && frames[0].t <= t) heard = frames.shift().s;
     const easy = easyOn(); if (!easy !== !shown) { shown = easy; if (easy && opt.blind) { opt.blind = false; options(); } body.classList.toggle('easy', !!easy); put($('easy'), easy ? 'leave easy mode' : 'easy mode'); mark_ = null; lastPatch = ''; sketch = null; size(); }
     if (send && !live && tick - easyT > 500) opt.easy = easy ? 1 : 0;   /* Function and Play for 3 s change the mode too */
@@ -1049,34 +1061,35 @@ async function giveSound(c, q) {             /* the music goes on with the new s
   const o = Sounds.pieces(c, q, patch); if (o) live ? live.add(o) : tell(['add', o]);
 }
 /* ---------- the microphone of one sound. The person makes a beat with his mouth, or he sings, and ear.js makes a new version of this sound from it.
-   If the music plays, it goes on without sound from the next bar, so the recording has the time and the bars of the song. If it is stopped, the person makes his own time ---------- */
+   If the music plays, the recording starts with a bar, and it has the time and the bars of the song. With headphones the song plays on, and only this sound is silent. Without them the microphone hears the song, so all of it gets silent.
+   If the music is stopped, the person makes his own time ---------- */
 const MIC = '<svg class="mic" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.2v6.2" stroke-width="5.4"/><path d="M4.6 9.4a5.4 5.4 0 0 0 10.8 0M10 14.9v2.9"/></svg>', NOMIC = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>';
 const hum = { on: '', c: -1, id: 0, got: false, sent: null };   /* on: 'pick' = choose a sound, 'ask' = the browser asks for the microphone, 'wait' = until the next bar, 'rec', 'think'. got: he has done this before; sent: what the last recording was, for the sentence */
-const LONGEST = 8;                           /* bars */
+const LONGEST = 8, LEAK = .0025;             /* bars; if the music is louder than this in the microphone, it gets silent */
 function humFace() { cls(body, 'hum', !!hum.on); const e = $('hum'); e.innerHTML = hum.on ? NOMIC : MIC; e.setAttribute('aria-label', hum.on ? 'Stop without a recording' : 'Record one sound with the microphone'); }
 humFace();
 const needEar = async () => { if (!window.Ear) await new Promise((ok, no) => { const s = $('ear'), e = document.createElement('script'); if (s) { e.textContent = s.textContent; document.head.append(e); return ok(); } e.src = 'ear.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); }); };
 const session = type => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} };   /* an iPhone needs this for the microphone */
 function humOff() {                          /* the end, or the person does not want it any more */
-  const h = hum; if (!h.on) return; h.id++; if (h.hushed) { h.hushed = false; live ? live.hush?.(0) : send?.(['hush', 0]); } h.from?.getTracks().forEach(t => t.stop()); for (const e of h.graph || []) try { e.disconnect(); } catch (x) {} if (h.own) h.own.close().catch(() => {}); if (h.from) session('playback');
+  const h = hum; if (!h.on) return; h.id++; if (h.hushed) { h.hushed = false; live ? live.hush?.(0) : send?.(['hush', 0, 0]); } h.from?.getTracks().forEach(t => t.stop()); for (const e of h.graph || []) try { e.disconnect(); } catch (x) {} if (h.own) h.own.close().catch(() => {}); if (h.from) session('playback');
   Object.assign(h, { on: '', c: -1, from: null, graph: null, own: null, parts: null, turn: null }); humFace();
 }
 $('hum').onclick = async e => {
   if (e.detail) $('hum').blur(); if (hum.on) return humOff(); if (easyOn()) return; const old = live?.old; if (old) return note(...old);
   if (!navigator.mediaDevices?.getUserMedia || document.featurePolicy?.allowsFeature?.('microphone') === false) return window.claude?.use ? note('Here, the page cannot use', 'the microphone', 'The website of Stemless can do this.') : note('This browser cannot use', 'the microphone', 'Open this page in another browser.');
-  if (mic) return; liftAll(); quietOld(); sound(); said = null; hum.on = 'pick'; hum.c = -1; hum.look = []; humFace(); needEar().catch(() => {});
+  if (mic) return; liftAll(); quietOld(); sound(); said = null; hum.done = null; hum.on = 'pick'; hum.c = -1; hum.look = []; humFace(); needEar().catch(() => {});
 };
 function humPush(b) {                        /* a button of the drawn SP-1 while the microphone is open. false = the button does what it always does */
   if (hum.on === 'pick') { if (b < 4) humGo(b); else if (b === PLAY || b === 6 || b === 7) return !!live; else humOff(); } else if (hum.on === 'rec' && b < 4) humEnd(); return true;
 }
 async function humGo(c) {
-  const h = hum, id = ++h.id; Object.assign(h, { c, on: 'ask', at: tick, look: [], parts: [], gap: [], turn: null, bar: 0, t0: null, start: 0, end: 0 }); const gone = () => id !== h.id;
+  const h = hum, id = ++h.id; Object.assign(h, { c, on: 'ask', at: tick, look: [], parts: [], gap: [], turn: null, bar: 0, t0: null, start: 0, end: 0, heard: null, song: undefined, done: null }); const gone = () => id !== h.id;
   try {
     session('play-and-record'); const from = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); if (gone()) { from.getTracks().forEach(t => t.stop()); if (!h.from) session('playback'); return; } h.from = from;
     if (!live && ctx?.state === 'running') try { await humWire(ctx); } catch (e) { h.graph = null; } if (gone()) return;
     if (!h.graph) { const AC = window.AudioContext || window.webkitAudioContext; h.own = new AC(); await h.own.resume(); await humWire(h.own); }   /* a real SP-1 makes the sound, or this browser wants another rate for the microphone */
   } catch (e) { if (gone()) return; humOff(); session('playback'); return e.name === 'NotFoundError' ? note('The browser finds', 'no microphone') : note('The browser does not allow', 'the microphone', 'You can change this in the settings', 'of the browser for this page.'); }
-  if (gone()) return; if (!last?.[0]) return humStart(null); h.on = 'wait'; h.at = tick; if (live) { h.steps = []; h.old = last[1]; } else { h.hushed = true; send(['hush', 1]); }
+  if (gone()) return; if (!last?.[0]) return humStart(null); h.on = 'wait'; h.at = tick; if (live) { h.steps = []; h.old = last[1]; h.song = !!live.near?.(); if (h.song) { h.hushed = true; live.hush(2 + c); } } else { h.hushed = true; send(['hush', 1, c]); }
 }
 async function humWire(a) {                  /* the microphone goes to the page, in pieces of 1024 numbers with their time */
   const h = hum, src = a.createMediaStreamSource(h.from), none = a.createGain(); none.gain.value = 0; none.connect(a.destination); let e; const take_ = (t, x) => {
@@ -1087,38 +1100,66 @@ async function humWire(a) {                  /* the microphone goes to the page,
   src.connect(e); e.connect(none); h.graph = [src, e, none]; h.a = a;
 }
 function humStart(turn) { const h = hum; h.on = 'rec'; h.at = tick; h.turn = turn; h.bar = turn ? turn.bar : null; h.start = turn ? turn.t : h.a.currentTime; }
-function humTurn(turn) {                     /* the synth is silent now. The microphone can have a clock of its own */
-  if (hum.on !== 'wait') return; if (turn.t > 0 && hum.a !== ctx) { const l = [...hum.gap, hum.a.currentTime - ctx.currentTime].sort((a, b) => a - b); turn.t += l[l.length >> 1]; turn.was = null; } humStart(turn.t < 0 ? null : turn);
+const clocks = () => { if (hum.a === ctx) return 0; const l = [...hum.gap, hum.a.currentTime - ctx.currentTime].sort((a, b) => a - b); return l[l.length >> 1]; };   /* the microphone can have a clock of its own */
+const joined = l => { const o = new Float32Array(l.reduce((n, x) => n + x.length, 0)); let n = 0; for (const x of l) { o.set(x, n); n += x.length; } return o; };
+function humNews({ heard, turn }) {
+  if (hum.on !== 'wait') return; if (heard) return humHeard(heard); if (turn.t < 0) return humStart(null); turn.t += clocks(); humStart(turn);
+}
+async function humHeard({ t, was }) {        /* does the microphone hear the music? This also shows how late it is */
+  const h = hum, id = h.id, gone = () => id !== h.id || h.on !== 'wait'; let q = null;
+  try {
+    await Promise.all([needEar(), new Promise(r => setTimeout(r, 110))]); if (gone()) return; const rate = h.a.sampleRate, k = ctx.sampleRate / rate, n = Math.floor(was.length / k);
+    q = Ear.lag(k === 1 ? was : Float32Array.from({ length: n }, (_, i) => { const p = was.length - (n - i) * k, j = Math.floor(p); return was[j] + (p - j) * ((was[j + 1] || 0) - was[j]); }), joined(h.parts), rate, t + clocks() - h.t0);
+  } catch (e) {}
+  if (gone()) return; h.heard = q?.ok ? q : null; h.song = !(q?.ok && q.loud > LEAK); send(['hush', h.song ? 3 : 2, h.c]);
 }
 function humLive(s) {                        /* a real SP-1: it says each step a little late, and not always equally late. So the page takes the earliest ones of the last steps, and from them it knows when the next bar starts */
   const h = hum, d = 15 / s[72], now_ = h.a.currentTime; if (!s[0]) return humStart(null); if (s[1] === h.old) return; h.n = (h.n || 0) + (s[1] - h.old + 16 & 15); h.old = s[1]; h.steps.push([h.n, now_, s[1]]); if (s[1] || h.steps.length < 9) return;
-  const zero = Math.min(...h.steps.filter(q => !(q[2] & 1)).slice(-12).map(q => q[1] - q[0] * d)); h.hushed = true; live.hush(1); humStart({ t: zero + h.n * d, bar: s[167] >> 4 & 7 }); h.n = 0;
+  const zero = Math.min(...h.steps.filter(q => !(q[2] & 1)).slice(-12).map(q => q[1] - q[0] * d)); if (!h.song) { h.hushed = true; live.hush(1); } humStart({ t: zero + h.n * d, bar: s[167] >> 4 & 7 }); h.n = 0;
 }
 async function humEnd() {
   const h = hum, id = h.id, a = h.a, end = a.currentTime, turn = h.turn, c = h.c, gone = () => id !== h.id; if (end - h.start < .5) return; h.on = 'think'; h.at = tick; await new Promise(r => setTimeout(r, 70)); if (gone()) return; h.from.getTracks().forEach(t => t.stop());
-  const rate = a.sampleRate, all = new Float32Array(h.parts.reduce((n, x) => n + x.length, 0)); let n = 0; for (const x of h.parts) { all.set(x, n); n += x.length; } const top = h.look.reduce((p, v) => Math.max(p, v), 0); let r = null, bad = '';
+  const rate = a.sampleRate, all = joined(h.parts), top = h.look.reduce((p, v) => Math.max(p, v), 0); let r = null, bad = '', wait_ = 0, open_;
   try {
     await needEar(); await new Promise(r => setTimeout(r, 30)); if (gone()) return;
-    let cut, at = null; if (turn) { const from = turn.t - h.t0, q = turn.was ? Ear.lag(turn.was, all, rate, from) : null, late = q?.ok ? q.t : (live ? .012 : ctx.outputLatency || ctx.baseLatency || .02) + .03; at = from + late; cut = at - (q?.ok ? .03 : .1); h.late = [late, q?.ok, q?.sure]; } else cut = h.start - h.t0 + .12;
+    let cut, at = null; if (turn) { [wait_, open_] = lateness(); at = turn.t - h.t0 + wait_; cut = at - (open_ ? .1 : .03); } else cut = h.start - h.t0 + .12;
     const from = Math.max(0, Math.round(cut * rate)), quiet = Math.round(.25 * rate), x = new Float32Array(Math.max(0, all.length - from) + quiet); x.set(all.subarray(from), quiet); if (top > .004) { for (let i = quiet, k = Math.min(60, .7 / top); i < x.length; i++) x[i] = Math.max(-1, Math.min(1, x[i] * k)); const to = t => t - from / rate + quiet / rate, alone = !live && [0, 1, 2, 3].every(k => k === c || patch.p[k * 12 + MUTE]);
-      r = Ear.make(x, rate, patch, c, { bpm: turn || !alone ? patch.g[0] : 0, at: turn ? to(at) : null, end: to(end - h.t0 - .02), bar: h.bar || 0, over: blank(c) }); }
+      r = Ear.make(x, rate, patch, c, { bpm: turn || !alone ? patch.g[0] : 0, at: turn ? to(at) : null, more: open_, end: to(end - h.t0 - .02), bar: h.bar || 0, over: blank(c) }); }
   } catch (e) { bad = e.message === 'load' ? 'load' : 'other'; console.warn(e); }
-  if (gone()) return; const w = sounds(c), dr = isDrums(c); if (r) { h.got = true; h.sent = { c, what: r.what === 'beat' ? 'beat' : r.what === 'chords' ? 'chords' : snd(patch.p, c) ? 'melody' : 'bass line' }; const e = last[149]; live ? live.add(r.o) : send(['add', r.o]); setTimeout(() => { if (last[149] === e) note('The song is', 'full', 'It has no space for this recording.'); }, live ? 2500 : 700); }
+  if (gone()) return; const w = sounds(c), dr = isDrums(c); if (r) { h.got = true; h.late = [wait_, !!open_, r.more]; h.done = open_ ? { c, at: tick, way: ways(), old: opt.ear?.[ways()], all: (opt.ear?.[ways()] || 0) + (r.more || 0), n: 0 } : null; h.sent = { c, what: r.what === 'beat' ? 'beat' : r.what === 'chords' ? 'chords' : snd(patch.p, c) ? 'melody' : 'bass line' }; const e = last[149]; live ? live.add(r.o) : send(['add', r.o]); setTimeout(() => { if (last[149] === e) note('The song is', 'full', 'It has no space for this recording.'); }, live ? 2500 : 700); }
   humOff(); if (r) { if (!last[0] && !live) { press(PLAY); lift(PLAY); } } else if (bad === 'load') note('The page cannot load', 'its listener', 'Make sure that you are online,', 'and then try again.'); else note('The page heard', dr ? 'no beat' : 'no notes', 'Make it louder, or hold the phone nearer.', 'Then try again.');
+}
+/* how late does he hear the song, and how late does the page hear him? If the microphone has heard the music, the page knows it. If not, there are some possible delays, each with a cost, and the rhythm of the recording decides: Bluetooth headphones are 0.1 to 0.3 seconds late, and not each browser knows this */
+const ways = () => live ? live.far?.() ? 'far' : 'live' : 'l' + Math.round(20 * (ctx.outputLatency || ctx.baseLatency || .02));
+function lateness() {
+  const h = hum; if (h.heard) return [h.heard.t]; const told = live ? .012 : ctx.outputLatency || ctx.baseLatency || .02, more = opt.ear?.[ways()] || 0;
+  return [told + .03 + more, h.song === false ? undefined : live?.far?.() && !more ? [[.06, 2], [.12, .5], [.18, 0], [.24, .3], [.3, 1.5]] : told > .08 || more ? [[-.06, 1.2], [0, 0], [.06, .8], [.12, 2.5]] : [[0, 0], [.06, 1.2], [.12, 2.5], [.18, 3], [.24, 3.5]]];
+}
+/* If the page was wrong, one short push of the rocker moves the recording by one step, and the page is right the next time. If the rocker stays down, or if another button comes, it does what it always does */
+let short = null; const shortEnd = () => { clearTimeout(short.t); cls(keys[short.b], 'down', false); short = null; };
+const nudges = () => { const d = hum.done; return !!d && tick - d.at < 30000 && !hum.on && layerOf(last) === 0 && !easyOn() && (loopLen(last, d.c, 0) > 0 || loopLen(last, d.c, 2) > 0); };
+function nudged(b) {
+  if (short) { const was = short.b; shortEnd(); press(was); } if (live || !nudges()) return false; if (b !== 8 && b !== 9) { if (b < 6) hum.done = null; return false; } if (Object.keys(down).length) return false;
+  const at = performance.now(); cls(keys[b], 'down', true); short = { b, t: setTimeout(() => { shortEnd(); press(b); downAt[b] = at; }, 240) }; return true;
+}
+function nudge(d) {
+  const c = hum.done.c, m = patch.m, p = patch.p.slice(12 * c, 12 * c + 12), at = 20 + m.slice(16, 16 + c).reduce((a, b) => a + b, 0), len = m.slice(4 * c, 4 * c + 4), u = v => v & 65535;
+  const e = m.slice(at, at + m[16 + c]).map((x, i) => { const n = len[x >> 7 & 3] || 16; return [((x >> 9) + d + n) % n, x & 511, i]; }).sort((a, b) => a[0] - b[0] || a[2] - b[2]).map(([s, x]) => s << 9 | x), x = patch.x?.[c], own = x && p[SND] > 15 ? [x[0] + 1, ...x.slice(1), ...Array(22).fill(0)].slice(0, 22) : [];
+  p[MUTE] = p[11] = 0; const o = [9, 17 + e.length + own.length, c | 15 << 4 | 8 << 8 | (own.length ? 1 << 12 : 0) | 1 << 14, ...p.map(u), u(patch.s?.[c] ?? 1), u(patch.r?.[c] ?? 0), len[0] | len[1] << 8, len[2] | len[3] << 8, ...e, ...own.map(u)];   /* it takes the place of this version */
+  live ? live.add(o) : send(['add', o]); const q = hum.done; q.n += d; q.at = hum.moved = tick; opt.ear = { ...opt.ear, [q.way]: q.n ? Math.max(-.1, Math.min(.4, q.all - q.n * 15 / patch.g[0])) : q.old }; happen('moved', c, d);
 }
 const blank = c => { const q = patch.p.slice(c * 12, c * 12 + 11), e = STARTS.at(-1)[1][c]; return [0, 1, 2, 3].every(l => !(patch.m?.[4 * c + l] > 0)) && (!patch.l && !!q[MUTE] || q.every((v, i) => i === MUTE || v === e[i])); };   /* nothing of this sound must stay: it is off and has no loop, or it is as in an empty song */
 function viewHum(s) {
-  const h = hum, c = h.c, one = c >= 0, on = h.on; if (on === 'rec' && h.a.currentTime > h.start + (h.bar !== null ? LONGEST * 240 / patch.g[0] + .15 : 24)) humEnd();   /* the longest recording */
+  const h = hum, c = h.c, one = c >= 0, on = h.on; if (on === 'rec' && h.a.currentTime > h.start + (h.bar !== null ? LONGEST * 240 / patch.g[0] + (h.song ? .35 : .15) : 24)) humEnd();   /* the longest recording */
   const dr = one && isDrums(c), what = one ? snd(patch.p, c) ? 'melody' : 'bass line' : '', now_ = one ? c : 'dark';
   const v = { tone: now_, names: [0, 1, 2, 3].map(k => one ? k === c && on === 'rec' ? 'Stop' : nameOf(k) : MIC), trk: one ? [0, 1, 2, 3].map(k => k === c ? 'held' : 'gone') : 'black', door: 'idle', icon: s[0] ? 'stop' : 'play', off: [], q: [...phys], pic: one ? 'wave' : 'score', c: [], idle: one ? [4, 5, 6, 7, 8, 9] : [5, 8, 9], heads: [], sel: Math.max(0, c) }, put = (a, b, ...c) => { v.a = a; v.b = b; v.c = c; };
   if (on === 'wait' && !live && h.a !== ctx) h.gap.push(h.a.currentTime - ctx.currentTime);   /* one look alone is not exact */
   if (one) v.q[c] = on === 'rec' ? Math.min(1, Math.sqrt(h.loud || 0) * 1.25) : 0;
   if (on === 'pick') live ? put('Now choose', 'a sound', 'Push its button here on the page,', 'and then sing or make a beat.') : put('Now choose', 'a sound', 'Push its button, and then sing', 'or make a beat with your mouth.');
   else if (on === 'ask') tick - h.at < 500 ? put('Get ready', 'to start') : put('Your browser asks', 'for the microphone', 'Allow it, and the page can hear you.');
-  else if (on === 'wait') put('The next bar is', 'yours', 'The music gets silent, and you start.');
+  else if (on === 'wait') put('The next bar is', 'yours', ...h.song === undefined ? ['Listen to the beat.'] : h.song ? ['The song plays on, and you start.'] : ['The song gets silent, and you start.']);
   else if (on === 'think') put('The page listens', dr ? 'to your beat' : 'to your recording');
-  else if (dr) put('Now make', 'your beat', `Push {${c + 1}} at the end, and it repeats.`);
-  else put('Now sing', `your ${what}`, 'You can also make a beat.', `Push {${c + 1}} at the end, and it repeats.`);
+  else { const hint = h.turn && h.song === false ? 'With headphones, the song plays on.' : ''; dr ? put('Now make', 'your beat', `Push {${c + 1}} at the end, and it repeats.`, hint) : put('Now sing', `your ${what}`, hint || 'You can also make a beat.', `Push {${c + 1}} at the end, and it repeats.`); }
   return v;
 }
 function wave(v) {                           /* what the microphone hears, as one line for each moment, over the beats of the song */
@@ -1492,7 +1533,7 @@ window.stemless = {
     for (const b in keys) { const on = mask >> b & 1; if (on && !(was >> b & 1)) { if ((b == 6 || b == 7) && mask >> FUNC & 1 && !(mask & 15)) step(+b); went(b); } cls(keys[b], 'down', !!on); }
     was = mask; pos.forEach((v, f) => { if (v !== phys[f]) { phys[f] = v; cap(f); } });
     if (!last?.real) prev = null;            /* what happened before we came is not news */
-    s.real = true; take({ s, m }, -1); if (hum.on === 'wait') humLive(s);
+    s.real = true; take({ s, m }, live.far?.() ? performance.now() / 1000 : -1); if (hum.on === 'wait') humLive(s);
   },
   end() {
     if (!live) return; humOff(); live = null; body.classList.remove('live'); for (const b in keys) cls(keys[b], 'down', false);
