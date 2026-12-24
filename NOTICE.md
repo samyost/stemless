@@ -1,5 +1,7 @@
 # Work of others in this project
 
+SP-1 is a name of Teenage Engineering. Teenage Engineering did not make Stemless and does not support it.
+
 The parts below come from other projects or use facts that they measured. Their authors keep their copyright.
 
 | Project | Copyright | Used for |
