@@ -280,7 +280,7 @@ static void bt_lights(uint8_t l[LEDS_COUNT], bool playing)
 		leds_side_bar(l, 100, now & 128 ? 200 : 0);
 	} else if (b == BT_ON && now - bt_cue < BT_CUE_MS) {
 		leds_side_bar(l, 100, (now - bt_cue) % 400 < 200 ? 255 : 0);
-	} else if ((b == BT_SEARCHING || b == BT_JOINING) && (bt_asked() || !playing)) {
+	} else if ((b == BT_SEARCHING || b == BT_JOINING || b == BT_FOUND) && (bt_asked() || !playing)) {
 		if (b == BT_SEARCHING) {		/* one light runs */
 			memset(l + 4, 0, 4);
 			l[4 + now / 110 % 4] = 255;

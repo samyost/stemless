@@ -27,7 +27,7 @@ namespace Antmicro.Renode.Peripherals.SP1
     public virtual void Reset() { Array.Clear(ev, 0, 32); inten = 0; r.Clear(); IRQ.Unset(); }
     public uint ReadDoubleWord(long o) { if (o >= 0x100 && o < 0x180) return ev[(o - 0x100) / 4]; if (o == 0x300 || o == 0x304 || o == 0x308) return inten; return Read(o); }
     public void WriteDoubleWord(long o, uint v) {
-      if (o >= 0x100 && o < 0x180) { ev[(o - 0x100) / 4] = v; Update(); }
+      if (o >= 0x100 && o < 0x180) { if (v == 0) { ev[(o - 0x100) / 4] = 0; Update(); } }   /* a program can only clear an event. On a real SP-1, a 1 here does nothing (24 December 2026) */
       else if (o == 0x300) { inten = v; Update(); } else if (o == 0x304) { inten |= v; Update(); } else if (o == 0x308) { inten &= ~v; Update(); }
       else if (o < 0x100) { if (v != 0) Task(o); }
       else Write(o, v);
@@ -288,7 +288,7 @@ namespace Antmicro.Renode.Peripherals.SP1
     public Uarte(IMachine m) : base(m) { Board.uart = this; t = new After(m, this, "uart"); }
     readonly After t; bool rx; uint ptr, max, n; public int Lost; public bool On => R(0x500) == 8;
     public override void Reset() { base.Reset(); t.Stop(); rx = false; }
-    public bool Right => On && R(0x524) == 0x01D60000 && R(0x50C) == (1u << 5 | 2) && R(0x514) == (1u << 5 | 4) && R(0x56C) == 0;
+    public bool Right => On && (R(0x524) == Board.radio.Speed || Board.radio.Rom) && R(0x50C) == (1u << 5 | 2) && R(0x514) == (1u << 5 | 4) && R(0x56C) == 0;
     protected override void Task(long o) {
       if (o == 0) { if (!On) { Board.Fault(machine, "the serial line started while it is off"); return; } rx = true; ptr = R(0x534); max = R(0x538); n = 0; Event(19); }
       else if (o == 4) { rx = false; Event(17); }
@@ -308,7 +308,7 @@ namespace Antmicro.Renode.Peripherals.SP1
     class Dev { public string name; public byte[] who; public uint cls; public int db; public bool on, pairing; public byte[] key; }
     readonly List<Dev> air = new List<Dev>(); readonly After boot, send, work, find, more; readonly Queue<byte> line = new Queue<byte>(); readonly List<byte> got = new List<byte>(); readonly List<string> heard = new List<string>(); readonly Random rnd = new Random(5);
     bool alive, awake; byte[] key; Dev peer; string state = "off"; bool plays; int foundAt;
-    public bool Dead { get; set; } public int DropFirst { get; set; } public bool Quiet { get; set; } public bool KeyLate { get; set; } public bool Mute { get; set; } public int Wakes; public string Kept => key == null ? "none" : BitConverter.ToString(key).Replace("-", "");   // for tests: no answer at all; the first bytes get lost; it does not say that it started; the key comes after the connection; it does not say that the headphones play
+    public bool Dead { get; set; } public int DropFirst { get; set; } public bool Quiet { get; set; } public bool KeyLate { get; set; } public bool Mute { get; set; } public uint Speed { get; set; } = 0x01D60000; public bool RomOk { get; set; } public bool Rom; public int Wakes; public string Kept => key == null ? "none" : BitConverter.ToString(key).Replace("-", "");   // for tests: no answer at all; the first bytes get lost; it does not say that it started; the key comes after the connection; it does not say that the headphones play
     public string Status() => $"{state}{(plays ? " plays" : "")}{(peer != null ? " " + peer.name : "")}"; public string Heard() { var s = string.Join(" ", heard); heard.Clear(); return s; }
     static byte[] Bytes(string h) => Enumerable.Range(0, h.Length / 2).Select(i => Convert.ToByte(h.Substring(2 * i, 2), 16)).ToArray();
     public void Device(string name, string who, uint cls, int db, bool on, bool pairing) { var d = air.FirstOrDefault(x => x.name == name); if (d == null) { d = new Dev { name = name }; air.Add(d); } d.who = Bytes(who); d.cls = cls; d.db = db; d.on = on; d.pairing = pairing; if (!on && peer == d) Gone(); }
@@ -318,12 +318,12 @@ namespace Antmicro.Renode.Peripherals.SP1
     public void Stops() { if (peer != null && plays) { plays = false; Say(0x0508, new byte[] { 1, 0 }); } }
     public void Say(int what, byte[] d) { foreach (var b in new byte[] { 0x19, (byte)what, (byte)(what >> 8), (byte)d.Length, (byte)(d.Length >> 8) }.Concat(d)) line.Enqueue(b); Next(); }
     public void Noise(int n) { for (int i = 0; i < n; i++) line.Enqueue((byte)rnd.Next(256)); Next(); }
-    void Next() { if (send.Busy || line.Count == 0 || !alive || Board.gpio.High(1, 1)) return; send.Start(86.8, () => { if (line.Count > 0 && alive) { var b = line.Dequeue(); if (DropFirst > 0) DropFirst--; else Board.uart.Receive(b); } Next(); }); }
+    void Next() { if (send.Busy || line.Count == 0 || !(alive || Rom) || Board.gpio.High(1, 1)) return; send.Start(86.8, () => { if (line.Count > 0 && (alive || Rom)) { var b = line.Dequeue(); if (DropFirst > 0) DropFirst--; else Board.uart.Receive(b); } Next(); }); }
     void Gone() { peer = null; plays = false; if (alive) { state = "ready"; Say(0x0505, new byte[] { 1, 0, 0x13 }); } }
     public void Pins() {
       bool up = Board.gpio.High(0, 10); if (up == awake) return; awake = up;
-      if (!up) { foreach (var t in new[] { boot, send, work, find, more }) t.Stop(); alive = false; line.Clear(); got.Clear(); key = null; peer = null; plays = false; state = "off"; return; }   // without power it forgets the key
-      Wakes++; state = "starts"; if (!Board.gpio.High(1, 1)) { Board.Fault(machine, "the Bluetooth module wakes up in its download mode"); state = "download"; return; } if (Dead) return;
+      if (!up) { foreach (var t in new[] { boot, send, work, find, more }) t.Stop(); alive = Rom = false; line.Clear(); got.Clear(); key = null; peer = null; plays = false; state = "off"; return; }   // without power it forgets the key
+      Wakes++; state = "starts"; if (!Board.gpio.High(1, 1)) { if (!RomOk) Board.Fault(machine, "the Bluetooth module wakes up in its download mode"); state = "download"; Rom = true; return; } if (Dead) return;
       boot.Start(420000, () => { if (Board.gpio.High(1, 1)) Board.Fault(machine, "the Bluetooth module may not talk"); alive = true; state = "ready"; if (!Quiet) Say(0x0005, new byte[0]); });
     }
     bool Knows(Dev d) => d.key != null && key != null && key.Skip(2).Take(6).SequenceEqual(d.who) && key.Skip(8).SequenceEqual(d.key);
@@ -332,7 +332,7 @@ namespace Antmicro.Renode.Peripherals.SP1
       if (pair) { d.key = new byte[132]; rnd.NextBytes(d.key); key = new byte[] { 0x10, 0x02 }.Concat(d.who).Concat(d.key).ToArray(); d.pairing = false; Say(0x0008, new byte[] { 0 }); if (!KeyLate) Key(d); }
       peer = d; state = "connected"; Say(0x0011, new byte[] { 1, 0 }); Say(0x0502, d.who.Concat(new byte[] { 1, 0, 0 }).ToArray()); if (pair && KeyLate) more.Start(300000, () => Key(d));
     }
-    public void Hear(byte[] d) { if (!alive) return; got.AddRange(d); while (got.Count >= 5) { if (got[0] != 0x19) { Board.Fault(machine, $"a message for the Bluetooth module starts with {got[0]:X2}"); got.Clear(); return; } int n = got[3] | got[4] << 8; if (got.Count < 5 + n) return; var p = got.Skip(5).Take(n).ToArray(); int what = got[1] | got[2] << 8; got.RemoveRange(0, 5 + n); Do(what, p); } }
+    public void Hear(byte[] d) { bool hello = d.SequenceEqual(new byte[] { 1, 3, 0x0C, 0 }); if (Rom) { if (hello) { foreach (var b in new byte[] { 4, 0x0E, 4, 1, 3, 0x0C, 0 }) line.Enqueue(b); Next(); } else Board.Fault(machine, "an order for the ROM of the Bluetooth module"); return; } if (!alive || hello && RomOk) return; got.AddRange(d); while (got.Count >= 5) { if (got[0] != 0x19) { Board.Fault(machine, $"a message for the Bluetooth module starts with {got[0]:X2}"); got.Clear(); return; } int n = got[3] | got[4] << 8; if (got.Count < 5 + n) return; var p = got.Skip(5).Take(n).ToArray(); int what = got[1] | got[2] << 8; got.RemoveRange(0, 5 + n); Do(what, p); } }
     void Do(int what, byte[] p) {
       heard.Add($"{what:x4}{(what == 5 ? $"({p.Length})" : what == 7 || what == 0x501 ? "(" + BitConverter.ToString(p).Replace("-", "") + ")" : "")}");
       if (what == 0x0005) { key = p; Say(0x0001, new byte[] { 0 }); }

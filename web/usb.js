@@ -146,7 +146,7 @@ class Player {
     }
     else if (type === 'A' && f.length === 3) { this.waits[f[1]]?.(f[2]); delete this.waits[f[1]]; }
     else if (type === 'E' && f.length === 9) { s[165] = v.getInt32(1, true); s[166] = v.getInt32(5, true); }   /* the easy mode */
-    else if (type === 'Z' && f.length === 23) { const n = f.subarray(3), z = n.indexOf(0); this.bt = { is: f[1], known: !!f[2], name: new TextDecoder().decode(z < 0 ? n : n.subarray(0, z)).trim() || 'your headphones' }; this.blue?.(); }   /* Bluetooth, since version 0.13 */
+    else if (type === 'Z' && f.length === 23) { const n = f.subarray(3), z = n.indexOf(0); this.bt = { is: f[1], known: !!(f[2] & 1), changed: !!(f[2] & 2), dead: f[1] === 4 || !f[1] && !!this.bt?.dead, name: new TextDecoder().decode(z < 0 ? n : n.subarray(0, z)).trim() || 'your headphones' }; this.blue?.(); }   /* Bluetooth, since version 0.13 */
     else if (type === 'T') this.text.push(new TextDecoder().decode(f.subarray(1)));
     else if (type === 'S' && (f.length === 53 || f.length === 56 || f.length === 65 || f.length === 69) && this.set) {   /* before version 0.10, there were no long songs, before 0.11 only four songs, and before 0.12 only one version of each sound */
       for (let i = 0; i < 13; i++) s[i] = v.getInt8(2 + i);
@@ -289,11 +289,11 @@ function state(n) {
   const v = sp1.name.split(' ')[1]?.replace(',', '') || '?';
   return `your SP-1 is connected. it has version ${v}.` + (n.flags & 16 ? '' : ' a sound chip in it does not answer. copy the fault text below.') + (n.flags & 64 ? ' its processor is at its limit, so some chords have fewer notes.' : '') + (v !== FW.version ? ` this page has version ${FW.version}. to load it, restart the SP-1 in its updater.` : '') + (n.flags & 128 ? ` the sound goes to ${sp1.bt?.name || 'your headphones'} over bluetooth.` : n.flags & 4 ? ' the sound comes from the headphones.' : '');
 }
-/* the same as minus + plus on the SP-1. is: 0 = off, 1 = it calls the headphones, 2 = it searches, 3 = they play, 4 = the chip does not answer */
+/* the same as minus + plus on the SP-1. is: 0 = off, 1 = it calls the headphones, 2 = it searches, 3 = they play, 4 = the chip does not answer, 5 = it has found new ones. After 4, the sentence stays until the next push */
 function blue() {
   const b = sp1?.bt; $('uBlue').hidden = !b; if (!b) return; const [go, other] = $('uBlue').querySelectorAll('button');
-  put('uEar', [b.known ? `it knows ${b.name}.` : 'put your headphones in pairing mode, and then push the button. on the SP-1, you can also hold \u2212 and + for 1 second.', b.known ? `the SP-1 calls ${b.name}.` : 'the SP-1 starts bluetooth.', 'the SP-1 searches. are your headphones in pairing mode?', `the sound goes to ${b.name}. it is a little late.`, 'the bluetooth chip does not answer. copy the fault text below.'][b.is] || '');
-  go.textContent = b.is === 3 ? 'disconnect' : b.is === 1 || b.is === 2 ? 'stop' : b.known ? 'connect' : 'search'; other.hidden = !b.known || b.is === 2;
+  put('uEar', !b.is && b.dead || b.is === 4 ? b.changed ? 'the bluetooth chip of this SP-1 works, but it does not have its original program. another firmware has changed it, so the SP-1 cannot use headphones.' : 'the bluetooth chip does not answer. copy the fault text below.' : [b.known ? `it knows ${b.name}.` : 'put your headphones in pairing mode, and then push the button. on the SP-1, you can also hold \u2212 and + for 1 second.', b.known ? `the SP-1 calls ${b.name}.` : 'the SP-1 starts bluetooth.', 'the SP-1 searches. are your headphones in pairing mode?', `the sound goes to ${b.name}. it is a little late.`, '', `the SP-1 has found ${b.name}. it connects now.`][b.is] || '');
+  go.textContent = b.is === 3 ? 'disconnect' : b.is === 1 || b.is === 2 || b.is === 5 ? 'stop' : b.known ? 'connect' : 'search'; other.hidden = !b.known || b.is === 2 || b.is === 5;
 }
 async function over(text) {
   if (!sp1) return; const l = sp1.link; sp1 = null; mv = 0; ask(null); page.end(); $('uNow').hidden = true; for (const i of ['uSongs', 'uBlue', 'uHelp']) { $(i).hidden = true; $(i).open = false; } $('uLoad').hidden = false; $('uGo').textContent = 'connect my SP-1'; put('uState', text); await l.close();

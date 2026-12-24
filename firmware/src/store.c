@@ -177,6 +177,7 @@ static void store_thread(void *a, void *b, void *c)
 			atomic_set(&answer, k | (ok ? 256 : 0));
 		}
 		k_mutex_unlock(&lock);
+		bt_probe();
 	}
 }
 

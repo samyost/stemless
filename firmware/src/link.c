@@ -341,7 +341,7 @@ static void send_bt(void)
 	static uint8_t told[2 + BT_NAME];
 	uint8_t f[3 + BT_NAME + 1 + 1] = { 'Z', (uint8_t)bt_view() };
 
-	f[2] = bt_known((char *)f + 3);
+	f[2] = (uint8_t)(bt_known((char *)f + 3) | bt_changed() << 1);
 	if ((known.all || memcmp(told, f + 1, sizeof(told))) && send(f, 3 + BT_NAME)) {
 		memcpy(told, f + 1, sizeof(told));
 	}
@@ -526,6 +526,12 @@ static void send_text(void)
 	f[0] = 'T';
 	n = bt_tell((char *)f + 1, sizeof(f) - 3);
 	(void)send(f, 1 + (size_t)n);
+
+	f[0] = 'T';
+	n = bt_probe_tell((char *)f + 1, sizeof(f) - 3);
+	if (n) {
+		(void)send(f, 1 + (size_t)n);
+	}
 }
 
 /* The song that was on its way does not come */

@@ -38,8 +38,11 @@ enum {					/* from the module */
 	E_PLAYS = 0x0507, E_STOPS = 0x0508, E_VERSION = 0xff02,
 };
 
-#define BOOT_MS		2500		/* the module starts */
-#define JOIN_MS		9000		/* one call to a pair of headphones */
+#define BOOT_MS		6000		/* the module starts. A chip that works needs less than one second */
+#define AGAIN_MS	2500		/* the same if it has worked before */
+#define ASK_MS		700		/* from now on, ask it now and then: its first message can be lost */
+#define CALL_MS		9000		/* one call to the headphones that it knows */
+#define JOIN_MS		16000		/* the first connection to new ones, with a new key */
 #define CHOOSE_MS	2500		/* after the first ones are found: are others nearer? */
 #define SEARCH_MS	12000		/* one search; then the known ones get another call */
 #define PERSON_MS	75000		/* as long as this after a person switched it on */
@@ -47,7 +50,7 @@ enum {					/* from the module */
 #define DEAD_MS		2000
 #define PLAY_TRIES	4		/* "play" to headphones that do not say that they play */
 
-enum state { S_OFF, S_RESET, S_STRAP, S_BOOT, S_KEYS, S_CALL, S_REST, S_SEARCH, S_JOIN, S_ON, S_BYE, S_DEAD };
+enum state { S_OFF, S_RESET, S_STRAP, S_BOOT, S_KEYS, S_CALL, S_REST, S_SEARCH, S_JOIN, S_ON, S_BYE, S_DEAD, S_PROBE };
 
 static enum state st;
 static uint32_t at, began, now_;	/* the start of this state; when a person switched it on; the time of this step */
@@ -91,6 +94,18 @@ static struct onoff_client clock_ask;	/* the serial line needs the exact clock o
 static bool clock_on;
 static K_MUTEX_DEFINE(lock);
 
+/* The speeds of the serial line. The first one is the usual one */
+static const struct {
+	uint32_t reg, baud;
+} speeds[] = {
+	{ UARTE_BAUDRATE_BAUDRATE_Baud115200, 115200 }, { UARTE_BAUDRATE_BAUDRATE_Baud1M, 1000000 },
+	{ UARTE_BAUDRATE_BAUDRATE_Baud921600, 921600 }, { UARTE_BAUDRATE_BAUDRATE_Baud460800, 460800 },
+	{ UARTE_BAUDRATE_BAUDRATE_Baud230400, 230400 }, { UARTE_BAUDRATE_BAUDRATE_Baud57600, 57600 },
+	{ UARTE_BAUDRATE_BAUDRATE_Baud38400, 38400 },
+};
+static uint8_t speed;
+static bool sending;
+
 /* ---------- the serial line ---------- */
 
 static void line_on(void)
@@ -118,14 +133,15 @@ static void line_on(void)
 	NRF_UARTE0->PSEL.RXD = PIN_RX;
 	NRF_UARTE0->PSEL.CTS = UARTE_PSEL_CTS_CONNECT_Disconnected << UARTE_PSEL_CTS_CONNECT_Pos;
 	NRF_UARTE0->PSEL.RTS = UARTE_PSEL_RTS_CONNECT_Disconnected << UARTE_PSEL_RTS_CONNECT_Pos;
-	NRF_UARTE0->BAUDRATE = UARTE_BAUDRATE_BAUDRATE_Baud115200;
+	NRF_UARTE0->BAUDRATE = speeds[speed].reg;
+	NRF_UARTE0->ERRORSRC = NRF_UARTE0->ERRORSRC;
 	NRF_UARTE0->CONFIG = 0;
 	NRF_UARTE0->INTENCLR = UINT32_MAX;
 	NRF_UARTE0->RXD.PTR = (uint32_t)ring;		/* each time the ring is full, it starts again */
 	NRF_UARTE0->RXD.MAXCNT = sizeof(ring);
 	NRF_UARTE0->SHORTS = UARTE_SHORTS_ENDRX_STARTRX_Msk;
 	NRF_UARTE0->ENABLE = UARTE_ENABLE_ENABLE_Enabled;
-	NRF_UARTE0->EVENTS_ENDTX = 1;			/* nothing is on its way out */
+	sending = false;
 	NRF_UARTE0->TASKS_STARTRX = 1;
 	came = taken = 0;
 	pos = 0;
@@ -152,13 +168,18 @@ static void line_off(void)
 	}
 }
 
+/* The chip sets this event after the last number, and only the chip can set it */
 static bool line_free(void)
 {
-	return NRF_UARTE0->EVENTS_ENDTX != 0;
+	if (sending && NRF_UARTE0->EVENTS_ENDTX) {
+		sending = false;
+	}
+	return !sending;
 }
 
 static void push(const uint8_t *p, uint32_t n)
 {
+	sending = true;
 	NRF_UARTE0->EVENTS_ENDTX = 0;
 	NRF_UARTE0->TXD.PTR = (uint32_t)p;
 	NRF_UARTE0->TXD.MAXCNT = n;
@@ -486,12 +507,193 @@ static void listen(void)
 	}
 }
 
+/* ---------- the module does not answer: what does it do? ----------
+ * Only for the fault text, after a person has switched Bluetooth on for the
+ * first time. It listens at other speeds, and then it asks the part of the chip
+ * that is always there, its ROM, for a sign of life. This only asks: it never
+ * changes the memory of the chip.
+ */
+#define PROBES	(ARRAY_SIZE(speeds) + 2)	/* each speed, then the ROM, then the line itself */
+static struct {
+	uint16_t n;				/* so many numbers came */
+	uint8_t bad, d[8];			/* the kinds of errors on the line; the first numbers */
+} probe[PROBES];
+static uint8_t levels;				/* the two lines from the module, each with a pull up and with a pull down */
+static bool probed, changed;
+
+static void note(int k)
+{
+	NRF_TIMER4->TASKS_CAPTURE[0] = 1;
+	probe[k].n = (uint16_t)MIN(NRF_TIMER4->CC[0], 65535u);
+	probe[k].bad = (uint8_t)NRF_UARTE0->ERRORSRC;
+	memcpy(probe[k].d, ring, sizeof(probe[k].d));
+}
+
+/* Does the module hold this line, or does it follow our weak pull? */
+static uint8_t pulls(uint32_t pin)
+{
+	uint8_t l;
+
+	nrf_gpio_cfg_input(pin, NRF_GPIO_PIN_PULLDOWN);
+	k_busy_wait(30);
+	l = (uint8_t)nrf_gpio_pin_read(pin);
+	nrf_gpio_cfg_input(pin, NRF_GPIO_PIN_PULLUP);
+	k_busy_wait(30);
+	return (uint8_t)(l | nrf_gpio_pin_read(pin) << 1);
+}
+
+static void note_line(void)
+{
+	memset(probe, 0, sizeof(probe));
+	note(0);
+	levels = (uint8_t)(pulls(PIN_ITS_READY) | pulls(PIN_RX) << 2);
+}
+
+/* False: a person has switched it off meanwhile */
+static bool nap(int ms)
+{
+	k_msleep(ms);
+	return st == S_PROBE;
+}
+
+static bool try_speed(int k, bool rom)
+{
+	static const uint8_t version[5] = { SIGN, 0x02, 0xff, 0, 0 }, hello[4] = { 0x01, 0x03, 0x0c, 0x00 };
+
+	board_bt_reset(true);
+	line_off();
+	speed = rom ? 0 : (uint8_t)k;
+	memset(ring, 0, 8);
+	line_on();
+	if (rom) {
+		nrf_gpio_pin_clear(PIN_READY);	/* with this, the ROM waits for a question and does not start the program */
+	}
+	if (!nap(20)) {
+		return false;
+	}
+	board_bt_reset(false);
+	if (!nap(50)) {
+		return false;
+	}
+	nrf_gpio_pin_clear(PIN_READY);
+	if (!nap(rom ? 400 : 1100)) {
+		return false;
+	}
+	if (!rom) {
+		push(version, sizeof(version));
+		if (!nap(200)) {
+			return false;
+		}
+	}
+	push(hello, sizeof(hello));		/* "start again", which each Bluetooth chip answers */
+	if (!nap(200)) {
+		return false;
+	}
+	note(k);
+	return true;
+}
+
+/* Does our own side hear something? The module is off, and our weak pull moves the line like a sender: two numbers */
+static void try_line(int k)
+{
+	const uint32_t bits = 0x19u << 1 | 1u << 9 | 0x02u << 11 | 1u << 19;
+	uint32_t t0;
+	unsigned int key;
+
+	board_bt_reset(true);
+	line_off();
+	speed = 0;
+	memset(ring, 0, 8);
+	line_on();
+	k_msleep(3);
+	key = irq_lock();
+	t0 = DWT->CYCCNT;
+	for (uint32_t i = 0; i < 20; i++) {
+		nrf_gpio_cfg_input(PIN_RX, bits >> i & 1 ? NRF_GPIO_PIN_PULLUP : NRF_GPIO_PIN_PULLDOWN);
+		while (DWT->CYCCNT - t0 < (i + 1) * 5556u / 10u) {
+		}
+	}
+	irq_unlock(key);
+	k_msleep(2);
+	note(k);
+}
+
+static bool talks(int k)			/* a message of the program that we need */
+{
+	for (int i = 0; i < 6; i++) {
+		if (probe[k].d[i] == SIGN && (probe[k].d[i + 1] == 0x05 || probe[k].d[i + 1] == 0x02)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void bt_probe(void)
+{
+	int found = -1;
+	bool on = true;
+
+	if (st != S_PROBE) {
+		return;
+	}
+	for (int k = 1; k < (int)ARRAY_SIZE(speeds) && on && found < 0; k++) {
+		on = try_speed(k, false);
+		if (on && talks(k)) {
+			found = k;
+		}
+	}
+	if (on && found < 0) {
+		on = try_speed(ARRAY_SIZE(speeds), true);
+		if (on) {
+			try_line(PROBES - 1);
+		}
+	}
+	k_mutex_lock(&lock, K_FOREVER);
+	probed = true;
+	changed = on && found < 0 && probe[PROBES - 2].n >= 7 && probe[PROBES - 2].d[0] == 0x04;	/* the ROM has answered */
+	speed = found < 0 ? 0 : (uint8_t)found;
+	if (st == S_PROBE) {
+		now_ = k_uptime_get_32();
+		if (found >= 0) {			/* the right program at another speed */
+			began = now_;
+			again();
+		} else {
+			board_bt_reset(true);
+			line_off();
+			person = false;
+			go(S_DEAD);
+		}
+	}
+	k_mutex_unlock(&lock);
+}
+
+int bt_probe_tell(char *o, int size)
+{
+	int n;
+
+	if (!probed) {
+		return 0;
+	}
+	n = snprintf(o, (size_t)size, "bt probe %x", levels);
+	for (int k = 0; k < (int)PROBES && n < size; k++) {
+		n += snprintf(o + n, (size_t)(size - n), ", %s%u", k < (int)ARRAY_SIZE(speeds) ? "" : k == PROBES - 2 ? "rom " : "line ",
+			      probe[k].n);
+		if (probe[k].n && n < size) {
+			n += snprintf(o + n, (size_t)(size - n), "/%x ", probe[k].bad);
+			for (int i = 0; i < MIN(probe[k].n, 8) && n < size; i++) {
+				n += snprintf(o + n, (size_t)(size - n), "%02x", probe[k].d[i]);
+			}
+		}
+	}
+	return MIN(n, size - 1);
+}
+
 void bt_step(uint32_t now)
 {
 	uint32_t t;
 
 	now_ = now;
-	if (st == S_OFF || k_mutex_lock(&lock, K_NO_WAIT) != 0) {
+	if (st == S_OFF || st == S_PROBE || k_mutex_lock(&lock, K_NO_WAIT) != 0) {
 		return;
 	}
 	if (st != S_DEAD) {
@@ -513,13 +715,16 @@ void bt_step(uint32_t now)
 		}
 		break;
 	case S_BOOT:
-		if (t >= BOOT_MS / 2 && t < BOOT_MS && now_ - next_play > 400) {
+		if (t >= ASK_MS && t < BOOT_MS && now_ - next_play > 500) {
 			next_play = now_;
 			say(C_VERSION, NULL, 0);
 		}
-		if (t >= BOOT_MS) {
-			if (++boots < 3) {
+		if (t >= (saved.known ? AGAIN_MS : BOOT_MS)) {
+			if (saved.known && ++boots < 3) {
 				again();
+			} else if (person && !saved.known) {
+				note_line();
+				go(S_PROBE);		/* bt_probe() goes on */
 			} else {
 				board_bt_reset(true);
 				line_off();
@@ -561,7 +766,7 @@ void bt_step(uint32_t now)
 		break;
 	case S_CALL:
 	case S_JOIN:
-		if (t >= JOIN_MS) {
+		if (t >= (st == S_CALL ? CALL_MS : JOIN_MS)) {
 			next_try();
 		}
 		break;
@@ -734,6 +939,8 @@ enum bt_view bt_view(void)
 		return BT_ON;
 	case S_DEAD:
 		return BT_DEAD;
+	case S_JOIN:
+		return BT_FOUND;
 	default:
 		return BT_JOINING;
 	}
@@ -754,14 +961,19 @@ bool bt_lost(void)
 
 bool bt_known(char name[BT_NAME + 1])
 {
-	memcpy(name, saved.name, BT_NAME);
+	memcpy(name, st == S_JOIN ? best_name : saved.name, BT_NAME);
 	name[BT_NAME] = 0;
 	return saved.known;
 }
 
+bool bt_changed(void)
+{
+	return changed;
+}
+
 int bt_tell(char *o, int size)
 {
-	static const char *const word[] = { "off", "reset", "strap", "boot", "keys", "call", "rest", "search", "join", "on", "bye", "dead" };
+	static const char *const word[] = { "off", "reset", "strap", "boot", "keys", "call", "rest", "search", "join", "on", "bye", "dead", "probe" };
 	int n = snprintf(o, (size_t)size, "bt %s, known %u, key %u", word[st], saved.known, saved.nkeys);
 
 	if (ngroups && n < size) {

@@ -51,7 +51,7 @@ You can do the same on the page if your SP-1 is connected. The page also shows t
 
 Bluetooth is always a little late, about 0.1 to 0.3 seconds. This is no problem if you listen. If you want to tap a beat, use headphones with a cable.
 
-The SP-1 has a chip of its own for Bluetooth, and Stemless uses the program that is already on this chip. It never changes the memory of the chip.
+The SP-1 has a chip of its own for Bluetooth, and Stemless uses the original program that is already on this chip. It never changes the memory of the chip. Some other firmware puts its own program on it. Headphones do not work then, and the page tells you this.
 
 ## What the controls do
 

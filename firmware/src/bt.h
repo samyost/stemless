@@ -23,6 +23,7 @@ enum bt_view {
 	BT_SEARCHING,		/* it looks for headphones that are in pairing mode */
 	BT_ON,			/* the headphones play */
 	BT_DEAD,		/* the module does not answer: this stays for two seconds */
+	BT_FOUND,		/* it has found new headphones, and it connects to them */
 };
 
 /* Reads the saved headphones. If Bluetooth was on, it calls them. */
@@ -47,16 +48,24 @@ bool bt_lost(void);
 /* From the slow thread, and once before the power goes off: saves what is new. */
 void bt_save(bool last);
 
+/* From the slow thread: if the module does not answer, this finds out what it does, for the fault text. */
+void bt_probe(void);
+
 /* Before the power goes off. */
 void bt_down(void);
 
-/* The name of the headphones, "" = it does not know any, or they have no name. */
+/* The name of the headphones that it knows or has just found, "" = none, or they have no name. */
 #define BT_NAME		20
 bool bt_known(char name[BT_NAME + 1]);
+
+/* The chip works, but the program in it is not the original one: another firmware has changed it. */
+bool bt_changed(void);
 
 /* For the fault text: the version of the module's program, its groups of
  * functions and the last messages from it. Returns the length.
  */
 int bt_tell(char *out, int size);
+/* What bt_probe() has found, 0 = nothing to tell. */
+int bt_probe_tell(char *out, int size);
 
 #endif /* SL_BT_H_ */
