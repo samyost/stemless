@@ -1,0 +1,30 @@
+"""The guide and the screen of a song as a person finds them: short chapters, one open at a time, and a drawing for each action."""
+from look import *; import re; from recording import make
+check = Check("the guide"); WAV, _, _ = make('/tmp/small.wav', bars=8)
+KEYS = {'fn': 'function', 'play': 'play', '-': 'minus', '+': 'plus'}
+with sync_playwright() as pw:
+    for w, h, dark in ((390, 744, False), (320, 568, True), (1280, 800, False)):
+        v = Look(pw, w, h, dark=dark, mobile=w < 900, real=True); at = f"{w}x{h}"; v.guide(); ch = v.p.locator('#guide .ch'); n = ch.count(); push = lambda q: q.tap() if v.mobile else q.click(); is_open = lambda: v.p.evaluate("()=>[...document.querySelectorAll('#guide .ch')].map((e,i)=>e.open?i:-1).filter(i=>i>=0)")
+        check(at + ": all chapters are closed at first", is_open() == [] and n == 10, is_open(), n)
+        for k in range(n):
+            push(ch.nth(k).locator('summary')); v.wait(60); check(f"{at}: chapter {k + 1} opens, and the others are closed", is_open() == [k], is_open())
+            wide = v.p.evaluate("k=>{const g=document.querySelector('#guide'),W=g.getBoundingClientRect().right;return [...document.querySelectorAll('#guide .ch')[k].querySelectorAll('*')].filter(e=>!e.closest('svg')&&(e.getBoundingClientRect().right>W+.5||e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline'&&!e.matches('select,input')&&e.clientWidth)).map(e=>e.tagName+' '+e.textContent.slice(0,40))}", k); check(f"{at}: chapter {k + 1} fits", not wide, wide[:4])
+        push(ch.nth(n - 1).locator('summary')); check(at + ": a second push closes it", is_open() == [])
+        if w == 1280: v.p.locator('#guide .ch summary').nth(2).focus(); v.p.keyboard.press('Enter'); v.wait(100); check("the Enter key opens a chapter", is_open() == [2], is_open())
+        check(at + ": the page is not wider than the window", v.p.evaluate("()=>document.documentElement.scrollWidth<=innerWidth&&document.getElementById('guide').scrollWidth<=document.getElementById('guide').clientWidth")); check(at + ": no errors", not v.errs, v.errs[:3]); v.close()
+    v = Look(pw); v.guide(); items = v.p.evaluate("""()=>[...document.querySelectorAll('#guide .how>li')].map(e=>({p:e.dataset.p||'',svg:!!e.querySelector('svg.sp'),t:e.textContent.replace(/\\u2060/g,'').trim(),l:[...e.querySelectorAll('p')].map(p=>{const c=p.cloneNode(true);c.querySelectorAll('[role=img]').forEach(i=>i.replaceWith(i.getAttribute('aria-label')));c.querySelectorAll('button').forEach(i=>i.remove());return c.textContent.replace(/\\u2060/g,'').replace(/\\s+/g,' ').trim()}).filter(Boolean),
+        hold:e.querySelectorAll('svg.sp .h').length,push:e.querySelectorAll('svg.sp g.p').length,on:e.querySelectorAll('svg.sp circle.p').length}))"""); text = v.p.evaluate("()=>document.querySelector('#guide').textContent.replace(/\\u2060/g,'').replace(/\\s+/g,' ')")
+    words = len(text.split()); check("it is short: at most 1000 words", words <= 1000, words); long_ = [l for i in items for l in i['l'] if len(l.split()) > 36]; check("no paragraph has more than 36 words", not long_, long_)
+    check("each action has its drawing", len(items) > 40 and all(i['svg'] == bool(i['p']) for i in items), [i['t'][:40] for i in items if i['svg'] != bool(i['p'])]); check("no open signs", not re.search(r'[{}]|undefined|null', text), re.findall(r'.{20}[{}].{20}', text)); check("full sentences", all(l[-1] in '.?' for i in items for l in i['l']), [l for i in items for l in i['l'] if l[-1] not in '.?'])
+    big = re.findall(r'\b(?!SP-1\b)\w*[A-Z]\w*', re.sub(r'SP-1', '', v.p.evaluate("()=>[...document.querySelectorAll('#guide h1,#guide h2,#guide h3,#guide summary,#guide p,#guide .fad')].map(e=>{const c=e.cloneNode(true);c.querySelectorAll('select').forEach(x=>x.remove());return c.textContent.replace(/\\u2060/g,'')}).join(' ')"))); check("small letters", not big, big)
+    bad = []                                     # what a drawing shows is what its sentence says
+    for i in items:
+        s = ' '.join(i['l']); held = [k for w_ in i['p'].split() if w_[0] == 'h' for k in ([w_[2:]] if not w_[2:].isdigit() else list(w_[2:]))]; pushed = [k for w_ in i['p'].split() if w_[0] == 'p' for k in ([w_.split(':')[1]] if not w_.split(':')[1].isdigit() else list(w_.split(':')[1]))]; moved = [f for w_ in i['p'].split() if w_[0] == 'm' for f in w_[2:]]; lit = [int(w_[2:]) for w_ in i['p'].split() if w_[0] == 'l']
+        if i['p'] and (i['hold'] != len(set(held)) or i['push'] != len(set(pushed) - set(held)) + len(moved) or i['on'] != sum(lit)): bad.append((i['t'][:50], i['p'], i['hold'], i['push'], i['on']))
+        if 'mic' in pushed and 'microphone' not in s or any(k in ('up', 'dn') for k in pushed + held) and 'rocker' not in s or any(k in ('-', '+') for k in pushed) and not ('minus' in s or 'plus' in s): bad.append((i['t'][:50], i['p'], s))
+    check("the drawings show what the sentences say", not bad, bad); check("no errors", not v.errs, v.errs[:3]); v.close()
+    # the screen of a song: the parts are closed, and their values are beside the names
+    v = Look(pw, real=True); v.new(); seen = v.p.evaluate("()=>document.querySelector('#vNew').innerText.split(/\\s+/).length"); check("the recording menu is short", seen <= 50, seen); v.give(WAV); heads = lambda: [t.replace('\n', ' ') for t in v.p.locator('#vSong .ch:visible>summary').all_inner_texts()]; check("the parts of a song, with their values", [re.sub(r'\d:\d\d', 'T', t) for t in heads()] == ['sounds', 'length T', 'lyrics none', 'chords'], heads()); check("all are closed", v.p.evaluate("()=>[...document.querySelectorAll('#vSong .ch')].every(e=>!e.open)")); seen = v.p.evaluate("()=>document.querySelector('#vSong').innerText.split(/\\s+/).length"); check("the screen of a song is short", seen <= 50, seen)
+    for q, inside in (('#cutBox', '#cutShort'), ('#lyrBox', '#lyrGo'), ('#recMore', '#recUse')): v.p.locator(q + ' summary').tap(); v.wait(80); check("a push opens " + q, v.p.locator(inside).is_visible())
+    check("no errors", not v.errs, v.errs[:3]); v.close()
+check.end()

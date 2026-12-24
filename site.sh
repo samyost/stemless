@@ -16,13 +16,7 @@ change(re.search(r'<meta name="claude:search".*', s)[0], '''<meta name="descript
 <meta property="og:title" content="Stemless makes the SP-1 a synth">
 <meta property="og:description" content="It plays four sounds with chords, rhythms, arpeggios and drums, and it needs no recordings. You can play it in the browser or load it into an SP-1.">
 <meta property="og:image" content="https://samyost.github.io/stemless/picture.png">''')
-change('<h2>You can send your settings to the chat</h2>', '<h2>You can copy your settings</h2>')
-change('<p>Copy them when you like a sound. If you paste them in the chat, they can become the new start.</p>', '<p>This copies all your settings as text, so you can keep them or send them to a friend.</p>')
-change('\n</aside>\n</div>', '''
-  <p>The <a href="https://github.com/samyost/stemless" style="color:inherit">source code</a> is open. It uses <a href="https://github.com/samyost/stemless/blob/main/NOTICE.md" style="color:inherit">the work of others</a>.</p>
-</aside>
-</div>''')
-change('On the website, you can also send the song to a real SP-1.', 'If your SP-1 is connected, you can also put the song on it.')
+change('some goofball did.</p>', 'some goofball did. the <a href="https://github.com/samyost/stemless" style="color:inherit">source code</a> is open, and it uses <a href="https://github.com/samyost/stemless/blob/main/NOTICE.md" style="color:inherit">the work of others</a>.</p>')
 change('\n</body>', '\n<script src="usb.js"></script>\n</body>')
 open('docs/index.html', 'w').write(s)
 r = lambda f: open('docs/' + f).read().replace('</script', '<\\/script')

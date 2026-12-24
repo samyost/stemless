@@ -8,7 +8,7 @@ def sim_read():                              # not faster than a real SP-1
     elif ahead < -.25: slow[0] -= ahead; clock[0], clock[1] = time.time(), d.t
     return None if sim['lost'] else d.cmd('usbd Take').strip()
 with sync_playwright() as pw:
-    b = pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required']); c = b.new_context(viewport=dict(width=1360, height=940)); c.add_init_script(MOCK); c.add_init_script(FAKE); p = c.new_page(); errs = []
+    b = pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required']); c = b.new_context(viewport=dict(width=1360, height=940)); c.add_init_script(MOCK); c.add_init_script(FAKE); c.add_init_script("addEventListener('DOMContentLoaded',()=>{for(const e of document.querySelectorAll('#vSong .ch'))e.open=true;for(const e of document.querySelectorAll('#guide .ch')){e.removeAttribute('name');e.open=true}})"); p = c.new_page(); errs = []
     p.on('pageerror', lambda e: errs.append(str(e))); p.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'ERR_' not in m.text else None)
     for n, f in (('simOpen', sim_open), ('simWrite', sim_write), ('simRead', sim_read)): p.expose_function(n, f)
     p.goto(URL); p.wait_for_timeout(400); T = lambda q: p.evaluate("q=>{const e=document.querySelector(q);return e?e.innerText.replace(/\\u2060/g,'').replace(/\\s+/g,' ').trim():''}", q); wait = pause; say = lambda: T('#say'); small = lambda: T('#small')

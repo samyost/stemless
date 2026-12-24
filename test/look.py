@@ -11,8 +11,9 @@ class Check:
         else: s.bad += 1; print("FAILED", name, *info, flush=True)
     def end(s): print(f"{s.name}: passed {s.good} failed {s.bad}"); sys.exit(s.bad > 0)
 class Look:
-    def __init__(s, pw, w=390, h=744, dark=False, mobile=True, init='', policy='no-user-gesture-required', browser=None):
+    def __init__(s, pw, w=390, h=744, dark=False, mobile=True, init='', policy='no-user-gesture-required', browser=None, real=False):
         s.b = browser or pw.chromium.launch(args=["--autoplay-policy=" + policy]); s.c = s.b.new_context(viewport=dict(width=w, height=h), device_scale_factor=2 if w < 700 else 1.25, has_touch=mobile, is_mobile=mobile, color_scheme="dark" if dark else "light")
+        if not real: s.c.add_init_script("addEventListener('DOMContentLoaded',()=>{for(const e of document.querySelectorAll('#vSong .ch'))e.open=true;for(const e of document.querySelectorAll('#guide .ch')){e.removeAttribute('name');e.open=true}})")   # all chapters are open, so that a test finds each control at once
         if init: s.c.add_init_script(init)
         font = os.environ.get('FONT', '')                                          # a copy of the font Archivo, if there is one on this computer
         if os.path.exists(font): css = "@font-face{font-family:Archivo;font-weight:100 900;font-stretch:62% 125%;src:url(https://fonts.gstatic.com/a.woff2) format('woff2')}"; s.c.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/css', body=css)); s.c.route('https://fonts.gstatic.com/**', lambda r: r.fulfill(status=200, content_type='font/woff2', body=open(font, 'rb').read(), headers={'access-control-allow-origin': '*'}))

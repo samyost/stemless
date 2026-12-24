@@ -20,5 +20,5 @@ with sync_playwright() as pw:
     v.tap(FN); v.wait(200); v.down(0); v.wait(600); check("while you hold it", v.say() == "Hold the button until it is saved.", v.say()); v.wait(700); v.up(0); v.wait(200); check("saved", v.say() == "You saved song A1." and v.small() == "Push Function and then button 1 to hear it again.", v.say(), v.small()); q = json.loads(v.p.evaluate("()=>localStorage.getItem('four-chord-songs')")); check("the song has its loops", q[0]['m'][:20] == v.state()['m'][:20], q[0].get('m'))
     v.reload(); check("the loops are still there when you open the page again", v.state()['m'] == q[0]['m']); v.tap(PLAY); v.wait(900); check("and it plays", v.icon() == 'stop' and v.say() == "You hear your song.", v.say())
     v.start('Empty'); v.wait(1200); check("Empty has no loops", v.state()['m'] is None, v.state()['m']); v.start('Cold front'); v.wait(1500); check("the first song has them", v.state()['m'][0] == 64, v.state()['m'][:20])
-    v.guide(); v.shot("L4"); v.p.locator("h2:has-text('A sound can repeat what you do')").scroll_into_view_if_needed(); v.wait(200); v.shot("L5"); check("no errors", not v.errs, v.errs); v.close()
+    v.guide(); v.shot("L4"); v.p.locator("h3:has-text('a loop with both hands')").scroll_into_view_if_needed(); v.wait(200); v.shot("L5"); check("no errors", not v.errs, v.errs); v.close()
 check.end()

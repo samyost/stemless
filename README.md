@@ -18,7 +18,7 @@ There is also an [easy mode](#the-easy-mode). In the easy mode, you lead a band 
 
 1. Open [the page](https://samyost.github.io/stemless/) in Chrome or Edge on a computer. If you have no internet there, use the file `stemless-sp1.html`, which is the same page in one file. Chrome on an Android phone can also load the firmware, but only a simulated phone has tested this until now.
 2. Take the USB cable out of the SP-1. Hold track button 1 and track button 4, and connect the cable to the computer while you hold them.
-3. On the page, open **Put the firmware on your SP-1**. Set the check mark, push the button, and choose the SP-1 from the list. It takes about ten seconds.
+3. On the page, open the guide, and then open **put stemless on your SP-1**. Set the check mark, push the button, and choose the SP-1 from the list. It takes about ten seconds.
 
 The updater of the SP-1 is in a part of the memory that neither this firmware nor the page can change. For this reason, these steps always work, also when a firmware is broken. [Solderless](https://solderless.engineering) can load the file `stemless-sp1.bin` too.
 
@@ -120,7 +120,7 @@ There are four drum kits and twelve ready beats. While you tap, push the rocker 
 
 The page can make a song from a recording, for example an MP3 file or a video file. Use music that you made yourself, or music that you are allowed to use.
 
-1. Push the plus button above the text, and then push **Choose a recording**. You can also push **Record now** and use the microphone. The recording stays on your device.
+1. Push the plus button above the text, and then push **choose a recording**. You can also push **record now** and use the microphone. The recording stays on your device.
 2. The page finds the beat, the drums, the bass, the chords and the melody. If somebody sings, the voice becomes a melody without words. A song of four minutes takes about one minute.
 3. Play the recording and the song to compare them. The page shows the chords that it heard. You can change them, or paste the chords that you have, also in another key.
 4. If your SP-1 is connected, the song goes to it directly. You can also save the song in a file.
@@ -137,15 +137,15 @@ To save a song, push the small arrow on its tab or in the list. You then see one
 
 The tab keeps what you change in its song, and the place keeps the song as you saved it. A small mark shows that the two are different. You can then save the song again, or go back to the saved version. The page also keeps the original that it made from the recording, so you can always go back to that one too.
 
-The tabs show the last eight songs, and **All songs** shows all of them. The browser keeps the notes and the lyrics of these songs on your device. It does not keep the recordings.
+The tabs show the last eight songs, and **all songs** shows all of them. The browser keeps the notes and the lyrics of these songs on your device. It does not keep the recordings.
 
 At the bottom of this list are four sample songs, one for each kind of music in the easy mode. The music is in `core/samples.py`.
 
 ### The lyrics
 
-The page can also show the lyrics of the recording. They take the place of the sentences above the SP-1, and they scroll as in a karaoke app. Each word lights up when it is sung. The Lyrics button at the top of the page changes between the lyrics and the usual sentences.
+The page can also show the lyrics of the recording. They take the place of the sentences above the SP-1, and they scroll as in a karaoke app. Each word lights up when it is sung. The lyrics button at the top of the page changes between the lyrics and the usual sentences.
 
-![The page on a phone. On the left, the lyrics are above the drawn SP-1, and the words that were sung are pink. On the right is the screen of the song, with its four sounds and its short version](docs/lyrics.png)
+![The page on a phone. On the left, the lyrics are above the drawn SP-1, and the words that were sung are pink. On the right is the screen of the song, with the sections of its short version](docs/lyrics.png)
 
 - The page reads the artist and the title in the sound file, and it asks [LRCLIB](https://lrclib.net) for the lyrics. LRCLIB is a free collection of lyrics on the internet. The page sends only these two names, and never the recording. You can turn this search off.
 - If the sound file has no names in it, write the artist and the title in the two fields. You can also choose a lyrics file from your device.
@@ -154,7 +154,7 @@ The page can also show the lyrics of the recording. They take the place of the s
 
 ### The short version for karaoke
 
-Most songs are too long for karaoke. The page can make a short version of a song, usually with a length of about two minutes. Push the tab of the song two times, and then push **The short version**.
+Most songs are too long for karaoke. The page can make a short version of a song, usually with a length of about two minutes. Push the tab of the song two times, open **length**, and then push **short version**.
 
 The page first finds the sections of the song. It uses the lines of the lyrics that come back, the parts in which nobody sings, and the places where the music changes. Then it keeps a short start, the first verse, the first chorus and the last chorus. If there is time, it adds other sections, for example the lines before the last chorus. The short version has a real end, and then the music stops.
 
@@ -180,7 +180,7 @@ The other controls do the same in both cases:
 
 Each player has six parts in each kind of music. What you tap is one more part of this player, and it stays when you change the music. If you play the chords, the bass and the melody follow you. The SP-1 keeps all of this when the power goes off, and it starts in the easy mode again. The music of the band is in `core/styles.py`, in a form that is easy to change.
 
-The guide on the page has all details.
+The guide on the page shows each action with a small drawing.
 
 ## What is in this repository
 
