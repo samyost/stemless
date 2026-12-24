@@ -411,7 +411,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <li data-p="h:fn"><h3>on and off</h3><p>hold {fn} for 1 second to turn an SP-1 on. hold it for 3 seconds to turn it off.</p></li>
     </ul>
   </details>
-  <p class="fine_">this is test version 19 of stemless, a private project. teenage engineering did not make it. some goofball did.</p>
+  <p class="fine_">this is test version 20 of stemless, a private project. teenage engineering did not make it. some goofball did.</p>
 </aside>
 </div>
 
@@ -779,22 +779,32 @@ const mark = (x, y, w, h, r) => { rc.beginPath(); rc.roundRect ? rc.roundRect(x,
 /* s has the notes of the last 16 steps, and s.next has the 15 steps that come. A real SP-1 does not say what comes */
 const past = s => new Int8Array(s.buffer, 79 * 4, 256), SIDES = 12, FLOOR = 11;
 const barOf = (s, live, step) => { const H = past(s); if (!live || !s[0] || !s.next) return H; const o = H.slice(); for (let c = 0; c < 4; c++) o.set(s.next.subarray((c * 16 + step + 1) * 4, (c * 16 + 16) * 4), (c * 16 + step + 1) * 4); return o; };
-const isDrums = c => easyOn() ? !c : snd(patch.p, c) === DRUMS, holds = c => easyOn() ? c === 2 : [4, 5, 6].includes(snd(patch.p, c));   /* organ, strings and brass sound until the next note */
+const isDrums = c => easyOn() ? !c : snd(patch.p, c) === DRUMS, ties = c => !easyOn() && patch.p[c * 12 + RHY] === 13 && (!live || live.ties), holds = c => easyOn() ? c === 2 : !ties(c) && [4, 5, 6].includes(snd(patch.p, c));   /* organ, strings and brass sound until the next note. In a song from a recording, the synth says how long each note is */
+const some = q => !!q && q.some(p => p >= 0), tie = q => !!q && q[0] < -1, whole = q => q.map(p => p < -1 ? -2 - p : p);   /* tie: at this step, the note from before still sounds */
+/* Sounds such as a pluck or a bell fade while their note goes on, and then the drawn note must fade, too. How strong is a note of channel c after n steps? 1 = as at its start, 0 = nobody hears it (26 dB softer).
+   FADE: the built-in sounds as in core.c, the seconds until they are 26 dB softer, and the part that stays. An own sound has both in its numbers */
+const FADE = [[.6, .55], [.62, 0], [1.9, .1], [1.9, 0], [.2, .92], [.8, .86], [.6, .6], [.3, .3]], fadeOf = () => easyOn() ? '' : [0, 1, 2, 3].map(c => [patch.p[c * 12 + SND], patch.p[c * 12 + TONE] >> 5, ...(patch.x?.[c] || []).slice(7, 9)].join()).join('|') + (last?.[72] || patch.g[0]);
+function fading(c) {
+  if (easyOn()) return () => 1; const own = patch.p[c * 12 + SND] > 15 && patch.x?.[c], [d, rest] = own ? [own[7] / 1000, own[8] / 1000] : FADE[snd(patch.p, c)] || [1, 1], k = 45 / (last?.[72] || patch.g[0] || 120) / Math.max(.01, d) / 2 ** (2.6 * (patch.p[c * 12 + TONE] / 1000 - .5));
+  return n => Math.max(0, 1 + Math.log10(rest + (1 - rest) * Math.exp(-k * n) + 1e-4) / 1.3);
+}
+const most = c => !easyOn() && patch.p[c * 12 + MOD] ? 4 : 99;   /* the notes of an arpeggio have at most 4 steps */
+const agoOf = (s, c, step) => { const H = past(s), at = i => H.subarray((c * 16 + i) * 4, (c * 16 + i) * 4 + 4); let j = 15; while (j > step && tie(at(j))) j--; return 16 - j; };   /* a note of the last bar still sounds at the start of this bar: how many steps ago did it start? */
 /* The line moves over the bar of now. Before the line are the notes that you heard, and they get a little weaker. After the line are the notes that come, and the nearest ones are the strongest.
    With a real SP-1, the notes of the last bar stay there as shadows, the oldest ones the weakest, after a gap */
 const light = (i, step, live, next) => !live || i === step ? 1 : i < step ? Math.max(.6, 1 - .06 * (step - i)) : next ? Math.max(.2, .6 - .08 * (i - step - 1)) : i - step < 3 ? 0 : .03 * (i - step);
 const beatLines = (x0, w, h, ink) => { rc.fillStyle = ink ? INK : '#fff'; rc.globalAlpha = .12; for (let i = 4; i < 16; i += 4) rc.fillRect(Math.round(x0 + i * w) - .5, 9, 1, h - 9); };
 function score(s, live, step, v) {           /* one bar of all four. The rows from the bottom to the top are the buttons from left to right. The higher the fader, the larger the marks */
-  const H = barOf(s, live, step), ink = v.tone !== 'dark', a = v.q && !v.lane ? v.q : phys, foot = v.heads.some(Boolean) ? 24 : 9, key = ['all', step, live, rw, rh, foot, v.off.join(''), v.focus, ink, a.map(x => Math.round(x * 20))].join() + H.join('');
+  const H = barOf(s, live, step), ink = v.tone !== 'dark', a = v.q && !v.lane ? v.q : phys, foot = v.heads.some(Boolean) ? 24 : 9, key = ['all', step, live, rw, rh, foot, v.off.join(''), v.focus, ink, a.map(x => Math.round(x * 20)), fadeOf()].join() + H.join('');
   if (key === drawn || !rw || rh < 40) return; drawn = key; const w = (rw - 2 * SIDES) / 16, bottom = rh - foot, top = 13, h = (bottom - top) / 4; rc.clearRect(0, 0, rw, rh); beatLines(SIDES, w, bottom, ink);
   if (live) { rc.globalAlpha = .16; mark(SIDES + step * w, 7, w, bottom - 5, 7); }
   for (let c = 0; c < 4; c++) {
-    if (v.off[c]) continue; const drums = isDrums(c), long = !drums && holds(c), n = i => H.subarray((c * 16 + i) * 4, (c * 16 + i) * 4 + 4), size = Math.min(10, Math.max(3, h * (.13 + .1 * a[c]))), base = bottom - c * h - 3, room = h - 6 - size; rc.fillStyle = ink ? INK : HUE[c];
+    if (v.off[c]) continue; const drums = isDrums(c), long = !drums && holds(c), soft = fading(c), n = i => H.subarray((c * 16 + i) * 4, (c * 16 + i) * 4 + 4), size = Math.min(10, Math.max(3, h * (.13 + .1 * a[c]))), base = bottom - c * h - 3, room = h - 6 - size; rc.fillStyle = ink ? INK : HUE[c];
     const dim = (v.focus !== undefined && v.focus !== c ? .34 : 1) * (live ? 1 : .75), y = p => base - size - Math.min(1, p) * room;
     for (let i = 0; i < 16; i++) {
-      const q = n(i); if (!q.some(p => p >= 0)) continue; const l = light(i, step, live && s[0], s.next) * dim, x = SIDES + i * w; let end = i + 1; if (long) while (end < 16 && !n(end).some(p => p >= 0)) end++;
+      let q = n(i), end = i + 1, ago = 0; if (!i && !drums && tie(q)) { q = whole(q); ago = live ? agoOf(s, c, step) : 0; } if (!some(q)) continue; const l = light(i, step, live && s[0], s.next) * dim, x = SIDES + i * w; if (!drums) while (end < 16 && (tie(n(end)) || long && end - i < most(c) && !some(n(end)))) end++;
       for (let k = 0; k < 4; k++) { const p = q[k]; if (p < 0) continue; if (drums) PART.forEach((t, j) => { if (p >> j & 1) { rc.globalAlpha = l; mark(x + 1 + t * w, y(ROW[k] / 23), Math.max(3, w * (p === 1 ? .62 : .3)), size * .8, size * .4); } });
-        else { const t = q[2] >= 0 ? size * .62 : size; if (end > i + 1) for (let m = i + 1; m < end; m++) { rc.globalAlpha = light(m, step, live && s[0], s.next) * dim * .62; rc.fillRect(SIDES + m * w - 1.5, y(p / 20) + (size - t) / 2, w + (m === end - 1 ? -1 : .5), t); } rc.globalAlpha = l; mark(x + 1.5, y(p / 20) + (size - t) / 2, w - 3, t, t / 2); } }
+        else { const t = q[2] >= 0 ? size * .62 : size; if (end > i + 1) for (let m = i + 1; m < end; m++) { rc.globalAlpha = light(m, step, live && s[0], s.next) * dim * .62 * soft(m - i + ago); rc.fillRect(SIDES + m * w - 1.5, y(p / 20) + (size - t) / 2, w + (m === end - 1 ? -1 : .5), t); } rc.globalAlpha = l * soft(ago); mark(x + 1.5, y(p / 20) + (size - t) / 2, w - 3, t, t / 2); } }
     }
   }
   rc.globalAlpha = 1;
@@ -807,23 +817,23 @@ function glide(s, now) {
   const want = count + (count & 1 ? swing : 0) + Math.min(1.3, (now - countAt) / d), dt = now - posAt; posAt = now; if (calm.matches) { pos = count; return; } pos += dt / d; const e = want - pos; pos = Math.abs(e) > 1.5 ? want : pos + e * (1 - Math.exp(-dt / 110)); if (count > 1e6) { count -= 8e5; pos -= 8e5; }
 }
 function fall(s, live, v) {
-  const play = live && s[0], up = play && !s.next, H = past(s), at = play ? pos : 0, zero = play ? count : 0, swing = play ? s[73] / 2000 : 0, key = play ? 0 : ['fall', rw, rh, v.off.join(''), v.focus, phys.map(x => Math.round(x * 20))].join() + H.join('');
+  const play = live && s[0], up = play && !s.next, H = past(s), at = play ? pos : 0, zero = play ? count : 0, swing = play ? s[73] / 2000 : 0, key = play ? 0 : ['fall', rw, rh, v.off.join(''), v.focus, phys.map(x => Math.round(x * 20)), fadeOf()].join() + H.join('');
   if (key && key === drawn || !rw || rh < 40) return; drawn = key; rc.clearRect(0, 0, rw, rh); const n = 16, sh = (rh - 2) / (n - .6), lw = (rw - 2 * inner - 3 * between) / 4, y = q => rh - (q + (q & 1 ? swing : 0) - at) * sh * (up ? -1 : 1), pale = y => Math.max(0, 1 - .86 * Math.max(0, (rh - y) / rh) ** .75);
-  const notes = (c, q) => { const j = q - zero; return !play ? (j >= 0 && j < 16 ? H.subarray((c * 16 + j) * 4, (c * 16 + j) * 4 + 4) : null) : j <= 0 ? (j > -16 ? H.subarray((c * 16 + (s[1] + j & 15)) * 4, (c * 16 + (s[1] + j & 15)) * 4 + 4) : null) : j < 16 && s.next ? s.next.subarray((c * 16 + (s[1] + j & 15)) * 4, (c * 16 + (s[1] + j & 15)) * 4 + 4) : null; }, some = q => q && q.some(p => p >= 0);
+  const notes = (c, q) => { const j = q - zero; return !play ? (j >= 0 && j < 16 ? H.subarray((c * 16 + j) * 4, (c * 16 + j) * 4 + 4) : null) : j <= 0 ? (j > -16 ? H.subarray((c * 16 + (s[1] + j & 15)) * 4, (c * 16 + (s[1] + j & 15)) * 4 + 4) : null) : j < 16 && s.next ? s.next.subarray((c * 16 + (s[1] + j & 15)) * 4, (c * 16 + (s[1] + j & 15)) * 4 + 4) : null; };
   const from = zero - 15, to = zero + 15; rc.fillStyle = '#fff'; for (let q = Math.ceil((up ? from : zero) / 4) * 4; q <= to + 1; q += 4) { const t = y(q); if (t < 2 || t > rh - 1) continue; rc.globalAlpha = (q - zero + (play ? s[1] : 0) & 15 ? .16 : .4) * pale(t); rc.fillRect(inner, Math.round(t) - 1, rw - 2 * inner, q - zero + (play ? s[1] : 0) & 15 ? 1 : 2); }
   for (let c = 0; c < 4; c++) {
-    if (v.off[c]) continue; const drums = isDrums(c), long = !drums && !up && holds(c), x0 = inner + c * (lw + between), big = .62 + .38 * phys[c], dim = v.focus !== undefined && v.focus !== c ? .34 : 1; rc.fillStyle = HUE[c];
-    for (let q = long ? from : up ? from : zero - 1; q <= to; q++) {
-      const p = notes(c, q); if (!some(p)) continue; const many = p[1] >= 0, w = Math.max(4, lw * (drums ? .2 : many ? .11 : .25) * big), room = lw - w - 8; let end = q + 1; if (long) while (end <= to && !some(notes(c, end))) end++;
-      const b = y(q), h = (long ? end - q : 1) * sh - 2.5, t = up ? b : b - h; if (t > rh || t + h < 0) continue;
+    if (v.off[c]) continue; const drums = isDrums(c), long = !drums && !up && holds(c), soft = fading(c), x0 = inner + c * (lw + between), big = .62 + .38 * phys[c], dim = v.focus !== undefined && v.focus !== c ? .34 : 1; rc.fillStyle = HUE[c];
+    for (let q = from; q <= to; q++) {
+      let p = notes(c, q), end = q + 1; if (!drums && tie(p)) { const was = notes(c, q - 1); if (q > from && (some(was) || tie(was))) continue; p = whole(p); } if (!some(p)) continue; const many = p[1] >= 0, w = Math.max(4, lw * (drums ? .2 : many ? .11 : .25) * big), room = lw - w - 8; if (!drums) while (end <= to && (tie(notes(c, end)) || long && end - q < most(c) && !some(notes(c, end)))) end++;
+      const b = y(q), h = (end - q) * sh - 2.5, t = up ? b : b - h; if (t > rh || t + h < 0) continue;
       for (let k = 0; k < 4; k++) { if (p[k] < 0) continue; if (drums) { PART.forEach((z, j) => { if (p[k] >> j & 1) { const r = (p[k] === 1 ? 1 : .42) * sh - 2.5, a = up ? b + z * sh : b - z * sh - r; rc.globalAlpha = dim * pale(a + r); mark(x0 + 4 + ROW[k] / 23 * room, a, w, r, Math.min(4, r / 2)); } }); continue; }
-        const x = x0 + 4 + Math.min(1, p[k] / 20) * room; if (long && h > sh * 1.5) { const g = rc.createLinearGradient(0, Math.max(0, t), 0, Math.min(rh, t + h)); g.addColorStop(0, HUE[c] + Math.round(255 * pale(Math.max(0, t))).toString(16).padStart(2, '0')); g.addColorStop(1, HUE[c] + Math.round(255 * pale(Math.min(rh, t + h))).toString(16).padStart(2, '0')); rc.globalAlpha = dim * .85; rc.fillStyle = g; mark(x, t, w, h, w / 2); rc.fillStyle = HUE[c]; } else { rc.globalAlpha = dim * pale(t + h); mark(x, t, w, h, Math.min(4, h / 2)); } }
+        const x = x0 + 4 + Math.min(1, p[k] / 20) * room; if (h > sh * 1.5) { const a = Math.max(0, t), z = Math.min(rh, t + h), g = rc.createLinearGradient(0, a, 0, z); for (let j = 0; j < 6; j++) { const Y = a + (z - a) * j / 5, n = Math.max(0, (up ? Y - t : t + h - Y) / sh); g.addColorStop(j / 5, HUE[c] + Math.round(255 * pale(Y) * soft(n)).toString(16).padStart(2, '0')); } rc.globalAlpha = dim * .85; rc.fillStyle = g; mark(x, t, w, h, Math.min(4.5, w / 2)); rc.fillStyle = HUE[c]; } else { rc.globalAlpha = dim * pale(t + h); mark(x, t, w, h, Math.min(4, h / 2)); } }
     }
   }
   rc.globalAlpha = 1;
 }
 function notes(s, live, step, v) {           /* one channel: its notes, or its drums */
-  const sel = v.sel, easy = easyOn(), drums = isDrums(sel), H = barOf(s, live, step).subarray(sel * 64, sel * 64 + 64), hits = drums || easy || patch.p[sel * 12 + RHY] > 12 ? H.reduce((m, v, i) => v < 0 ? m : m | 1 << (i >> 2), 0) : patch.p[sel * 12 + RHY] < 12 ? HITS[patch.p[sel * 12 + RHY]] : patch.r[sel] || HITS[4], names = v.heads.some(Boolean), key = [sel, step, live, hits, rw, rh, v.bars, v.ghost, names].join() + H.join('');
+  const sel = v.sel, easy = easyOn(), drums = isDrums(sel), H = barOf(s, live, step).subarray(sel * 64, sel * 64 + 64), hits = drums || easy || patch.p[sel * 12 + RHY] > 12 ? H.reduce((m, v, i) => v < 0 ? m : m | 1 << (i >> 2), 0) : patch.p[sel * 12 + RHY] < 12 ? HITS[patch.p[sel * 12 + RHY]] : patch.r[sel] || HITS[4], names = v.heads.some(Boolean), soft = fading(sel), key = [sel, step, live, hits, rw, rh, v.bars, v.ghost, names, fadeOf()].join() + H.join('');
   if (key === drawn || !rw || rh < 40) return; drawn = key;
   const w = (rw - 2 * SIDES) / 16, bottom = rh - (names ? 25 : 10), h = bottom - (v.bars ? 14 : 0), base = h - (v.bars ? 1 : 9), r = drums ? Math.min(6, w * .24, h * .07) : Math.min(8, w * .36, h * .08), top = drums ? 24 : Math.max(24, ...H); rc.clearRect(0, 0, rw, rh); beatLines(SIDES, w, h - 6, true); rc.fillStyle = rc.strokeStyle = INK; rc.lineWidth = 2;
   for (let i = 0; i < 16; i++) {
@@ -831,8 +841,8 @@ function notes(s, live, step, v) {           /* one channel: its notes, or its d
     if (live && i === step) { rc.globalAlpha = .16; mark(x - w / 2, 7, w, h - 6, 7); }
     if (!v.bars) { rc.globalAlpha = hits >> i & 1 ? 1 : i % 4 ? .24 : .6; rc.fillRect(x - w * .4, bottom - 3, w * .8, 3); }
     const dot = (x, n) => { rc.globalAlpha = (v.ghost ? .8 : 1) * light(i, step, live && s[0], s.next); rc.beginPath(); rc.arc(x, base - r - n / top * (base - 2 * r - 12), v.ghost ? r - 1 : r, 0, 7); v.ghost ? rc.stroke() : rc.fill(); };
-    let end = i + 1; if (!drums && !v.ghost && holds(sel)) while (end < 16 && !H.subarray(end * 4, end * 4 + 4).some(p => p >= 0)) end++;
-    for (let k = 0; k < 4; k++) { const n = H[i * 4 + k]; if (n < 0) continue; if (drums) PART.forEach((t, j) => { if (n >> j & 1) dot(SIDES + (i + .25 + t) * w, ROW[k]); }); else { for (let m = i; m < end && end > i + 1; m++) { rc.globalAlpha = .7 * light(m, step, live && s[0], s.next); rc.fillRect(m === i ? x : SIDES + m * w, base - r - n / top * (base - 2 * r - 12) - r * .5, m === i ? w / 2 + .5 : w + (m === end - 1 ? -2 : .5), r); } dot(x, n); } }
+    const at = i => H.subarray(i * 4, i * 4 + 4), on = !i && !drums && tie(at(0)), q = on ? whole(at(0)) : at(i), ago = on && live ? agoOf(s, sel, step) : 0; let end = i + 1; if (!drums && !v.ghost) while (end < 16 && (tie(at(end)) || holds(sel) && end - i < most(sel) && !some(at(end)))) end++;
+    for (let k = 0; k < 4; k++) { const n = q[k]; if (n < 0) continue; if (drums) PART.forEach((t, j) => { if (n >> j & 1) dot(SIDES + (i + .25 + t) * w, ROW[k]); }); else { for (let m = i; m < end && end > i + 1; m++) { rc.globalAlpha = .7 * light(m, step, live && s[0], s.next) * soft(m - i + ago); rc.fillRect(m === i ? x : SIDES + m * w, base - r - n / top * (base - 2 * r - 12) - r * .5, m === i ? w / 2 + .5 : w + (m === end - 1 ? -2 : .5), r); } dot(x, n); } }
   }
   if (v.bars) for (let b = 0; b < 8; b++) { const t = (rw - 2 * SIDES) / 8, x = SIDES + b * t + 2; rc.globalAlpha = .2; mark(x, bottom - 7, t - 4, 7, 3.5); const f = Math.min(1, v.bars - b); if (f > 0) { rc.globalAlpha = 1; mark(x, bottom - 7, (t - 4) * f, 7, 3.5); } }   /* a take: up to eight bars */
   rc.globalAlpha = 1;
@@ -1389,7 +1399,10 @@ function sectionRows(it) {
   [...box.querySelectorAll('input')].forEach((i, k) => { i.checked = !!B.keep[k]; });
 }
 /* ---------- the versions: the full song, or the sections that the person wants ---------- */
-const asSong = q => ({ p: q.p, g: q.g, r: q.r, s: q.s, m: q.m, l: asText(q.l), f: q.f || [0, 1, 2, 3].map(c => q.p[c * 12 + VOL] / 1000) });
+function asSong(q) {                         /* a singer gets the sound "Voice", because it holds a long note, and most other sounds fade */
+  const v = { p: q.p, g: q.g, r: q.r, s: q.s, m: q.m, l: asText(q.l), f: q.f || [0, 1, 2, 3].map(c => q.p[c * 12 + VOL] / 1000) }, one = q.voices?.sung && Sounds.LIST.find(s => s.name === 'Voice'); if (!one) return v;
+  const { x, w } = Song.read([...Song.make({ p: v.p, g: v.g }), ...Sounds.pieces(3, one, {})]); v.p = [...v.p]; v.p[3 * 12 + SND] = 16 + one.from; return { ...v, x, w };
+}
 function arrange(it, again) {                /* find the sections, with the lyrics if their times are right. again: keep the choice of the person if the sections are the same */
   const B = it.big, R = Rec.full(B.R), f = B.found, was = JSON.stringify(B.list?.map(s => [s.a, s.z])); let l = null; if (f && f.timed && f.fits) { const at = t => (Rec.where(R, t + f.by) + 16 * R.from) / 16; B.lines = Lyrics.place(f.lines, R.ear, f.move).map((v, i) => ({ x: at(v.s), e: at(v.e), text: f.lines[i].text })); l = Rec.sections(R, B.lines); }
   B.byEar = !l?.length; if (B.byEar) { if (!B.ear) { l = Rec.sectionsByEar(R); B.ear = { list: l, lines: R.lines }; } l = B.ear.list; B.lines = B.ear.lines; } B.list = l; if (!again || was !== JSON.stringify(l.map(s => [s.a, s.z]))) B.keep = Rec.choose(R, l, it.want);

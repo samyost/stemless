@@ -1,6 +1,6 @@
 # How the small networks are made
 
-`../nets.js` has the numbers of eight small networks: the drums, the bass, the melody, the chords, the start of the bar, the usual beats, the start of a chord, and the singer. They learned from made-up music only. No real song is in it.
+`../nets.js` has the numbers of nine small networks: the drums, the bass, the melody, the chords, the start of the bar, the usual beats, the start of a chord, the singer, and new syllables in a held note. They learned from made-up music only. No real song is in it.
 
 You need Python with numpy, scipy, jax and pyworld, and the programs fluidsynth (with the sound fonts FluidR3 and TimGM6mb), ffmpeg and espeak-ng.
 
@@ -36,6 +36,16 @@ DROP=.15 HE=48 STEPS=26000 python3 small.py /tmp/prep.npz prep2.npz nets.npz net
 python3 exportnets.py nets.npz melnet.npz vnet.npz      # writes ../nets.js; then run ../build.sh
 ```
 
+## Held notes
+
+If a singer holds a note, the other networks often start it again, because most notes are short. So one more network looks only at this question: does he still hold the note, or does a new syllable start at the same height? Right before a new syllable, nearly all overtones get softer for a moment. The network has only 2,002 numbers, and it needs the files of the last section.
+
+```sh
+python3 hold.py 20000 20320 a.npz; python3 hold.py 20320 20640 b.npz      # singers who hold notes for a long time, with soft consonants
+python3 holdnet.py hold.npz a.npz b.npz
+python3 exporthold.py hold.npz           # adds it to ../nets.js. Do this again after each exportnets.py
+```
+
 ## The microphone of one sound
 
 `../../web/ear.js` listens to one voice alone, so it needs only one very small network. This one hears where each syllable starts. The other parts of it, for example the pitch and the rhythm, are normal programs without training.
@@ -51,6 +61,6 @@ python3 exportmic.py net.npz             # writes the network into ../../web/ear
 
 ## Tests
 
-`songs.py 0 40 data`, `songs_voice.py`, `songs_long.py` and `songs_live.py 0 12` make the test songs. Other voices sing in them. In the songs of `songs_live.py`, the singer changes some notes each time, as a real one does.
+`songs.py 0 40 data`, `songs_voice.py`, `songs_long.py`, `songs_live.py 0 12` and `songs_held.py 0 8` make the test songs. Other voices sing in them. In the songs of `songs_live.py`, the singer changes some notes each time, as a real one does.
 
-`../test/evalsong.cjs`, `../test/evallong.cjs 200 201 202 203 204 205 206 207` and `../test/tune.cjs` compare the finished songs with the truth, and `../test/melody.cjs 300 301 302 303 304 305 306 307 308 309 310 311` does this for the melody alone.
+`../test/evalsong.cjs`, `../test/evallong.cjs 200 201 202 203 204 205 206 207` and `../test/tune.cjs` compare the finished songs with the truth, and `../test/melody.cjs 300 301 302 303 304 305 306 307 308 309 310 311` does this for the melody alone. `../test/held.cjs 400 401 402 403 404 405 406 407` counts how many held notes stay whole.

@@ -47,7 +47,7 @@ The Bluetooth chip has a memory of its own. Stemless uses the original program i
 
 ## How well the page hears a recording
 
-In tests with made-up music, the page finds about 9 of 10 drum hits and chords, and 8 to 9 of 10 notes of the bass and the melody. Real recordings are harder. In four real songs with a singer, it found 5 to 7 of 10 sung notes. If somebody raps, most notes of the melody are wrong.
+In tests with made-up music, the page finds about 9 of 10 drum hits and chords, and 8 to 9 of 10 notes of the bass and the melody. Real recordings are harder. In four real songs with a singer, it found about 5 of 10 sung notes, and about half of the long notes stayed whole. If somebody raps, most notes of the melody are wrong.
 
 In tests with made-up voices at the microphone, about 9 of 10 hits and notes are right.
 

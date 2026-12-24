@@ -2,7 +2,7 @@
    The version on claude.ai does not have this file, because a page there cannot use USB. */
 (() => {
 'use strict';
-const FW = { file: 'stemless-sp1.bin', version: '0.13.2', size: 191176, sha: 'b969fb1303423a5e6d7ab901a5a00d35dfcaece70fc9ef49eee2e45bd3ec2098' };   /* site.sh writes these */
+const FW = { file: 'stemless-sp1.bin', version: '0.14.0', size: 191448, sha: '40782a818ba711c48e3f569c420cbe2955c4968242df06fba3af24cbf566160d' };   /* site.sh writes these */
 const UPDATER = { vendorId: 0x2367, productId: 0x1701 }, PLAYER = { vendorId: 0x1209, productId: 0x0004 };
 const page = window.stemless, sleep = ms => new Promise(r => setTimeout(r, ms)), le32 = v => [v & 255, v >>> 8 & 255, v >>> 16 & 255, v >>> 24];
 
@@ -221,7 +221,7 @@ const box = document.createElement('section'); box.id = 'sp1'; box.innerHTML = `
     <li>set the check mark, push the button, and choose the SP-1 from the list. then let go.</li>
   </ol>
   <label><input type="checkbox" id="uYes"><span>I know that the original firmware cannot come back.</span></label>
-  <button type="button" class="do" id="uFlash" disabled>load version 0.13.2</button>
+  <button type="button" class="do" id="uFlash" disabled>load version 0.14.0</button>
   <div class="bar" id="uBar" hidden><i></i></div>
   <p id="uSaid" role="status"></p>
   <p id="uAlways">these steps always work, also when a firmware is broken. you can also <button type="button" id="uOther" style="text-decoration:underline">load another file</button> or <a id="uSave" href="${FW.file}" download="${FW.file}" style="color:inherit">download this one</a>.</p>
@@ -271,7 +271,7 @@ async function connect(link, quiet) {
   if (busy || sp1) return; busy = true; $('uGo').disabled = true; put('uState', 'the page connects to your SP-1.');
   const me = new Player(link);
   try {
-    await me.start(); sp1 = me; const info = { rule: r => me.send('r', [r]), play: q => { now(me, q); return tooOld(me, q) && OLDER; }, easy: on => before(me, 8) ? OLDER : void me.send('e', [on]), places: me.places, songs: () => me.songs, ready: () => me.ready, save: (n, q) => give(me, n, q),
+    await me.start(); sp1 = me; const info = { rule: r => me.send('r', [r]), play: q => { now(me, q); return tooOld(me, q) && OLDER; }, easy: on => before(me, 8) ? OLDER : void me.send('e', [on]), places: me.places, ties: !before(me, 14), songs: () => me.songs, ready: () => me.ready, save: (n, q) => give(me, n, q),
       old: before(me, 12) ? OLDER : null, add: o => me.row(255, o), ver: (c, what) => before(me, 12) ? OLDER : void me.send('v', [c, what]), hush: v => before(me, 12) ? OLDER : void me.send('q', [before(me, 13) && v ? 1 : v]), near: () => !before(me, 13) && !!(me.now?.flags & 132), far: () => !!(me.now?.flags & 128),   /* near: only this person hears the SP-1, in headphones. far: they are Bluetooth headphones */
       async clear(n) { const done = new Promise(ok => { me.waits['c' + n] = ok; setTimeout(() => ok(0), 5000); }); await me.send('c', [n]); return await done ? '' : 'the SP-1 did not clear this place. try again.'; } };
     page.begin(info);

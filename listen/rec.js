@@ -77,14 +77,14 @@ function stretch(x, r) {                     /* the same sound r times faster in
   const n = Math.floor((x.length - 3) / r), o = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i * r, k = Math.floor(t), f = t - k, a = x[k - 1] || 0, b = x[k], c = x[k + 1] || 0, d = x[k + 2] || 0; o[i] = b + .5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); } return o;
 }
 async function listen(x, wasm, tell, side, W) {   /* side: half the difference of left and right, or nothing. W: the numbers of the second network */
-  const e = wasm.exports, T = Math.floor(x.length / HOP) + 1, A = new Float32Array(T * 88), O = new Float32Array(T * 88), at = p => new Float32Array(e.memory.buffer, p, 172 * 88), T2 = (T + 1) >> 1, M = new Float32Array(T2 * MB).fill(-80), S = new Float32Array(T2 * SB).fill(-80); let top = 1e-6; for (const v of x) if (Math.abs(v) > top) top = Math.abs(v); const g = -20 * Math.log10(top), dB = v => Math.min(20, Math.max(-80, v + g));
+  const e = wasm.exports, T = Math.floor(x.length / HOP) + 1, A = new Float32Array(T * 88), O = new Float32Array(T * 88), at = p => new Float32Array(e.memory.buffer, p, 172 * 88), T2 = (T + 1) >> 1, M = new Float32Array(T2 * MB).fill(-80), S = new Float32Array(T2 * SB).fill(-80), Q = W && new Uint8Array(T * NL); let top = 1e-6; for (const v of x) if (Math.abs(v) > top) top = Math.abs(v); const g = -20 * Math.log10(top), dB = v => Math.min(20, Math.max(-80, v + g));
   for (let t = 0; t < T; t += STEP) {
     const from = (t - 15) * HOP, m = Math.min(STEP, T - t);
     if (side && W) { const r = spectrum(e, side, from); for (let i = 0; i < m; i += 2) for (let b = 0; b < SB; b++) S[(t + i >> 1) * SB + b] = dB(r[(15 + i) * 309 + 56 + b]); }
     const a = new Float32Array(e.memory.buffer, e.notes_in(), NS); for (let i = 0; i < NS; i++) a[i] = x[from + i] || 0;
-    e.notes_run(); A.set(at(e.notes_note()).subarray(15 * 88, (15 + m) * 88), t * 88); O.set(at(e.notes_onset()).subarray(15 * 88, (15 + m) * 88), t * 88); if (W) { const r = new Float32Array(e.memory.buffer, e.notes_raw(), 172 * 309); for (let i = 0; i < m; i += 2) for (let b = 0; b < MB; b++) M[(t + i >> 1) * MB + b] = dB(r[(15 + i) * 309 + 20 + b]); } if (tell) await tell(.8 * Math.min(1, (t + STEP) / T));
+    e.notes_run(); A.set(at(e.notes_note()).subarray(15 * 88, (15 + m) * 88), t * 88); O.set(at(e.notes_onset()).subarray(15 * 88, (15 + m) * 88), t * 88); if (W) { const r = new Float32Array(e.memory.buffer, e.notes_raw(), 172 * 309); for (let i = 0; i < m; i += 2) for (let b = 0; b < MB; b++) M[(t + i >> 1) * MB + b] = dB(r[(15 + i) * 309 + 20 + b]); lines(Q, t, m, r, g); } if (tell) await tell(.8 * Math.min(1, (t + STEP) / T));
   }
-  return { T, A, O, V: W ? await singer(e, M, S, T2, W, tell) : null };
+  return { T, A, O, Q, V: W ? await singer(e, M, S, T2, W, tell) : null };
 }
 async function singer(e, M, S, T2, W, tell) {
   const n = T2 >> 1, a = new Float32Array(n * 46), l = new Float32Array(n * 46), so = new Float32Array(2 * n * VK), lo = new Float32Array(2 * n * VK), sig = v => 1 / (1 + Math.exp(-v)); new Float32Array(e.memory.buffer, e.voice_w(), W.length).set(W);
@@ -147,6 +147,38 @@ function melody(N, F, V, lo, hi) {           /* like line(), and it also knows w
     for (const o of out) { let m = -1e9, e = 0; for (let p = 0; p < 89; p++) m = Math.max(m, o[s * 89 + p]); for (let p = 0; p < 89; p++) e += Math.exp(o[s * 89 + p] - m); e = m + Math.log(e); for (let p = 0; p < 89; p++) o[s * 89 + p] -= e; }
   }
   return { sounds: out[0], starts: out[1] };
+}
+/* ---------- does the singer still hold a note, or does a new syllable start at the same height? In a held note, the overtones go on like lines. Right before a new syllable, nearly all of them get softer for a moment.
+   A very small network looks at 16 overtones and at the places between them, during 0.4 s around each moment. The other networks often start a held note again, because most notes are short ---------- */
+const LINES = 64, NL = 245, OV = 16, HW = 18, OVER = Array.from({ length: OV }, (_, i) => Math.round(36 * Math.log2(i + 1))), GAPS = Array.from({ length: 10 }, (_, i) => Math.round(36 * Math.log2(i + 1.5)));
+const lines = (Q, t, m, r, g) => { for (let i = 0; i < m; i++) for (let b = 0; b < NL; b++) { const v = r[(15 + i) * 309 + LINES + b] + g; Q[(t + i) * NL + b] = v <= -80 ? 0 : v >= 20 ? 255 : (v + 80) * 2.55; } };
+function fine(x, wasm) {                     /* only the spectrum, 86 times a second: for tests that have the rest already */
+  const e = wasm.exports, T = Math.floor(x.length / HOP) + 1, Q = new Uint8Array(T * NL); let top = 1e-6; for (const v of x) if (Math.abs(v) > top) top = Math.abs(v); const g = -20 * Math.log10(top);
+  for (let t = 0; t < T; t += STEP) lines(Q, t, Math.min(STEP, T - t), spectrum(e, x, (t - 15) * HOP), g); return Q;
+}
+function fresh(N, Q, p, t0, t1) {            /* p: the note, from A0. How sure is a new syllable at the best moment between the frames t0 and t1? */
+  const T = Q.length / NL, W = 2 * HW + 1, n = t1 - t0 + W, over = new Float32Array(OV * n), gap = new Float32Array(OV * n), at = (t, k, d) => { const b = 3 * p + k - LINES; if (b < 1 || b > NL - 2 || t < 0 || t >= T) return 0; const i = t * NL + b, x = Q[i - 1], y = Q[i], z = Q[i + 1]; return d > 0 ? Math.max(x, y, z) : Math.min(x, y, z); };
+  for (let i = 0; i < n; i++) { const g = GAPS.map(k => at(t0 - HW + i, k, -1)); for (let j = 0; j < OV; j++) { over[j * n + i] = at(t0 - HW + i, OVER[j], 1); const m = Math.min(9, j); gap[j * n + i] = Math.max(g[m], g[Math.max(0, m - 1)]); } }
+  const A = N.ho_a, H1 = N.ho_b.length, H2 = N.ho_d.length, H3 = N.ho_f.length, u = new Float32Array(H1), q = new Float32Array(OV * H2), mid = new Float32Array(OV), l = new Float32Array(OV), clip = (v, a, b) => v < a ? a : v > b ? b : v; let best = -99;
+  for (let t = 0; t <= t1 - t0; t += 2) {
+    for (let j = 0; j < OV; j++) mid[j] = over.slice(j * n + t, j * n + t + W).sort()[HW]; const top = mid.slice().sort(), ref = (top[OV - 1] + top[OV - 2] + top[OV - 3]) / 3; let most = -1e9, sum = 0;
+    for (let j = 0; j < OV; j++) {
+      const m = mid[j], g = clip((m - ref) / 51, -2.5, .5); for (let k = 0; k < H1; k++) u[k] = N.ho_b[k] + N.ho_pos[j * H1 + k] + g * A[2 * W * H1 + k];
+      for (let i = 0; i < W; i++) { const a = clip((over[j * n + t + i] - m) / 30.6, -2.5, 1.5), b = clip((gap[j * n + t + i] - m) / 30.6, -3, 1.5); for (let k = 0; k < H1; k++) u[k] += a * A[i * H1 + k] + b * A[(W + i) * H1 + k]; }
+      let w = N.ho_ws[0] * g; for (let k = 0; k < H2; k++) { let v = N.ho_d[k]; for (let i = 0; i < H1; i++) if (u[i] > 0) v += u[i] * N.ho_c[i * H2 + k]; v = v > 0 ? v : 0; q[j * H2 + k] = v; w += v * N.ho_w[k]; } l[j] = w; if (w > most) most = w;
+    }
+    for (let j = 0; j < OV; j++) sum += l[j] = Math.exp(l[j] - most); let out = N.ho_h[0]; const z = new Float32Array(2 * H2); for (let k = 0; k < H2; k++) for (let j = 0; j < OV; j++) { const v = q[j * H2 + k]; z[k] += v * l[j] / sum; if (v > z[H2 + k]) z[H2 + k] = v; }
+    for (let k = 0; k < H3; k++) { let v = N.ho_f[k]; for (let i = 0; i < 2 * H2; i++) v += z[i] * N.ho_e[i * H3 + k]; if (v > 0) out += v * N.ho_g[k]; } if (out > best) best = out;
+  } return best;
+}
+async function held(N, ml, Y, Q, st, tell) { /* a new start of a note that a singer sings already counts only as much as the network above believes it. Y: from sung() */
+  const S = st.length, at = (s, p) => s < 0 ? 0 : Math.min(Math.exp(ml.sounds[s * 89 + p]), 2 * (Y.Y[(s * 8 + 1) * VK + p - VLOW] || 0));
+  for (let i = 1; i < S; i++) { const d = (i + 1 < S ? st[i + 1] - st[i] : st[i] - st[i - 1]) / 2, z = i * 89;
+    for (let p = Math.max(LOW, VLOW); p < VLOW + VK && p <= HIGH; p++) { const was = Math.exp(ml.starts[z + p]), on = was < .08 ? 0 : Math.max(at(i - 1, p), .8 * at(i - 2, p)); if (on < .15) continue; const v = 1.3 * sig(3 * (fresh(N, Q, p, Math.floor(st[i] - d), Math.ceil(st[i] + d)) - 1.4)), now = Math.min(.97, was * (1 - on + on * v)); ml.starts[z + p] = Math.log(Math.max(now, 1e-9)); ml.starts[z + 88] = Math.log(Math.min(1, Math.max(1e-9, Math.exp(ml.starts[z + 88]) + was - now))); }
+    if (tell && !(i % 200)) await tell(i / S); }
+}
+function joined(row, sings, most) {          /* between two sung notes there is often only a consonant. Then the first note goes on until the second one starts. most: such a gap has at most so many steps */
+  const o = row.map(v => ({ ...v })); for (let i = 1; i < o.length; i++) { if (o[i].p >= 0 || o[i - 1].p < 0) continue; let j = i; while (j < o.length && o[j].p < 0) j++; if (j < o.length && j - i <= most && sings(i - 1) > .4 && sings(j) > .4) for (let k = i; k < j; k++) o[k] = { p: o[i - 1].p, on: false }; i = j; } return o;
 }
 function chords(N, F, s0, n, len = 8) {      /* n parts of 8 sixteenth notes: how probable are the 144 chords? */
   const out = new Float32Array(n * 144), zone = [k => k < 20, k => k >= 20 && k < 32, k => k >= 32 && k < 51, k => k >= 51], H = N.ch_b.length;
@@ -257,11 +289,11 @@ function swing(pk, st) {                     /* are the second and the fourth si
 async function analyze(x, wasm, N, tell = async () => {}, heard, side) {   /* heard: what listen() gave before, for tests. side: half the difference of left and right */
   let slow = 1; if (wasm && !heard) { const { off, clear } = tuning(x, wasm); if (Math.abs(off) > .17 && clear > .12) { slow = 2 ** (-off / 12); x = stretch(x, slow); if (side) side = stretch(side, slow); } }   /* slow: one second of x is so many seconds of the recording */
   const B = bands(x); await tell(.04, 'beat'); const on = onsets(B), g = pulse(on.all), st = sixteenths(g), S = st.length, sw = swing(peaks(on.all), st); if (sw) for (let i = 1; i < S; i += 2) st[i] += sw * (i + 1 < S ? st[i + 1] - st[i - 1] : 0) / 2; await tell(.08, 'notes');
-  const L = heard || await listen(x, wasm, v => tell(.08 + .84 * v, 'notes'), side, N.voice), D = drums(N, B, st), F = slices(L, st); await tell(.94, 'notes'); const bs = line(N, 'bass', F, 3, 45, D); await tell(.96, 'notes'); const ml = L.V && N.mel_u ? melody(N, F, sung(L.V, st), LOW, HIGH) : line(N, 'mel', F, LOW, HIGH); await tell(.98, 'chords');
+  const L = heard || await listen(x, wasm, v => tell(.08 + .84 * v, 'notes'), side, N.voice), D = drums(N, B, st), F = slices(L, st); await tell(.94, 'notes'); const bs = line(N, 'bass', F, 3, 45, D); await tell(.96, 'notes'); const Y = L.V && sung(L.V, st), ml = Y && N.mel_u ? melody(N, F, Y, LOW, HIGH) : line(N, 'mel', F, LOW, HIGH); if (Y && L.Q && N.ho_a) await held(N, ml, Y, L.Q, st, v => tell(.96 + .02 * v, 'notes')); await tell(.98, 'chords');
   const start = Float32Array.from({ length: S }, (_, i) => 1 - Math.exp(bs.starts[i * 89 + 88])); let best = [-1e9, 0];
   for (let p = 0; p < 16; p++) { const q = profile(D, F, start, p, S); let v = 0; for (let r = 0; r < 5; r++) { let m = 0; for (let k = 0; k < 16; k++) m += q[r * 16 + k] / 16; for (let k = 0; k < 16; k++) v += (q[r * 16 + k] - m) * N.phase[r * 16 + k]; } if (v > best[0]) best = [v, p]; }
   const phase = best[1], bars = Math.floor((S - phase) / 16), C = chords(N, F, phase, bars * 2), ch = harmony(C, bars * 2), bpm = 60 * FPS * (g.beats.length - 1) / (g.beats.at(-1) - g.beats[0]);
-  const R = { x, N, slow, seconds: x.length / SR * slow, bpm: bpm / slow, one: g.one, st, S, phase, bars, D, F, bs, ml, C, ch, B, swing: Math.round(sw * 2000), bass: pick(bs, 0, S, 3, 45), way: habits(ml, 0, S) }; R.mel = pick(ml, 0, S, LOW, HIGH, { ...R.way, again: AGAIN });
+  const R = { x, N, slow, seconds: x.length / SR * slow, bpm: bpm / slow, one: g.one, st, S, phase, bars, D, F, bs, ml, C, ch, B, swing: Math.round(sw * 2000), bass: pick(bs, 0, S, 3, 45), way: habits(ml, 0, S) }; R.mel = pick(ml, 0, S, LOW, HIGH, { ...R.way, again: AGAIN }); R.sings = Float32Array.from({ length: S }, (_, i) => Y ? 1 - Y.Z[2 * i] : 0);
   if (L.V) { const { n, a, so } = L.V, on = new Float32Array(n), go = new Float32Array(2 * n); for (let t = 0; t < n; t++) on[t] = 1 - a[t * 46 + VK]; for (let t = 0; t < 2 * n; t++) for (let k = 0; k < VK; k++) if (so[t * VK + k] > go[t]) go[t] = so[t * VK + k]; R.ear = { on, go, fps: FPS / 4 / slow, seconds: R.seconds }; }   /* for the lyrics: how probable a singer is, and the start of a sung note, in the time of the recording */
   { let n = 0, v = 0; R.mel.forEach((q, i) => { if (q.p >= 0) { n++; v += Math.exp(ml.sounds[i * 89 + q.p - 21]); } }); R.sure = n ? v / n : 1; }   /* how sure the melody is, 0 to 1. It is low if somebody raps */
   R.chords = played(R);
@@ -287,13 +319,13 @@ function loudAt(x, hz, at) {                 /* how loud is this frequency at th
 function fades(R, list, late) {              /* [note, step]: what is left of a note after a while? The value in the middle of all */
   const o = []; for (const [p, s] of list.slice(0, 160)) { const f = 440 * 2 ** ((p - 69) / 12), t = Math.round(R.st[s] * HOP), v = q => loudAt(R.x, f, t + q * SR | 0) + (f < 2500 ? loudAt(R.x, 2 * f, t + q * SR | 0) : 0), a = Math.max(v(.05), v(.09)), b = v(late); if (a > 1e-4) o.push(b / a); } o.sort((x, y) => x - y); return o.length > 3 ? o[o.length >> 1] : 1;
 }
-function voices(R) {                         /* which of the sounds of Stemless are most like those of the recording? */
+function voices(R) {                         /* which of the sounds of Stemless are most like those of the recording? A singer can hold a note, so he gets a sound that can hold it too, if his notes are clear */
   const F = R.F, C = R.chords, long = [], tune = []; let hits = 0, bars = 0; for (let b = 0; b * 2 + 1 < C.act.length; b++) if (C.act[2 * b] > .4 * C.mid) { bars++; for (let i = 0; i < 16; i++) hits += C.go[b * 16 + i] > 0; }
   for (let h = 0; h < R.ch.length; h++) { const c = R.ch[h], s = R.phase + h * 8; if (C.act[h] < .5 * C.mid || s + 8 > R.S || h && R.ch[h - 1].root === c.root) continue; let q = -1, m = .3; for (let k = 28; k < 52; k++) if (TONES.includes((k + 21 - c.root + 120) % 12) && F.a[s * 88 + k] > m && k + 21 !== R.mel[s]?.p) { m = F.a[s * 88 + k]; q = k; } if (q >= 0) long.push([q + 21, s]); }
   const need = Math.ceil(.3 * R.bpm * R.slow / 15); R.mel.forEach((v, i) => { if (!v.on) return; let d = 1; while (R.mel[i + d]?.p === v.p && !R.mel[i + d].on) d++; if (d >= need) tune.push([v.p, i]); });
-  const pad = fades(R, long, .42), stay = fades(R, tune, .28), many = bars ? hits / bars : 1;
+  const pad = fades(R, long, .42), stay = fades(R, tune, .28), many = bars ? hits / bars : 1, sung = R.sure >= .6 && R.mel.filter((v, i) => v.p >= 0 && R.sings?.[i] > .5).length > .5 * R.mel.filter(v => v.p >= 0).length;
   let e0 = 0, e1 = 0; const { o, T } = R.B; for (let s = 0; s < R.S; s++) if (R.D.snare[s] > 1) { const t = Math.round(R.st[s]); if (t + 12 < T) for (let b = 19; b < 31; b++) { e0 += o[(t + 1) * NB + b]; e1 += o[(t + 10) * NB + b]; } }
-  return { bass: 0, ch: pad > .72 ? 5 : pad > .3 ? 2 : 1, mel: stay > .75 ? 6 : stay > .38 ? 3 : 1, kit: e0 && e1 / e0 > .42 ? 7 : 4, pad, many, stay };
+  return { bass: 0, ch: pad > .72 ? 5 : pad > .3 ? 2 : 1, mel: sung || stay > .75 ? 6 : stay > .38 ? 3 : 1, kit: e0 && e1 / e0 > .42 ? 7 : 4, pad, many, stay, sung };
 }
 function together(ev, plus, best) {          /* parts that come back: which windows of 8 bars are so alike that one row of notes explains them better than two? */
   const G = ev.map((e, i) => ({ e, w: [i], b: best(e, 1) })), pair = (a, b) => { const e = plus(a.e, b.e), q = best(e, a.w.length + b.w.length); return { a, b, e, q, gain: q.v - a.b.v - b.b.v }; }; let P = []; G.forEach((a, i) => G.slice(i + 1).forEach(b => P.push(pair(a, b))));
@@ -304,8 +336,8 @@ const sums = (a, b) => Float32Array.from(a, (v, i) => v + b[i]);
 function shape(R, bars, tight = 1) {                    /* bars: where each part of 8 bars starts. What each of the four sounds does there */
   const price = 3 * tight, S = PART, from = bars.map(b => R.phase + b * 16), cut = (v, n, a, len) => { const o = new Float32Array(len * n); const x = v.subarray(Math.max(0, a * n), Math.max(0, (a + len) * n)); o.set(x, Math.max(0, -a * n)); return o; };
   const groups = (F, lo, hi, o, price, u = usual(F)) => together(from.map(a => ({ sounds: cut(F.sounds, 89, a, S), starts: cut(F.starts, 89, a, S) })), (a, b) => ({ sounds: sums(a.sounds, b.sounds), starts: sums(a.starts, b.starts) }), (e, n) => loop(e, S, lo, hi, o, price, n, u, o.trust));
-  const T = R.tune || {}, notes = (F, lo, hi, same, o) => { const done = new Map(); return groups(F, lo, hi, same, (T.price ?? 1.5) * tight).map(g => { if (!done.has(g)) { const L = g.b.r.length, at = g.w.flatMap(w => Array.from({ length: S / L }, (_, k) => from[w] + k * L)).filter(a => a + L > 0 && a < R.S); done.set(g, pick(pooled(F, at, L, T.sure ?? .3), 0, L, lo, hi, { ...o, ...T })); } return done.get(g); }); };   /* parts that are alike have the same notes, and all of them together say which */
-  const bass = notes(R.bs, 3, 45, { trust: .2 }, {}), mel = notes(R.ml, LOW, HIGH, { trust: .4, sounds: .8, ...R.way }, { ...R.way, again: AGAIN });
+  const T = R.tune || {}, notes = (F, lo, hi, same, o) => { const done = new Map(); return groups(F, lo, hi, same, (T.price ?? 1.5) * tight).map(g => { if (!done.has(g)) { const L = g.b.r.length, at = g.w.flatMap(w => Array.from({ length: S / L }, (_, k) => from[w] + k * L)).filter(a => a + L > 0 && a < R.S); done.set(g, pick(pooled(F, at, L, T.sure ?? .3), 0, L, lo, hi, { ...o, ...T })); if (o.sung) done.set(g, joined(done.get(g), i => at.reduce((v, a) => v + (R.sings[a + i] || 0), 0) / at.length, o.sung)); } return done.get(g); }); };   /* parts that are alike have the same notes, and all of them together say which */
+  const bass = notes(R.bs, 3, 45, { trust: .2 }, {}), mel = notes(R.ml, LOW, HIGH, { trust: .4, sounds: .8, ...R.way }, { ...R.way, again: AGAIN, sung: R.sings && Math.max(1, Math.floor(.21 * R.bpm / 15)) });
   /* chords: 16 half bars, or a row of 2, 4 or 8 that repeats */
   const like = R.like, ch = together(bars.map(b => { const e = cut(R.C, 144, b * 2, 16); if (like) for (let i = 0; i < e.length; i++) e[i] += like[i % 144]; return e; }), sums, e => { let best = null; for (let L = 2; L <= 16; L *= 2) { const f = new Float32Array(L * 144); for (let i = 0; i < e.length; i++) f[i % f.length] += e[i]; const r = harmony(f, L); let v = r.sum; r.forEach((c, i) => { const q = r[(i || L) - 1]; if (c.root !== q.root || c.type !== q.type) v -= price; }); if (!best || v > best.v) best = { v, r }; } return best; });
   bars.forEach((b, w) => { for (let h = 0; h < 16 && b * 2 + h < R.ch.length; h++) R.ch[b * 2 + h] = ch[w].b.r[h % ch[w].b.r.length]; }); if (R.near) R.ch = R.ch.map(R.near); const C = R.chords = played(R);
@@ -434,6 +466,6 @@ function short(R, list, keep) {              /* a song from the sections that st
   const line = (v, k) => Array.from(v.subarray(k * PART, k * PART + PART), c => ({ p: (c >> 1) - 1, on: !!(c & 1) })), plan = Array.from({ length: total / PART }, (_, k) => ({ bass: line(o.bass, k), mel: line(o.mel, k), beat: Array.from(o.drum.subarray(k * PART, k * PART + PART)), chord: { row: Array.from({ length: 16 }, (_, h) => ({ root: Math.max(0, o.root[k * 16 + h]), type: o.type[k * 16 + h] })), on: Array.from({ length: 16 }, (_, h) => o.root[k * 16 + h] >= 0), where: Array.from({ length: 8 }, (_, b) => Array.from({ length: 16 }, (_, i) => !!(o.hits[k * 8 + b] >> i & 1))) } }));
   const song = tape(R, () => plan, plan.length); return { ...song, map, end: end + 20, count };
 }
-return { SR, HOP, FPS, NB, EDGE, spectrum, singer, tuning, stretch, sung, melody, swing, part, played, voices, fft, bands, onsets, tempo, tempos, beats, smooth, grid, peaks, caught, pulse, sixteenths, listen, nets, drums, slices, line, chords, follow, pick, pooled, habits, loop, harmony, chordOf, chordList, fit, chordText, where, when, moved, lite, full, profile, novelty, sig, analyze, song, tape, beatOf, shape, look, blocks, sections, sectionsByEar, choose, head, notes, short };
+return { SR, HOP, FPS, NB, EDGE, fine, fresh, held, joined, spectrum, singer, tuning, stretch, sung, melody, swing, part, played, voices, fft, bands, onsets, tempo, tempos, beats, smooth, grid, peaks, caught, pulse, sixteenths, listen, nets, drums, slices, line, chords, follow, pick, pooled, habits, loop, harmony, chordOf, chordList, fit, chordText, where, when, moved, lite, full, profile, novelty, sig, analyze, song, tape, beatOf, shape, look, blocks, sections, sectionsByEar, choose, head, notes, short };
 })();
 if (typeof module !== 'undefined') module.exports = Rec;

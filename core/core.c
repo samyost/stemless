@@ -166,7 +166,7 @@ typedef struct {
 static Chan  C[CH];
 static int32_t P[CH][NP];                    /* what the user has set */
 static int32_t G[NG];
-static int8_t  hist[CH][16][4] __attribute__((aligned(4)));              /* notes played at each step, semitones above the root (or above the lowest root of a loop), -1 = none */
+static int8_t  hist[CH][16][4] __attribute__((aligned(4)));              /* notes played at each step, semitones above the root (or above the lowest root of a loop), -1 = none. In a song from a recording, -2 - n = the note n from before still sounds */
 static struct { uint8_t down, used; uint32_t t, rep; } B[NB];
 static uint32_t now, stepPh, stepInc, swingThr, barTill, sweepT;
 static int  playing, step, fired, partly, heldT = -1, func, sel, catchMode, barVal, barMax, nTab, nFm, turn, sweepD;
@@ -319,9 +319,11 @@ static uint32_t gate_for(int c, int s) {     /* hold until the next hit of this 
   uint16_t r = rhythm(c); int d = 1; if (note_here(c, 0) >= 0) while (d < 64 && !note_here(c, d)) d++; else while (d < 16 && !(r >> ((s + d) & 15) & 1)) d++;
   if (easy) { if (d > easyLen[c]) d = easyLen[c]; } else if (P[c][P_MODE] != M_CHORD && d > 4) d = 4;
   if (playing && G[G_TURN] && s + d > 16) d = 16 - s;
-  float sec = (float)d * 15.f / (float)G[G_BPM] * snd_of(c)->gate;
+  float len = (float)d * snd_of(c)->gate; if (d > 2 && len < (float)d - .35f && note_here(c, 0) >= 0) len = (float)d - .35f;   /* a long note of a song from a recording goes on until the next one */
+  float sec = len * 15.f / (float)G[G_BPM];
   return blocks(sec < .03f ? .03f : sec);
 }
+static uint8_t goesOn[CH];                   /* a song from a recording: the last note still sounds, because no rest came after it */
 static void next_turn(int first) {
   int c = first ? CH - 1 : turn;
   for (int i = 0; i < CH; i++) { c = (c + 1) & (CH - 1); if (!P[c][P_MUTE]) break; }
@@ -352,6 +354,7 @@ static void fire(int s) {
   for (int c = 0; c < CH; c++) {
     Chan *k = &C[c];
     const int dr = SOUND(c) == DRUMS; const int nh = dr ? -1 : note_here(c, 0); int hit = dr ? beat(c, s, 0) | roll(c, 0) : nh < 0 ? rhythm(c) >> s & 1 : nh == 1, solo = !playing;
+    if (nh) goesOn[c] = nh == 1 && P[c][P_MODE] == M_CHORD;
     if (nh == 2 && !k->pend) release(c);
     const int mine = dr ? tapped(c, 0) : 0; hit &= ~mine;
     if (playing && hitAt[c] == stepAbs) { k->pend = 0; continue; }   /* the user has just tapped this step */
@@ -359,7 +362,7 @@ static void fire(int s) {
     if (easy && easy_plays(c)) { easy_fire(c, s); hitAt[c] = stepAbs; }
     else if (dr) { if (mine) hs = s; drum_hit(c, hit, accent(s), 0); hs = -1; hitAt[c] = stepAbs; }
     else if (hit || k->pend) { trig(c, accent(s), gate_for(c, s)); hitAt[c] = stepAbs; }
-    else hist[c][s][0] = hist[c][s][1] = hist[c][s][2] = hist[c][s][3] = -1;
+    else { hist[c][s][0] = hist[c][s][1] = hist[c][s][2] = hist[c][s][3] = -1; if (!nh && goesOn[c]) for (int i = 0; i < CHN[P[c][P_CHORD]]; i++) hist[c][s][i] = (int8_t)(-2 - CHT[P[c][P_CHORD]][i] - above(c)); }
   }
 }
 static uint32_t part_ph(int part) { return part == 1 ? 0x55555555u : part == 2 ? 0x80000000u + swingThr / 2 : 0xAAAAAAAAu; }   /* swing also moves the 32nds; triplets stay */

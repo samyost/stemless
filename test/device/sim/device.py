@@ -291,7 +291,7 @@ def versions():
     u.raw_send(b'v' + bytes([1, 4])); d.run(2.7); s = look(); ok('the page can change them too', ver(s, 1) == 0x35, hex(ver(s, 1))); BEAT = [9, 17 + 6, 3 | 15 << 4 | 8 << 8, 0, 4, 7, 12, 500, 8, 0, 1, 0, 0, 0, 0, 4, 0, 0, 16, *[(k << 9) | 256 | 64 | m for k, m in ((0, 1), (4, 6), (6, 1), (10, 1), (12, 2), (14, 4))]]
     u.song(255, BEAT); d.run(.25); fr = u.take(); s = last(fr); m = moves(fr); ok('a beat from the microphone of the page is a new version, and it plays at once', [tuple(f[1:3]) for f in FR(fr, 'A')] == [(255, 1)] and event(s) == (12, 7) and ver(s, 3) == 0x35 and P(fr)[36 + 5] == 8 and m and m[14] == 16 and m[19] == 6, (event(s), hex(ver(s, 3)), m and m[:20])); g = pieces(u.ask(255)); ok('the page gets all versions back', len(g[9]) == 2 and g[10][0] == 1 << 4 | 1 << 12, (g.get(10), [v[:4] for v in g.get(9, [])]))
     # the silence
-    d.cmd('i2s Record "/tmp/quiet.raw"'); d.run(.5); u.raw_send(b'q\x01'); d.run(.1); u.take(); a = look(.02); d.cmd('i2s Record "/tmp/quiet.raw"'); d.run(1.2); b = look(.02); d.cmd('i2s Record ""'); q = np.frombuffer(open('/tmp/quiet.raw', 'rb').read(), dtype=np.int32); ok('it is silent while the page records', len(q) > 48000 and np.abs(q[4096:].astype(float)).max() < 2 ** 12, (len(q), np.abs(q.astype(float)).max())); ok('but the music goes on in time', b['state'][0] == 1 and (b['state'][1], b['bar']) != (a['state'][1], a['bar']), (a['state'][:2], b['state'][:2]))
+    d.cmd('i2s Record "/tmp/quiet.raw"'); d.run(.5); u.raw_send(b'q\x01'); d.run(.1); u.take(); a = look(.06); d.cmd('i2s Record "/tmp/quiet.raw"'); d.run(1.2); b = look(.06); d.cmd('i2s Record ""'); q = np.frombuffer(open('/tmp/quiet.raw', 'rb').read(), dtype=np.int32); ok('it is silent while the page records', len(q) > 48000 and np.abs(q[4096:].astype(float)).max() < 2 ** 12, (len(q), np.abs(q.astype(float)).max())); ok('but the music goes on in time', b['state'][0] == 1 and (b['state'][1], b['bar']) != (a['state'][1], a['bar']), (a['state'][:2], b['state'][:2]))
     loud = lambda t=.8: (d.cmd('i2s Record "/tmp/loud.raw"'), d.run(t), d.cmd('i2s Record ""'), np.abs(np.frombuffer(open('/tmp/loud.raw', 'rb').read(), dtype=np.int32).astype(float)).max())[-1]; u.raw_send(b'q\x00'); d.run(.1); x = loud(); ok('and then the sound comes back', x > 2 ** 21, x); u.raw_send(b'q\x01'); d.run(.3); a = loud(.3); d.cmd('panel Unplug'); d.run(.5); x = loud(); ok('also when the cable goes out', a < 2 ** 12 and x > 2 ** 21, (a, x)); d.cmd('panel Plug'); d.run(.5); u.open(); d.run(.4); u.take()
     def played():                            # which sounds have played a note in the last bar?
         n = {}
@@ -316,6 +316,19 @@ def samples():
             if k + 1 < row[1]: d.tap('RUP', hold=.05, after=.06); d.tap('RUP', hold=.05, after=.06); d.run(bar * 1.05)
         ok(f"{v['name']}: there is time for all its sounds", A == [(255, 1)] and max(t[1] for t in top) < 92 and s['gaps'] == 0 and gaps(d) == 0, (max(top), max(t[1] for t in top), s['gaps'], gaps(d))); d.run(bar * 3); s = last(u.take()); ok(f"{v['name']}: it stops at its end", s['state'][0] == 0 and s['long'][1] == 0, (s['state'][0], s['long'])); d.run(.3)
     clean(d, 'sample songs'); d.close()
+
+def held():
+    """a song from a recording with long notes: they sound until the next one, and the page gets their length"""
+    q = [0, 1, 0, 0, 500, 0, 0, 1, 0, 0, 1, 700]; p = [q, q, q, [0, 4, 0, 13, 480, 4, 0, 1, 0, 0, 0, 700]]; e = [0 << 9 | 36, 12 << 9 | 40, 24 << 9 | 127]; m = [0] * 12 + [32, 0, 0, 0] + [0, 0, 0, 3] + e; d = SP1(); on(d); d.fader(4, .9); u = connect(d); u.take()
+    u.song(255, [1, 65, *struct.unpack('<65H', song(p, (120, 0, 0, 0, 0, 13, 0))), 2, len(m), *m]); d.run(.3); u.take(); d.tap('PLAY'); d.run(.2); u.take(); d.cmd('i2s Record "/tmp/held.raw"'); H = {}; out = []; was = None
+    for _ in range(230):
+        d.run(.02); fr = u.take(); S = FR(fr, 'S'); at = state(S[-1])['state'][1] if S else was
+        for f in FR(fr, 'N'):
+            for i in range(1, len(f) - 4, 5): H[f[i]] = struct.unpack('4b', f[i + 1:i + 5])
+        if at != was and was is not None: out.append(H.get(48 + was, (None,))[0])
+        was = at
+    d.cmd('i2s Record ""'); x = np.abs(np.fromfile('/tmp/held.raw', np.int32).reshape(-1, 2)).max(1); L = np.array([x[i:i + 480].max() for i in range(0, len(x) - 480, 480)], float); t = ' '.join(map(str, out)); want = ' '.join(map(str, [0] + [-2] * 11 + [4] + [-6] * 11 + [-1] * 8)); ok('the page knows how long each note is', any(' '.join(map(str, out[k:k + 24])) in want + ' ' + want for k in range(4)) and -2 in out and -6 in out and -1 in out, t)
+    loud = L > L.max() * .15; runs = [len(r) for r in ''.join('x' if v else ' ' for v in loud).split()]; ok('two long notes, and then silence', len(runs) >= 2 and max(runs) > 135 and not loud.all(), runs); s_ = last(songs_after(u, d)); ok('there is enough time', s_['gaps'] == 0 and gaps(d) == 0, (s_['load'], s_['gaps'])); clean(d, 'long notes'); d.close()
 
 def frames():
     """a page that sends anything: frames with a correct check number and wrong content, songs with wrong numbers, half songs, many songs at the same time"""
@@ -549,7 +562,7 @@ def latency():
         d.run(.3 + r.random() * .01); d.record('/tmp/lat.raw'); d.press('T3'); d.run(.06); d.record(''); d.release('T3'); x = abs(np.fromfile('/tmp/lat.raw', np.int32).reshape(-1, 2)).max(1); i0 = int(np.argmax(x > 40000)) if x.max() > 40000 else -1; out.append(i0 / 48); d.run(3)
     ok('from the push to the sound at the sound chip', all(3 < v < 16 for v in out), ' '.join(f'{v:.1f}' for v in out) + ' ms'); d.close()
 
-ALL = dict(long=long, easy=easy, easy_load=easy_load, easy_monkey=easy_monkey, loops=loops, drums=drums, old_songs=old_songs, clock=clock, first_start=first_start, garbage=garbage, bluetooth=bluetooth, bluetooth_faults=bluetooth_faults, idle=idle, latency=latency, cuts=cuts, monkey=monkey, power=power, buttons=buttons, faders=faders, songs=songs, places=places, versions=versions, samples=samples, frames=frames, store_full=store_full, usb=usb, usb_power=usb_power, updater=updater, broken=broken, battery=battery, headphones=headphones, watchdog=watchdog)
+ALL = dict(held=held, long=long, easy=easy, easy_load=easy_load, easy_monkey=easy_monkey, loops=loops, drums=drums, old_songs=old_songs, clock=clock, first_start=first_start, garbage=garbage, bluetooth=bluetooth, bluetooth_faults=bluetooth_faults, idle=idle, latency=latency, cuts=cuts, monkey=monkey, power=power, buttons=buttons, faders=faders, songs=songs, places=places, versions=versions, samples=samples, frames=frames, store_full=store_full, usb=usb, usb_power=usb_power, updater=updater, broken=broken, battery=battery, headphones=headphones, watchdog=watchdog)
 if __name__ == '__main__':
     for n in sys.argv[1:] or ALL: t = time.time(); print('==', n); ALL[n](); print(f'== {n} {time.time() - t:.0f} s', flush=True)
     print('RESULT', 'all good' if not bad else f'{len(bad)} bad: {bad}')
