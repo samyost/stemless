@@ -85,7 +85,7 @@ c=song(160); c.tap(PLAY); s=c.st_; r=np.random.default_rng(2)
 for ch in range(4):
     grab(c,ch); 
     for i in range(int(127*s/.02)): go(c,0,.5+.48*np.sin(i*.02*7+ch)); go(c,3,.5+.48*np.sin(i*.02*5)); c.run(.02)
-    before=dict(c.loops()); c.btn(ch,0); L=c.loops(); n=int(c.M[16:20].sum()); check("never more than 178",n<=178,n); check("loops of other channels stay",all(L[k]==v for k,v in before.items() if k[0]!=ch))
+    before=dict(c.loops()); c.btn(ch,0); L=c.loops(); n=int(c.M[16:20].sum()); check("never more than 244",n<=244,n); check("loops of other channels stay",all(L[k]==v for k,v in before.items() if k[0]!=ch))
 check("it says that the song is full",event(c)==FULL,event(c))
 
 # ---------- wrong data from outside ----------
@@ -93,7 +93,7 @@ c=song(); good=[0]*4+[32,0,0,0]+[0]*8+[0,2,0,0]+[41,16<<9|43]; c.load(c.P.tolist
 for name,i,v in (("a wrong length",4,30),("a length that is too long",4,132),("too many changes",16,170),("a negative count",18,-1),("a step after the end",21,(33<<9|43)-65536 if 33<<9>32767 else 33<<9|43),("a value that is too high",20,75),("not in order",20,20<<9|41)):
     w=list(good); w[i]=v; c.load(c.P.tolist(),c.G.tolist(),w); check(name+": no loops",c.loops()=={} and not c.M.any(),c.loops())
 r=np.random.default_rng(9)
-for k in range(3000): c.M[:]=r.integers(-32768,32768,198) if k%3 else r.integers(0,40,198); c.apply(); c.run(.002) if k%20==0 else None
+for k in range(3000): c.M[:]=r.integers(-32768,32768,len(c.M)) if k%3 else r.integers(0,40,len(c.M)); c.apply(); c.run(.002) if k%20==0 else None
 check("3000 times noise: still correct settings",(c.P[:,ROOT]<=11).all() and (c.P[:,OCT]>=1).all() and (c.P[:,OCT]<=6).all())
 
 # ---------- wild use ----------

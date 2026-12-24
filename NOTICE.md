@@ -41,7 +41,7 @@ The part of the page that listens to a recording uses this:
 
 `listen/weights.h` has the numbers of its network, rounded to 16 bits. `listen/notes.c` runs the network and is a new program in C. Both are also inside `web/listen.js`, `docs/listen.js` and `stemless-sp1.html`.
 
-The other networks, in `listen/nets.js`, learned from music that the programs in `listen/train` made up. These programs used the sound fonts FluidR3 GM, TimGM6mb and MuseScore General, the voices of eSpeak NG, Flite and SVOX Pico, the singing engine Sinsy with the voice of the Nagoya Institute of Technology (CC BY 3.0), two recordings of singers from [Vocadito](https://zenodo.org/record/5578807) (CC BY 4.0), and the WORLD vocoder. No sound from them is in this project.
+The other networks, in `listen/nets.js` and in `web/ear.js`, learned from music that the programs in `listen/train` made up. These programs used the sound fonts FluidR3 GM, TimGM6mb and MuseScore General, the voices of eSpeak NG, Flite and SVOX Pico, the singing engine Sinsy with the voice of the Nagoya Institute of Technology (CC BY 3.0), two recordings of singers from [Vocadito](https://zenodo.org/record/5578807) (CC BY 4.0), and the WORLD vocoder. No sound from them is in this project.
 
 The page can ask [LRCLIB](https://lrclib.net) for the lyrics of a recording. LRCLIB is a service of other people, and the lyrics belong to their authors and publishers. This project contains no lyrics. All words in the tests and in the pictures are made up.
 

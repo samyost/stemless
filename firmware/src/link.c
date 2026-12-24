@@ -48,9 +48,10 @@ struct wire_state {
 	uint8_t own;			/* one bit for each channel with an own sound, 16 = this song has more data */
 	uint16_t end;			/* the last step of the song, 0 = it goes round */
 	int8_t song;			/* its place, -1 = none */
-	uint16_t data;			/* another number for each song with parts or own sounds, and after a change of its sounds. 0 = it has no data */
+	uint16_t data;			/* another number for each song with parts, own sounds or versions, and after each change of these. 0 = it has no data */
+	uint32_t vers;			/* the versions of each sound: core_more() 28 */
 } __packed;
-BUILD_ASSERT(sizeof(struct wire_state) == 65);
+BUILD_ASSERT(sizeof(struct wire_state) == 69);
 
 static const struct device *const cdc = DEVICE_DT_GET(DT_NODELABEL(cdc_acm_uart0));
 
@@ -93,6 +94,7 @@ static struct {				/* a song that comes from the page */
 	uint8_t place, got;
 	uint16_t len;
 } in = { .place = NONE };
+static int64_t quiet_till;		/* the page records with its microphone, and the SP-1 is silent until then at most. 0 = no */
 static int16_t failed = -1;			/* this song from the page did not arrive, or the sound is off */
 static uint8_t seq, peak;
 static uint32_t rx_bad;
@@ -261,6 +263,7 @@ static void send_state(void)
 	w.end = (uint16_t)(snap.more[25] >> 8);
 	w.song = (int8_t)snap.more[26];
 	w.data = (uint16_t)snap.more[27];
+	w.vers = (uint32_t)snap.more[28];
 	key = k_spin_lock(&info_lock);
 	memcpy(w.pos, info.pos, sizeof(w.pos));
 	w.batt_mv = info.batt_mv;
@@ -594,6 +597,17 @@ static bool take(const uint8_t *f, size_t n)
 			synth_post(M_EASY, 0, f[1] != 0);
 		}
 		break;
+	case 'v':
+		if (n == 3 && f[1] < 4 && f[2] < 8) {
+			(void)synth_post(M_VERSION, f[1], f[2]);
+		}
+		break;
+	case 'q':
+		if (n == 2) {
+			quiet_till = f[1] ? k_uptime_get() + 45000 : 0;
+			synth_quiet(f[1] != 0);
+		}
+		break;
 	case 'p':
 		if (n == 6 + PART * 2 && (f[1] < PLACES || f[1] == PLAY)) {
 			return take_part(f);
@@ -684,6 +698,10 @@ static void link_thread(void *a, void *b, void *c)
 	for (;;) {
 		k_msleep(PERIOD_MS);
 		receive();
+		if (quiet_till && (!atomic_get(&dtr) || k_uptime_get() > quiet_till)) {
+			quiet_till = 0;		/* the page is gone: the sound must come back */
+			synth_quiet(false);
+		}
 		if (!atomic_get(&dtr)) {
 			continue;
 		}

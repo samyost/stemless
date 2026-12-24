@@ -90,7 +90,7 @@ c=new(120); c.tap(T1,.03); c.run(4*c.s-.03); c.btn(T2,1); c.run(.3); c.tap(RDN,.
 c=new(120); hands(c,[(0,T1),(8,T1)],16); c.tap(PLAY,.02); to(c,0); u=c.st()[13]&255; c.btn(T3,1); c.run(8*c.s); c.btn(T3,0); f=fine(c,3)[1]; check("a roll on top",sum(v&H>0 for v in f.values()) in(16,17),f); check("it is one change",(c.st()[13]&255)==u+1,(u,c.st()[13]&255)); c.run(16*c.s); fn(c,VDN); check("undo",fine(c,3)==(16,{(0,0):K,(8,0):K}),fine(c,3)); c.run(2); u=c.st()[13]&255; c.btn(T2,1); c.run(.6); c.tap(RDN,.03); c.run(.5); c.btn(T2,0); c.run(.01); check("a change of speed is a part of the roll",(c.st()[13]&255)==u+1 and rolling(c)==0,(u,c.st()[13]&255))
 c=new(116); hands(c,[(0,T1),(8,T1)],16); c.tap(PLAY,.02); to(c,2); c.run(.46*c.s); c.tap(T3); check("one tap alone is on a 16th, however late it is",[k for k,v in fine(c,3)[1].items() if v&H] in([(2,0)],[(3,0)]),fine(c,3))
 c=new(120); c.tap(T1,.03); c.run(4*c.s-.03); c.btn(T3,1); c.run(12.2*c.s); c.tap(PLAY,.05); c.run(3*c.s); f=fine(c,3); check("the roll stops when the loop closes",f[0]==16 and {k for k,v in f[1].items() if v&H}=={(4+i//2,2*(i%2)) for i in range(24)},f); c.btn(T3,0)
-c=new(120); c.btn(T1,1); c.run(130*c.s); f=fine(c,3); check("8 bars of roll: as many hits as fit",f[0]==128 and event(c)==FULL and int(c.M[16:20].sum())==178,(f[0],event(c),c.M[16:20])); c.btn(T1,0)
+c=new(120); c.btn(T1,1); c.run(130*c.s); f=fine(c,3); check("8 bars of roll: as many hits as fit",f[0]==128 and event(c)==FULL and int(c.M[16:20].sum())==244,(f[0],event(c),c.M[16:20])); c.btn(T1,0)
 
 # ---------- the rocker, a ready beat as a start, the same drums again ----------
 c=song(); c.P[1,SOUND]=DRUMS; c.P[1,RHY]=4; c.apply(); c.tap(PLAY); c.tap(T3); c.run(.6); c.tap(T3); fn(c); c.tap(RUP); check("it goes on with the drums that are there",rec(c)==3 and c.st()[2]==1); to(c,2); play(c,[(0,T3)]); check("a ready beat becomes your beat",beat(c,1)==(16,{0:K,2:H,4:K|S,8:K,12:K|S}) and c.P[1,RHY]==12,beat(c,1))
@@ -114,7 +114,7 @@ c=song(); fn(c); c.tap(RDN); check("from silence: the song starts",c.st()[0]==1 
 for name,e in (("a beat without a drum",[2<<7|64]),("a beat and a rhythm",[2<<7|65,1<<9|2<<7|3]),("only a part, no drum",[2<<7|80]),("the wrong lane",[3<<7|126])): c=song(); c.load(WALK[0],WALK[1],[0]*4+[0,0,16,0]+[0]*8+[0,len(e),0,0]+e); check(name+": no loops",c.loops()=={})
 c=song(170); c.tap(PLAY); fn(c); c.tap(RUP); c.run(.1); r=np.random.default_rng(3)
 for i in range(520): c.tap(int(r.integers(4)),.02); c.run(.022)
-c.tap(PLAY,.02); n=int(c.M[16:20].sum()); check("8 bars full of drums",beat(c,3)[0]==128 and n<=178,n)
+c.tap(PLAY,.02); n=int(c.M[16:20].sum()); check("8 bars full of drums",beat(c,3)[0]==128 and n<=244,n)
 r=np.random.default_rng(int(sys.argv[1]) if len(sys.argv)>1 else 3); c=song(130); worst=0; modes=set()
 for k in range(9000):
     u=r.random()

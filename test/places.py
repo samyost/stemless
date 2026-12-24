@@ -39,8 +39,8 @@ def play(c,o): b=buf(o); return c.L.core_obj_now(b,len(o),1)
 def get(c,n=-1): b=(ct.c_uint16*4080)(); k=c.L.core_obj_get(n,b); return list(b[:k])
 def place(c,k): b=(ct.c_uint16*4080)(); n=c.L.core_place_get(k,b); return list(b[:n])
 def put(c,k,o): return c.L.core_place_put(k,buf(o),len(o))
-def more(c): return np.ctypeslib.as_array(c.L.core_more(),(28,)).copy()
-bank=lambda c:int(more(c)[24])&255; used=lambda c:int(more(c)[24])>>8&0xFFFF; at=lambda c:int(more(c)[26]); event=lambda c:(int(more(c)[6])>>4&15,int(more(c)[6])&15)
+def more(c): return np.ctypeslib.as_array(c.L.core_more(),(29,)).copy()
+bank=lambda c:int(more(c)[24])&15; used=lambda c:int(more(c)[24])>>8&0xFFFF; at=lambda c:int(more(c)[26]); event=lambda c:(int(more(c)[6])>>4&15,int(more(c)[6])&15)
 def menu(c): c.tap(FUNC,.05); c.run(.05)
 def hold(c,b,t): c.btn(b,1); c.run(t); c.btn(b,0); c.run(.05)
 def to_bank(c,b):
@@ -107,7 +107,7 @@ A,_=sound_of(song(dr),ch=0); B,_=sound_of(song(dr,snd=[(0,1,8,KIT20)]),ch=0); C,
 w=[0]*24; w[0]=255; w[4]=200; ow=list(SOUND17); ow[0]=3<<4; ow[8]=3700; ow[9]=0; ow[12]=0; one=[list(q) for q in mine]; one[1][2]=0; one[1][6]=0; one[1][1]=3; one[1][0]=9; one[1][3]=0
 c=new(); play(c,song(one,snd=[(1,0,0,ow)],waves=[(0,w)])); [c.P.__setitem__((q,10),q!=1) for q in range(4)]; c.G[2]=c.G[3]=0; c.run(.4); c.tap(PLAY); c.run(.3); x=c.run(.4)[:,0]; X=np.abs(np.fft.rfft(x*np.hanning(len(x)))); f=np.fft.rfftfreq(len(x),1/48000); lv=lambda h:20*np.log10(X[(f>h*220-12)&(f<h*220+12)].max()/X.max()+1e-9); check('an own wave has its own overtones',lv(1)>-1 and lv(5)>-8 and max(lv(2),lv(3),lv(4),lv(6))<-35,[round(lv(h)) for h in range(1,8)])
 # undo brings the own sounds back
-c=new(); play(c,song(mine,snd=[(1,0,0,soft)],name='One')); a=c.L.core_data(); play(c,song(base,name='Two')); check('another song',c.L.core_data()!=a and not more(c)[25]&15); c.btn(FUNC,1); c.run(.05); c.tap(VDN,.05); c.btn(FUNC,0); c.run(.05); check('undo: the song before it, with its sounds',c.L.core_data()==a and more(c)[25]&15==2 and c.P[1,5]==16,c.L.core_data(),a,more(c)[25])
+c=new(); play(c,song(mine,snd=[(1,0,0,soft)],name='One')); a=int(more(c)[27])>>16; play(c,song(base,name='Two')); check('another song',int(more(c)[27])>>16!=a and not more(c)[25]&15); c.btn(FUNC,1); c.run(.05); c.tap(VDN,.05); c.btn(FUNC,0); c.run(.05); check('undo: the song before it, with its sounds',int(more(c)[27])>>16==a and more(c)[25]&15==2 and c.P[1,5]==16,c.L.core_data(),a,more(c)[25])
 # pieces that only the page knows stay with the song
 X1=[int(v) for v in r.integers(1,65536,900)]; c=new(); check('a song with a piece for the page',put(c,3,long_song(name='Words',more=[(33,X1)]))==1); c=new(c.chip.copy()); to_bank(c,0); c.tap(T4,.05); c.run(.1); to_bank(c,2); hold(c,T2,1.2); d=new(c.chip.copy()); q=dict((k,v) for k,v in pieces(place(d,9))); check('it is also in a copy that was saved by hand',q.get(33)==X1 and q.get(6)==words('Words'),[k for k in q])
 # ... also when the older copy is wiped between two saves by hand, for the same place and for a copy in another place
@@ -134,7 +134,7 @@ undo_(c); check('undo brings the tempo and the tone back',int(c.G[0])==WALK[1][0
 # 5d. the easy mode, and back: the song has its notes, its sounds and its end as before
 toggle=lambda c:(c.btn(FUNC,1),c.run(.05),c.btn(PLAY,1),c.run(3.2),c.btn(PLAY,0),c.btn(FUNC,0),c.run(.1))
 for o in (long_song(name='Song',end=300,snd=[(1,0,5,soft)]),song(mine,snd=[(1,0,0,soft)],name='Short')):
-    c=new(); play(c,o); a=here(c); i=int(more(c)[27]); toggle(c); on=more(c)[22]&15; b=here(c); toggle(c); d=here(c); check('the easy mode does not change the data of a song',on and not more(c)[22]&15 and a==b==d and int(more(c)[27])==i,on,list(a),list(b),list(d),i,int(more(c)[27])); c.L.core_save(2); check('and a save has all of it',dict((tuple(v[:1]) if k==4 else k,v) for k,v in pieces(place(c,2)) if k in (3,4,5,6,7))==a)
+    c=new(); play(c,o); a=here(c); i=int(more(c)[27])>>16; toggle(c); on=more(c)[22]&15; b=here(c); toggle(c); d=here(c); check('the easy mode does not change the data of a song',on and not more(c)[22]&15 and a==b==d and int(more(c)[27])>>16==i,on,list(a),list(b),list(d),i,int(more(c)[27])>>16); c.L.core_save(2); check('and a save has all of it',dict((tuple(v[:1]) if k==4 else k,v) for k,v in pieces(place(c,2)) if k in (3,4,5,6,7))==a)
 # 6. wrong numbers from outside
 c=new(); tried=0; c.tap(PLAY)
 for k in range(4000):

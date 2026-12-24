@@ -22,6 +22,7 @@ enum synth_msg {
 	M_PLACE,	/* id: this place has a new song in the memory */
 	M_CLEAR,	/* id: this place gets empty */
 	M_EASY,		/* value: the easy mode, 0 = off, 1 = on */
+	M_VERSION,	/* id: the channel, value: see core_version() */
 };
 
 struct synth_view {		/* for the lights and the control loop */
@@ -31,13 +32,13 @@ struct synth_view {		/* for the lights and the control loop */
 };
 
 #define SONG_BASE	65	/* one song without its loops, in numbers of 16 bits: see obj_make() in core.c */
-#define MOVES_WORDS	198	/* its loops */
+#define MOVES_WORDS	264	/* its loops */
 #define OBJ_WORDS	4080	/* a full song as a row of numbers */
 #define INFO_BYTES	46	/* see core_place_info() in core.c */
 
 struct synth_snap {		/* everything, for the live view */
 	int32_t state[24];
-	int32_t more[28];
+	int32_t more[29];
 	int16_t p[48], g[7];
 	int8_t notes[256];
 	int16_t moves[MOVES_WORDS];
@@ -78,6 +79,8 @@ void synth_stats(struct synth_stats *out, bool reset);
 
 /* On: a fast fade to silence, and it returns when it is silent. Off: the sound comes back. */
 void synth_hush(bool on);
+/* On: the music goes on, but without sound, while the page records with its microphone. */
+void synth_quiet(bool on);
 /* Fade out and stop the thread. */
 void synth_stop(void);
 

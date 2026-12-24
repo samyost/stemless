@@ -77,7 +77,7 @@ def uncobs(d):
     return bytes(out)
 def frame(d): return cobs(d + bytes([crc8(d)])) + b'\0'
 import struct
-STATE = struct.Struct('<BB13bHbB8B5bBHBH4HBBHBH3BBHBHbH'); assert STATE.size == 65
+STATE = struct.Struct('<BB13bHbB8B5bBHBH4HBBHBH3BBHBHbHI'); assert STATE.size == 69
 class Link:
     def __init__(s, d, new=True): s.d = d; s.rest = b''; s.bad = 0; s.raw = b''; s.new = new; s.pieces = {}; s.extra = []
     def open(s): s.d.cmd('usbd OpenPort')
@@ -115,12 +115,12 @@ def row_of(t):                               # a row of parts without the zeros 
     i = 2 + t[1]
     for _ in range(max(t[2:i]) + 1): i += t[i]
     return t[:i]
-def pieces(o):                               # {kind: numbers} of a full song; own sounds and waves are lists of lists
+def pieces(o):                               # {kind: numbers} of a full song; own sounds, waves and versions are lists of lists
     i = 0; q = {}
-    while i + 2 <= len(o) and o[i]: d = list(o[i + 2:i + 2 + o[i + 1]]); q.setdefault(o[i], []).append(d) if o[i] in (4, 7) else q.__setitem__(o[i], d); i += 2 + o[i + 1]
+    while i + 2 <= len(o) and o[i]: d = list(o[i + 2:i + 2 + o[i + 1]]); q.setdefault(o[i], []).append(d) if o[i] in (4, 7, 9) else q.__setitem__(o[i], d); i += 2 + o[i + 1]
     return q
 def state(f):
-    v = STATE.unpack(f.ljust(65, b'\0')); k = dict(seq=v[1], state=v[2:15], undo=v[15], turn=v[16], active=v[17], led=v[18:26], more=v[26:31], saves=v[31], events=v[32], recnew=v[33], down=v[34], pos=v[35:39], load=v[39], peak=v[40], mv=v[41], flags=v[42], gaps=v[43], long=v[44:47], bank=v[47], used=v[48], own=v[49], end=v[50], song=v[51], data=v[52]); return k
+    v = STATE.unpack(f.ljust(69, b'\0')); k = dict(seq=v[1], state=v[2:15], undo=v[15], turn=v[16], active=v[17], led=v[18:26], more=v[26:31], saves=v[31], events=v[32], recnew=v[33], down=v[34], pos=v[35:39], load=v[39], peak=v[40], mv=v[41], flags=v[42], gaps=v[43], long=v[44:47], bank=v[47] & 15, bar=v[47] >> 4, used=v[48], own=v[49], end=v[50], song=v[51], data=v[52], vers=v[53]); return k
 def song(ch, g=(100, 160, 420, 450, 0, 13, 0), seed=(1, 2, 3, 4), own=(0, 0, 0, 0)):
     return struct.pack('<65h', *[x for c in ch for x in c], *g, -1, 0, *seed, *own)
 R = lambda snd, chord, rhy, mode=0, octv=3: [0, octv, chord, rhy, 500, snd, mode, 1, 0, 0, 0, 800]

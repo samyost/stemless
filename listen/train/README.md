@@ -36,6 +36,19 @@ DROP=.15 HE=48 STEPS=26000 python3 small.py /tmp/prep.npz prep2.npz nets.npz net
 python3 exportnets.py nets.npz melnet.npz vnet.npz      # writes ../nets.js; then run ../build.sh
 ```
 
+## The microphone of one sound
+
+`../../web/ear.js` listens to one voice alone, so it needs only one very small network. This one hears where each syllable starts. The other parts of it, for example the pitch and the rhythm, are normal programs without training.
+
+```sh
+python3 mic.py 0 2600 mic/train train    # made-up melodies through the microphone of a phone. VOICES is the folder with the voices
+python3 mic.py 0 220 mic/test test       # the same with other voices
+node micfeats.cjs mic/train 0 2600 trainfeats
+node micfeats.cjs mic/test 0 220 testfeats
+python3 micnet.py trainfeats testfeats net.npz
+python3 exportmic.py net.npz             # writes the network into ../../web/ear.js
+```
+
 ## Tests
 
 `songs.py 0 40 data`, `songs_voice.py`, `songs_long.py` and `songs_live.py 0 12` make the test songs. Other voices sing in them. In the songs of `songs_live.py`, the singer changes some notes each time, as a real one does.

@@ -64,6 +64,7 @@ button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cu
 #dots.wait [aria-pressed=true] i::after{animation:wait .5s infinite alternate}@keyframes wait{from{opacity:.15}to{opacity:.8}}
 #tabs .pair.busy{background:linear-gradient(90deg,var(--c1) calc(var(--done,0)*100%),var(--soft) 0);color:var(--ink)}
 #all,#toGuide{padding:0 12px;font-size:15px;font-weight:600}#toGuide{display:none}
+@media (max-width:339px){#more.wide{padding:0 10px 0 9px;gap:6px;font-size:14px}#all{padding:0 9px;font-size:14px}}
 .easy #show #tabs,.blind #show #tabs{display:none}
 #toSongs{display:none}@media (max-height:539px) and (max-width:599px){:root{--tabs:0px}#show #tabs{display:none}body:not(.easy):not(.blind) #toSongs{display:block}}   /* a very low window has no place for the tabs */
 #say{margin:0;font-weight:400}
@@ -114,7 +115,17 @@ button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cu
 #roll{position:absolute;inset:0;width:100%;height:100%;display:block}
 #swap{position:absolute;inset:0;width:100%}#swap:focus-visible{outline:3px solid var(--t);outline-offset:-6px;border-radius:var(--rad)}
 .heads{position:absolute;left:var(--in);right:var(--in);bottom:3px;pointer-events:none}
-.heads,#lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--lg)}
+/* the versions of a sound: one small light for each, right above its fader. A push goes to the next one */
+.vers{position:absolute;left:var(--in);right:var(--in);bottom:0;pointer-events:none}
+.ver{--c:var(--c0);grid-column:var(--n);height:42px;padding:0 0 5px;display:flex;align-items:flex-end;justify-content:center;pointer-events:auto}
+.ver span{display:flex;gap:6px;padding:5px 8px;border-radius:9px;background:color-mix(in srgb,var(--case) 82%,transparent)}
+.ver i{width:8px;height:8px;border-radius:50%;background:color-mix(in srgb,var(--c) 34%,var(--case));transition:background-color .1s}.ver i.is{background:var(--c)}.ver i.to{animation:wait .3s infinite alternate;background:var(--c)}
+.ver:focus-visible{outline:3px solid #fff;outline-offset:-3px;border-radius:12px}
+/* the microphone is a control of this page, so it is not on the edge of the SP-1 */
+#hum{grid-area:2/1;align-self:end;justify-self:start;position:relative;width:calc(var(--rock) - 5px);aspect-ratio:1;margin-bottom:calc(var(--in) + (var(--pad) - var(--rock) + 5px)/2);border-radius:50%;background:var(--soft);display:grid;place-items:center}
+#hum::after{content:"";position:absolute;inset:-9px -6px}#hum svg,.trk svg.mic{width:52%;height:auto;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}.trk svg.mic{width:26px}
+.hum #hum{background:var(--ink);color:var(--ground)}.easy #hum,.blind #hum{display:none}
+.heads,.vers,#lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--lg)}
 #lanes{position:relative;flex:1;padding:6px var(--in) var(--in)}
 .lane{--c:var(--c0);--o:var(--c0);display:grid;grid-template-rows:minmax(0,1fr) calc(var(--lamp) + var(--pad))}
 .slot{position:relative;background:color-mix(in srgb,var(--c) 30%,var(--case));border-radius:14px;overflow:hidden;cursor:grab;transition:background-color .12s}
@@ -156,7 +167,8 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
 #starts{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .act{padding:0 18px}
 .tick{display:flex;align-items:center;gap:12px;width:fit-content;min-height:44px;margin:-4px 0 8px;font-weight:600;cursor:pointer}.tick input{width:22px;height:22px;margin:0;accent-color:var(--ink);cursor:pointer;flex:none}
-.voices{display:grid;gap:8px;max-width:360px;margin:0 0 16px}.voices label{display:grid;grid-template-columns:16px minmax(0,1fr);gap:12px;align-items:center}.voices i{width:16px;height:16px;border-radius:50%}.voices select{height:44px;padding:0 12px;border:0;border-radius:12px;background:var(--soft);color:inherit;font:inherit;font-weight:600;width:100%}
+.voices{display:grid;gap:8px;max-width:360px;margin:0 0 16px}.voices>div{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px}.voices label{display:grid;grid-template-columns:16px minmax(0,1fr);gap:12px;align-items:center}.voices button{height:44px;border-radius:12px;background:var(--soft);font-weight:650;display:grid;place-items:center}.voices button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.voices button:disabled{opacity:.35;cursor:default}.voices .which{grid-column:1/-1;display:flex;gap:8px;padding-inline-start:28px;margin-bottom:8px}.voices .which button{flex:0 1 52px}.voices .which [aria-pressed=true]{background:var(--ink);color:var(--ground)}.voices .which .less{margin-inline-start:auto;background:none}.voices i{width:16px;height:16px;border-radius:50%}.voices select{height:44px;padding:0 12px;border:0;border-radius:12px;background:var(--soft);color:inherit;font:inherit;font-weight:600;width:100%}
 .two{display:flex;flex-wrap:wrap;gap:8px}.gap{margin-top:28px!important}#recMic.now{background:var(--c0);color:#17141c}
 #lyrAsk{display:grid;gap:8px;max-width:480px;margin:0 0 10px}#lyrAsk label{display:grid;grid-template-columns:4.2em minmax(0,1fr);align-items:center;font-weight:600}#lyrAsk input{height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--soft);color:var(--ink);font:600 17px/1 Archivo,"Helvetica Neue",Arial,sans-serif}#songs .pick{margin:0 0 12px;max-width:480px}#songs header h1{overflow:hidden;text-overflow:ellipsis}
 .first{background:var(--ink);color:var(--ground)}
@@ -203,6 +215,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
     <button type="button" class="key" data-b="9" aria-label="Rocker, up"><svg viewBox="0 0 20 20"><path d="M10 4l8 11H2z"/></svg><small></small></button>
     <button type="button" class="key" data-b="8" aria-label="Rocker, down"><small></small><svg viewBox="0 0 20 20"><path d="M10 16L2 5h16z"/></svg></button>
   </div>
+  <button type="button" id="hum" aria-label="Record one sound with the microphone"><svg viewBox="0 0 20 20" aria-hidden="true"></svg></button>
   <div class="right">
     <span class="head" id="hp"></span>
     <button type="button" class="key" data-b="4" aria-label="Play button"><svg viewBox="0 0 20 20"><path id="pi" d="M4 2l14 8-14 8z"/></svg></button>
@@ -211,7 +224,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
     <button type="button" class="key" data-b="5" aria-label="Function button">Function</button>
   </div>
   <div id="body">
-    <div id="face"><canvas id="roll" aria-hidden="true"></canvas><button type="button" id="swap" aria-label="Change the picture of the notes"></button><div class="heads"><span class="head"></span><span class="head"></span><span class="head"></span><span class="head"></span></div></div>
+    <div id="face"><canvas id="roll" aria-hidden="true"></canvas><button type="button" id="swap" aria-label="Change the picture of the notes"></button><div class="heads"><span class="head"></span><span class="head"></span><span class="head"></span><span class="head"></span></div><div class="vers"></div></div>
     <div id="lanes"></div>
   </div>
 </section>
@@ -236,6 +249,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
     <div id="backBox" hidden><p><button type="button" class="act" id="songBack">Go back to the original</button></p></div>
     <div class="more_" hidden>
       <h2>The sounds</h2>
+      <p>Push the plus button to give a sound one more version.</p>
       <div class="voices"></div>
     </div>
     <div id="cutBox">
@@ -272,7 +286,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
   </section>
 </aside>
 <aside id="guide" aria-label="Guide">
-  <header><h1>Stemless, test version 15</h1><button type="button" class="act" id="close">Close</button></header>
+  <header><h1>Stemless, test version 16</h1><button type="button" class="act" id="close">Close</button></header>
   <section id="simple">
     <h2>You have a band of four players</h2>
     <p>The four players are the drums, the bass, the chords and the melody. The display above the faders shows their notes. You can do two things with the players. You can lead the band, or you can play one of the four yourself. Push Function to change between the two.</p>
@@ -319,6 +333,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
     <li>Push a track button to turn its sound off. Push it again to turn the sound on.</li>
     <li>When the song is stopped, hold a track button to hear only its sound.</li>
     <li>Push a track button two times, fast, and hold it to record a loop.</li>
+    <li>Hold the rocker up and push a track button to hear the next version of its sound, if it has more than one.</li>
     <li>Push the rocker two times, fast, to give every arpeggio a new order of notes. The arpeggios then go up if you pushed the rocker up, and down if you pushed it down. One push does nothing.</li>
     <li>Minus and plus change the volume.</li>
     <li>Push Function to open your songs. From there, you can also tap a rhythm, tap drums, and record with both hands free.</li>
@@ -345,7 +360,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
   </ul>
   <div class="more_" hidden>
   <h2>There are more sounds</h2>
-  <p>The SP-1 has nine sounds, and this page has more. A song keeps the sounds that you choose here. If you save it on a real SP-1, the SP-1 has them too.</p>
+  <p>The SP-1 has nine sounds, and this page has more. A song keeps the sounds that you choose here. If you save it on a real SP-1, the SP-1 has them too. Push the plus button to give a sound one more version.</p>
   <div class="voices"></div>
   </div>
   <h2>You can save 16 songs</h2>
@@ -379,6 +394,24 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
   <p>You can tap two drums at the same time. A real SP-1 cannot always read two track buttons at the same time. If you do not hear one of the hits, tap it when the beat comes round again.</p>
   <p>To change the drums, hold their track button. The first fader changes the tuning, and the second fader changes the kit. The third fader has twelve ready beats, and your own beat is at the top. The fourth fader changes the tone.</p>
   <p>You can also get drums without a beat of your own. Hold Function and push the track button again and again until you hear the drums. The drums are the last sound.</p>
+  <h2>You can record a sound with your mouth</h2>
+  <ol>
+    <li>Push the microphone beside the drawn SP-1.</li>
+    <li>Push the track button of the sound that you want to record.</li>
+    <li>If the music plays, it gets silent at the next bar. Then make a beat with your mouth, or sing a melody.</li>
+    <li>Push the same button again. The music goes on, and the sound repeats what you did.</li>
+  </ol>
+  <p>A drum button always makes a beat from your recording. The other buttons play a melody if you sing, and they become drums if you make a beat. If a sound plays chords and you sing long notes, the page makes chords from your notes.</p>
+  <p>You do not have to be exact. The page moves each hit to the nearest place in the rhythm, and each note to a note that fits the song. A recording can have 8 bars at most. It stays on this device.</p>
+  <h2>A sound can have four versions</h2>
+  <p>For example, the drums can have one beat for the verse and another beat for the chorus. Each version has its own sound, its own notes and its own rhythm. A recording from the microphone does not replace the old notes, because it becomes a new version.</p>
+  <ul>
+    <li>Hold the rocker up, and push a track button to go to its next version. If the music plays, the change comes at the next bar.</li>
+    <li>Hold the rocker down, and push a track button to go to the version before.</li>
+    <li>Hold the rocker up, and hold a track button until the four side lights are full. The sound then has one more version. This is a copy, and you can change it.</li>
+    <li>Hold the rocker down, and hold a track button until the four side lights are off. The present version of this sound then goes away.</li>
+  </ul>
+  <p>On this page, the small lights above a fader show how many versions its sound has. Push them to go to the next one.</p>
   <h2>You can record with both hands free</h2>
   <p>Push the track button of the sound that you want to record. Push Function, and then push the rocker down. The page starts to record when you move a fader. Push Play, and the sound repeats what you did.</p>
   <h2>You can undo your last 32 changes</h2>
@@ -469,10 +502,11 @@ const STARTS = [
   ['Empty', [[0, 4, 0, 4, 500, 2, 0, 1, 0, 0, 0, 750], [0, 4, 0, 4, 500, 2, 0, 1, 0, 0, 1, 750], [0, 4, 0, 4, 500, 2, 0, 1, 0, 0, 1, 750], [0, 4, 0, 4, 500, 2, 0, 1, 0, 0, 1, 750]], [100, 0, 200, 300, 0, 13, 0]]
 ];
 const patchOf = i => { const x = STARTS[i][3] || {}; return { p: STARTS[i][1].flat(), g: [...STARTS[i][2]], r: [...x.r || [0, 0, 0, 0]], s: x.s && [...x.s], m: x.m ? [...x.m] : null, f: STARTS[i][1].map(c => c[VOL] / 1000) }; };
-const movesOf = m => Array.isArray(m) && m.length >= 20 && m.length <= 198 && m.every(Number.isFinite) ? [...m] : null;
+const movesOf = m => Array.isArray(m) && m.length >= 20 && m.length <= 264 && m.every(Number.isFinite) ? [...m] : null;
 
 $('lanes').innerHTML = [0, 1, 2, 3].map(i => `<div class="lane" style="--i:${i}"><div class="slot" id="fader${i + 1}" data-f="${i}" role="slider" tabindex="0" aria-label="Fader ${i + 1}" aria-valuemin="0" aria-valuemax="100"><i class="fill"></i><i class="cap"></i></div><div class="foot"><i class="led" aria-hidden="true"></i><button type="button" class="key trk" data-b="${i}" aria-label="Button ${i + 1}"><span></span></button></div></div>`).join('');
 const lanes = [...document.querySelectorAll('.lane')].map(e => ({ e, slot: e.querySelector('.slot'), fill: e.querySelector('.fill'), led: e.querySelector('.led') })), heads = [...document.querySelectorAll('.heads .head')], mid = $('mid').lastElementChild;
+const vers = [0, 1, 2, 3].map(c => { const e = document.createElement('button'); e.type = 'button'; e.className = 'ver'; e.hidden = true; e.style.cssText = `--c:var(--c${c});--n:${c + 1}`; e.innerHTML = '<span></span>'; e.onclick = () => setVer(c, 4); document.querySelector('.vers').append(e); return e; });
 const side = [...document.querySelectorAll('.leds i')], keys = {}; document.querySelectorAll('[data-b]').forEach(e => keys[e.dataset.b] = e);
 const half = b => keys[b].querySelector('small'), up = half(9), dn = half(8);
 const fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
@@ -494,8 +528,9 @@ const asText = a => { const b = new Uint8Array(Uint16Array.from(a).buffer); let 
 const asNumbers = t => { try { const b = Uint8Array.from(atob(t), c => c.charCodeAt(0)); return b.length % 2 || b.length > 4080 ? null : [...new Uint16Array(b.buffer)]; } catch (e) { return null; } };
 const longOf = v => typeof v?.l === 'string' && v.l.length < 12000 ? v.l : null;
 const asRow = v => v && Song.make({ ...v, l: v.l ? asNumbers(v.l) : null }), loadOf = (v, f) => ({ o: asRow(v), f: [...f], v: v.g[5] });   /* as the synth wants it */
-/* what a song can have besides its settings and its notes: its own sounds, its last step and its name */
-const ownOf = v => ({ x: Array.isArray(v?.x) && v.x.length === 4 ? v.x.map(a => Array.isArray(a) && a.length > 2 && a.length < 24 && a.every(Number.isFinite) ? [...a] : null) : [null, null, null, null], w: Array.isArray(v?.w) ? [0, 1].map(i => nums(v.w[i], 24) ? [...v.w[i]] : null) : [null, null], end: v?.end > 0 ? v.end | 0 : 0, name: typeof v?.name === 'string' ? v.name.slice(0, 120) : '' });
+/* what a song can have besides its settings and its notes: its own sounds, the versions of the sounds that do not play now, and which ones play (as in core.c), its last step and its name */
+const ownOf = v => ({ x: Array.isArray(v?.x) && v.x.length === 4 ? v.x.map(a => Array.isArray(a) && a.length > 2 && a.length < 24 && a.every(Number.isFinite) ? [...a] : null) : [null, null, null, null], w: Array.isArray(v?.w) ? [0, 1].map(i => nums(v.w[i], 24) ? [...v.w[i]] : null) : [null, null], v: Array.isArray(v?.v) ? v.v.filter(a => Array.isArray(a) && a.length > 16 && a.length < 284 && a.every(Number.isFinite)).slice(0, 12).map(a => [...a]) : [], u: nums(v?.u, 3) ? [...v.u] : null, end: v?.end > 0 ? v.end | 0 : 0, name: typeof v?.name === 'string' ? v.name.slice(0, 120) : '' });
+const DATA = ['l', 'x', 'w', 'v', 'u', 'end', 'name'];
 const fromRow = o => { const v = o && Song.read(o); if (!v) return null; const { p, g, s, r, m, l } = v; return { p, g, s, r, m, l: l ? asText(l) : null, ...ownOf(v) }; };
 const copyOf = (v, f) => ({ p: [...v.p], g: [...v.g], r: [...v.r || [0, 0, 0, 0]], s: v.s && [...v.s], m: v.m, l: v.l, ...ownOf(v), ...f && { f: [...f] } });
 function keepSongs() { slotL = []; try { localStorage.setItem('four-chord-songs', JSON.stringify(songs)); localStorage.setItem('stemless-emptied', JSON.stringify(emptied)); } catch (e) {} }
@@ -504,7 +539,7 @@ function saveSongs(q) { for (const k in q) setSong(+k, fromRow(q[k])); keepSongs
 const timeOf = k => songs[k] ? songs[k].t : emptied[k];
 async function upload(k) {                   /* one write at a time for each song, and always the newest */
   if (!db || busy[k]) return; busy[k] = true;
-  try { while (timeOf(k) && sent[k] !== timeOf(k)) { const v = songs[k], t = timeOf(k), { x, w, end, name } = ownOf(v); await db.doc('songs/' + (k + 1)).set(v ? { n: k + 1, t, p: v.p, g: v.g, s: v.s, r: v.r, m: movesOf(v.m), l: longOf(v), e: JSON.stringify({ x, w, end, name }) } : { n: k + 1, t, off: true }); sent[k] = t; } }
+  try { while (timeOf(k) && sent[k] !== timeOf(k)) { const v = songs[k], t = timeOf(k), { x, w, v: ver, u, end, name } = ownOf(v); await db.doc('songs/' + (k + 1)).set(v ? { n: k + 1, t, p: v.p, g: v.g, s: v.s, r: v.r, m: movesOf(v.m), l: longOf(v), e: JSON.stringify({ x, w, v: ver, u, end, name }) } : { n: k + 1, t, off: true }); sent[k] = t; } }
   catch (e) { note('Only this browser has', `song ${TITLE(k)}`, 'The page cannot send it to your other devices.'); }
   busy[k] = false;
 }
@@ -526,32 +561,33 @@ const wasm = Uint8Array.from(atob(CORE_WASM), c => c.charCodeAt(0)).buffer;
 let slotL = [];                             /* the songs, as the tabs have seen them */
 let ctx, node, send, queue = [], page, frames = [], last, sketch, tapeNo = 0, rowNo = 0, live = null;   /* live: a real SP-1 is on the display (only on the website, usb.js) */
 const tell = e => { if (!live) send ? send(e) : (queue.push(e), sound()); };
-const take = (d, t) => { const s = last = d.s; s.next = d.n; if (d.o) { const v = fromRow(d.o); if (v) for (const k of ['l', 'x', 'w', 'end', 'name']) patch[k] = v[k]; if (d.row !== rowNo) { rowNo = d.row; tapeNo++; } } s.tape = tapeNo; if (d.m !== undefined && !(s[165] & 15)) patch.m = d.m;   /* the easy mode has no loops of the song */
+const take = (d, t) => { const s = last = d.s; s.next = d.n; if (d.o) { const v = fromRow(d.o); if (v) for (const k of DATA) patch[k] = v[k]; if (d.row !== rowNo) { rowNo = d.row; tapeNo++; } } s.tape = tapeNo; if (d.m !== undefined && !(s[165] & 15)) patch.m = d.m;   /* the easy mode has no loops of the song */
   frames.push({ s, t }); if (frames.length > 90) frames.splice(0, 60); };
+async function worklet(a) { try { await a.audioWorklet.addModule('engine.js'); } catch (e) { const src = $('engine')?.textContent || await (await fetch('engine.js')).text(); await a.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); } }
 async function sound() {
   if (live) return;
   if (ctx) { if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   if (!AC) { note('This browser', 'makes no sound', 'Open the page in another browser.'); return; }
-  try { ctx = new AC({ sampleRate: 48000, latencyHint: 'interactive' }); } catch (e) { ctx = new AC(); }
+  try { ctx = new AC({ ...!/Firefox/.test(navigator.userAgent) && { sampleRate: 48000 }, latencyHint: 'interactive' }); }   /* Firefox opens the microphone only for the rate of the device */
+  catch (e) { ctx = new AC(); }
   ctx.resume().catch(() => {});
   try {
     if (!ctx.audioWorklet) throw new Error('no worklet');
-    try { await ctx.audioWorklet.addModule('engine.js'); }
-    catch (e) { const src = $('engine')?.textContent || await (await fetch('engine.js')).text(); await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); }
+    await worklet(ctx);
     node = new AudioWorkletNode(ctx, 'stemless', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
-    node.port.onmessage = e => { if (live) return; take(e.data, e.data.t); if (e.data.songs) saveSongs(e.data.songs); if (e.data.e) opt.keep = e.data.e; };
+    node.port.onmessage = e => { if (e.data.turn) return humTurn(e.data.turn); if (live) return; take(e.data, e.data.t); if (e.data.songs) saveSongs(e.data.songs); if (e.data.e) opt.keep = e.data.e; };
     send = e => node.port.postMessage(e);
   } catch (e) {                              /* an older way, on the page itself */
-    const c = wrapCore((await WebAssembly.instantiate(wasm, {})).instance.exports, ctx.sampleRate); node = ctx.createScriptProcessor(512, 0, 2);
-    node.onaudioprocess = v => { c.render(512); v.outputBuffer.getChannelData(0).set(c.L.subarray(0, 512)); v.outputBuffer.getChannelData(1).set(c.R.subarray(0, 512)); const d = c.post(); if (live) return; take(d, ctx.currentTime); if (d.songs) saveSongs(d.songs); if (d.e) opt.keep = d.e; };
-    send = m => c.on(m);
+    const c = wrapCore((await WebAssembly.instantiate(wasm, {})).instance.exports, ctx.sampleRate), h = new Hush(); node = ctx.createScriptProcessor(512, 0, 2);
+    node.onaudioprocess = v => { for (let i = 0; i < 4; i++) { c.render(128); const w = h.run(c, 128, v.playbackTime + i * 128 / ctx.sampleRate, ctx.sampleRate); if (w) humTurn(w); c.L.copyWithin(512 + 128 * i, 0, 128); c.R.copyWithin(512 + 128 * i, 0, 128); } c.L.copyWithin(0, 512, 1024); c.R.copyWithin(0, 512, 1024); v.outputBuffer.getChannelData(0).set(c.L.subarray(0, 512)); v.outputBuffer.getChannelData(1).set(c.R.subarray(0, 512)); const d = c.post(); if (live) return; take(d, ctx.currentTime); if (d.songs) saveSongs(d.songs); if (d.e) opt.keep = d.e; };
+    send = m => m[0] === 'hush' ? h.ask(m[1], ctx.currentTime) : c.on(m);
   }
   send(['load', loadOf(patch, phys)]); send(['songs', songs.map(asRow)]); send(['catch', opt.rule]); if (opt.easy || opt.keep) send(['easy', opt.easy ? 1 : 0, opt.keep]); queue.forEach(send); queue = []; node.connect(ctx.destination);
 }
 for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => { if (ctx && ctx.state !== 'running') sound(); }, true);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { liftAll(); keep(); ctx?.suspend().catch(() => {}); } else if (ctx && !live) ctx.resume().catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { humOff(); liftAll(); keep(); ctx?.suspend().catch(() => {}); } else if (ctx && !live) ctx.resume().catch(() => {}); });
 
 /* ---------- buttons and faders ---------- */
 const down = {}, latched = {}, pushed = {}, slid = {};   /* the buttons that are down; those that stay down without a finger; when they were pushed; those that stay down after a slide up */
@@ -562,7 +598,7 @@ function press(b) { if (live) return hands(); if (down[b]) return; down[b] = 1; 
 function lift(b) { if (!down[b]) return; delete down[b]; delete latched[b]; delete slid[b]; cls(keys[b], 'down', false); tell(['b', b, 0]); }
 function liftAll() { for (const b in down) lift(+b); }
 function hit(b) {                            /* with Lock hold, a track button or Function stays down */
-  if (live) return hands();
+  if (hum.on && humPush(b)) return; if (live) return hands();
   if (latched[b] && slid[b]) return lift(b);   /* it stayed down after a slide up: this push releases it */
   const from = b < 4 ? Object.keys(slid).find(k => k < 4) : undefined; if (from !== undefined) { lift(+from); press(b); latched[b] = slid[b] = 1; return; }   /* another one: now this one stays down */
   const quick = last && (last[143] || last[144] || easyOn());   /* in the songs, while you tap a rhythm, and in the easy mode, a push is only a push */
@@ -598,7 +634,7 @@ const KEY = { 1: 0, 2: 1, 3: 2, 4: 3, ' ': 4, f: 5, '-': 6, _: 6, '=': 7, '+': 7
 addEventListener('keydown', e => {
   const b = KEY[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (b === undefined || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target !== body && !dev.contains(e.target)) return;
-  e.preventDefault(); typed[e.code] = b; press(b);
+  e.preventDefault(); if (hum.on && humPush(b)) return; typed[e.code] = b; press(b);
 });
 addEventListener('keyup', e => { const b = typed[e.code]; if (b !== undefined) { delete typed[e.code]; lift(b); } });
 addEventListener('blur', () => { for (const b in down) if (!latched[b]) lift(+b); });
@@ -654,7 +690,15 @@ function view(s) {
     else return false; return true;
   };
   if (L === 0) {
-    if (is('mute')) { const w = sounds(n.c); v.focus = n.c; v.hue = n.c; P(n.c)[MUTE] ? put(`${w.The} ${w.be}`, 'off', `Push {${n.c + 1}} again to turn ${w.it} on.`) : put(`${w.The} ${w.be}`, 'on', ...help('mute', [`Push {${n.c + 1}} again to turn ${w.it} off.`])); }
+    v.vers = true; const lean = leans(), which = verOf(s, n.c & 3), t = sounds(n.c & 3); if (lean) v.names = [0, 1, 2, 3].map(c => { const q = verOf(s, c); return `${q.next} of ${q.n}`; });
+    if (NEWS.includes(n.k)) v.focus = v.hue = n.c & 3;
+    if (is('version')) which.next !== which.now ? put('The next bar starts', `version ${which.next}`, `${t.The} ${t.have} ${which.n} versions.`) : put(`${t.The} ${t.play}`, `version ${which.now} of ${which.n}`, ...lean ? [] : help('version', [`Hold {up} and push {${(n.c & 3) + 1}} for the next one.`]));
+    else if (is('vnew') && n.x) put(`${t.The} ${t.play}`, `your ${n.x}`, ...which.n > 1 ? [`This is version ${which.now} of ${which.n}.`, lean ? '' : `Hold {up} and push {${(n.c & 3) + 1}} for the next one.`] : play ? [`Hold {h${(n.c & 3) + 1}} to change ${t.it}.`] : ['Push {play} to hear it.']);
+    else if (is('vnew')) put(`${t.The} ${t.have}`, `${which.n} versions now`, 'The new one is a copy.', 'Change it, and the other one stays as it is.');
+    else if (is('voff')) put(`${t.The} ${t.have}`, which.n > 1 ? `${which.n} versions now` : 'one version now', 'To bring the other one back,', 'hold {hfn} and push {-}.');
+    else if (is('vno')) n.c >> 2 === 1 ? put(`${t.The} ${t.have}`, 'four versions', `Hold {dn} and hold {${(n.c & 3) + 1}} to remove one.`) : n.c >> 2 ? put('The song is', 'full', 'It has no space for one more version.') : put(`${t.The} ${t.have}`, 'only one version', `Hold {up} and hold {${(n.c & 3) + 1}} to make one more.`);
+    else if (lean) lean === 9 ? put('Now push', 'a sound', 'It goes to its next version.', 'Hold its button to make one more version.') : put('Now push', 'a sound', 'It goes back to the version before.', 'Hold its button to remove its version.');
+    else if (is('mute')) { const w = sounds(n.c); v.focus = n.c; v.hue = n.c; P(n.c)[MUTE] ? put(`${w.The} ${w.be}`, 'off', `Push {${n.c + 1}} again to turn ${w.it} on.`) : put(`${w.The} ${w.be}`, 'on', ...help('mute', [`Push {${n.c + 1}} again to turn ${w.it} off.`])); }
     else if (is('level')) { const w = sounds(n.c), a = P(n.c)[VOL] / 1000; v.focus = n.c; v.hue = n.c; put(`${w.The} ${w.be}`, zone(a, LEVEL), ...a < .04 ? [`Move the fader up to hear ${w.it} again.`] : help('level', ['This fader changes how loud one sound is.'])); v.amt = a; }
     else if (is('vol')) volume(put, G[5], n, 'song');
     else if (is('shuffle')) put('Every arpeggio has', 'a new order', 'Push the rocker two times again', 'to hear another one.');
@@ -690,7 +734,7 @@ function view(s) {
     else if (is('none')) put('There is', `nothing to ${n.x}`);
     else put('Now you change', 'the full song', 'Move one of the four faders.', latched[FUNC] ? 'Push {fn} again to release it.' : keepIt('Function') || (undos ? 'Push {undo} to take back your last change.' : 'Push a button to give it another sound.'));
   } else if (L === 3) {
-    const used = s[145] & 15, bank = 4 * (s[167] & 255), many = places() > 4, b = [0, 1, 2, 3].find(c => keys[c]._down && tick - (downAt[c] || 0) > 350), clear = many && keys[6]._down && tick - (downAt[6] || 0) > 500; v.tone = 'grey'; v.keys = 'var(--cf)'; v.names = [0, 1, 2, 3].map(n => many ? TITLE(bank + n) : 'Song ' + (n + 1)); v.trk = [0, 1, 2, 3].map(c => used >> c & 1 ? 'black' : 'empty'); v.hp = 'Rhythm'; v.icon = 'tap'; v.up = 'Drums'; v.dn = 'Record'; v.door = 'black'; v.off = [];
+    const used = s[145] & 15, bank = 4 * (s[167] & 15), many = places() > 4, b = [0, 1, 2, 3].find(c => keys[c]._down && tick - (downAt[c] || 0) > 350), clear = many && keys[6]._down && tick - (downAt[6] || 0) > 500; v.tone = 'grey'; v.keys = 'var(--cf)'; v.names = [0, 1, 2, 3].map(n => many ? TITLE(bank + n) : 'Song ' + (n + 1)); v.trk = [0, 1, 2, 3].map(c => used >> c & 1 ? 'black' : 'empty'); v.hp = 'Rhythm'; v.icon = 'tap'; v.up = 'Drums'; v.dn = 'Record'; v.door = 'black'; v.off = [];
     if (many) { v.mid = `${TITLE(bank)} to ${TITLE(bank + 3)}`; if (!bank) v.idle.push(6); if (bank > 11) v.idle.push(7); }
     if (b === undefined && !clear && (is('empty') || is('failed') || is('cleared'))) put(...is('empty') ? [`Song ${TITLE(n.c)}`, 'is empty', 'Hold its button', 'to save your song there.'] : is('cleared') ? [`Song ${TITLE(n.c)}`, 'is empty now'] : ['The memory did not keep', `song ${TITLE(n.c)}`, 'Hold its button to try again.']);
     else if (clear) used ? put('Now choose', 'what to clear', 'Keep {-} down and hold a song button', 'until the four side lights are off.') : put('These four songs', 'are empty already');
@@ -716,6 +760,10 @@ function view(s) {
 const keepIt = w => fine || live || latched[FUNC] || (opt.told.kept || 0) > 2 ? '' : `Slide up to keep ${w} down.`;   /* for a phone in one hand; after three times he knows it */
 const alone = s => live && fnAt && tick - fnAt > 1200 && !fnUsed && !keys[PLAY]._down;   /* a real SP-1 turns off when only Function is down for 3 s */
 function volume(put, v, n, what) { put('The volume is', v ? `${v} of 16` : 'zero', v ? '' : `You hear nothing now. Push {+} to hear the ${what} again.`); }
+/* the versions of each sound, see core_version() in core.c. now, next and n: the number of this version, of the one for the next bar, and how many there are */
+const verOf = (s, c) => { const x = s[171] >> 8 * c & 255, l = [0, 1, 2, 3].filter(k => x >> 4 + k & 1); return { now: l.indexOf(x & 3) + 1 || 1, next: l.indexOf(x >> 2 & 3) + 1 || 1, n: l.length || 1, l }; };
+const setVer = (c, what) => { if (live) { const t = live.ver?.(c, what); if (t) note(...t); } else tell(['ver', c, what]); };
+const NEWS = ['version', 'vnew', 'voff', 'vno'], leans = () => [8, 9].find(b => keys[b]._down && !keys[FUNC]._down && tick - (downAt[b] || 0) > 320);   /* the rocker stays down: now the track buttons change the versions */
 const loopLen = (s, c, l, p = patch.p) => l === T_RHY && snd(p, c) === DRUMS && p[c * 12 + RHY] < 12 ? 0 : s[159 + c] >>> 8 * l & 255,   /* a tapped beat waits while a ready beat plays */
   longest = (s, c) => Math.max(...[0, 1, 2, 3].map(l => loopLen(s, c, l)));
 const bars = n => n < 8 ? 'one beat' : n < 16 ? 'half a bar' : n < 32 ? '1 bar' : `${n / 16} bars`, nearest = d => [4, 8, 16, 32, 48, 64, 80, 96, 112, 128].reduce((a, k) => Math.abs(d - k) < Math.abs(d - a) ? k : a);
@@ -872,21 +920,22 @@ function fit(v) {                            /* a long line gets narrow first, a
 function face() { fitted = ''; rc.save(); const w = f => { rc.font = '700 40px ' + f; return rc.measureText('Function').width; }; cls(body, 'plain', w('Archivo,monospace') === w('monospace')); rc.restore(); seat(); }   /* without the font from the web, the names on the buttons must be smaller */
 document.fonts?.ready.then(face); document.fonts?.addEventListener?.('loadingdone', face);
 function paint(s, heard) {
-  glide(heard, tick); whichVerse(s); const at = spot(heard), song = cur?.old && !cur.old.m.paused && cur.k.includes(nowK), x = song ? oldAt(cur) : at, easy = easyOn(), v = easy ? viewEasy(s) : view(s), rig = $('dev'), plate = $('face'), play = s[0], held = s[3], on = play || held >= 0;
+  glide(heard, tick); whichVerse(s); const at = spot(heard), song = cur?.old && !cur.old.m.paused && cur.k.includes(nowK), x = song ? oldAt(cur) : at, easy = easyOn(), v = hum.on ? viewHum(s) : easy ? viewEasy(s) : view(s), rig = $('dev'), plate = $('face'), play = s[0], held = s[3], on = play || held >= 0;
   if (opt.blind) { v.tone = 'dark'; v.a = 'The page hides'; v.b = 'the notes'; v.c = ['The real SP-1 shows no notes either.', 'Play by ear and by the lights.']; delete v.hue; delete v.amt; }
   const back = v.tone === 'dark' ? 'var(--case)' : v.tone === 'grey' ? 'var(--cf)' : colour(v.tone), pen = v.hue !== undefined ? v.hue : v.tone; css(plate, '--d', back); css(plate, '--t', v.tone === 'dark' ? '#fff' : INK); cls(heavy, 'pen', pen >= 0); css(heavy, '--hue', pen >= 0 ? colour(pen) : 'transparent');
-  if (v.tone === 'dark') calmAt = tick; const words = !!verse && opt.sing !== false && !easy && !opt.blind && tick - calmAt < 200 && (song || !heard[0] || sure) && !(tick - lastSay < 2800 && ['text', 'saved', 'failed', 'full', 'cleared', 'over'].includes(said?.k)); if (words !== body._sing) { cls(body, 'sing', words); fitted = ''; if (words) seat(); }   /* while somebody holds a button, the sentences are more useful. A page that comes to a real SP-1 in the middle of a part waits for the next part */
+  if (v.tone === 'dark') calmAt = tick; const words = !!verse && opt.sing !== false && !easy && !opt.blind && !hum.on && tick - calmAt < 200 && (song || !heard[0] || sure) && !(tick - lastSay < 2800 && ['text', 'saved', 'failed', 'full', 'cleared', 'over'].includes(said?.k)); if (words !== body._sing) { cls(body, 'sing', words); fitted = ''; if (words) seat(); }   /* while somebody holds a button, the sentences are more useful. A page that comes to a real SP-1 in the middle of a part waits for the next part */
   if (words) sing(x || 0, song || heard[0]);
   put($('light'), v.a); put(heavy, v.b + '.'); if (!words) fit(v);
   paint.dark = v.tone === 'dark'; const c = v.c.filter(Boolean).join('|') + v.door + v.names + v.tone + live + kb(); if (paint.c !== c) { paint.c = c; $('small').innerHTML = text(v.c, v); }
-  if (!opt.blind) { const src = on ? heard : sketch || heard; v.pic === 'lane' ? notes(src, on, heard[1], v) : opt.fall !== false && v.tone === 'dark' ? fall(src, on, v) : score(src, on, heard[1], v); }
+  if (!opt.blind) { const src = on ? heard : sketch || heard; v.pic === 'wave' ? wave(v) : v.pic === 'lane' ? notes(src, on, heard[1], v) : opt.fall !== false && v.tone === 'dark' ? fall(src, on, v) : score(src, on, heard[1], v); }
   cls(rig, 'board', !!v.board); cls(rig, 'words', !!v.words); cls(rig, 'wait', v.lane >= 0 && !opt.blind); css(rig, '--mine', back);
   lanes.forEach((l, i) => {
     css(l.e, '--c', v.lane === undefined || opt.blind ? colour(i) : back); css(l.e, '--o', v.keys && !opt.blind ? v.keys : colour(i)); cls(l.e, 'off', !opt.blind && !!v.off[i] && v.lane === undefined);
     const far = v.q && Math.abs(v.q[i] - phys[i]) > (v.lane !== undefined && v.tone !== 'grey' && i < 3 ? .055 : .03) && !opt.blind; css(l.slot, '--q', far ? v.q[i].toFixed(3) : 'var(--p)'); cls(l.fill, 'at', !!far);
     css(l.led, '--v', ((heard[16 + i] / 255) ** .6).toFixed(2)); put(heads[i], v.heads[i] || '');
     const t = Array.isArray(v.trk) ? v.trk[i] : v.trk === 'held' ? i === held ? 'held' : 'gone' : v.trk, k = keys[i]; if (k._t !== t) { k._t = t; k.className = `key trk ${t}${k._down ? ' down' : ''}`; }
-    const name = opt.blind ? '' : v.names[i]; if (k._n !== name) { k._n = name; k.firstElementChild.textContent = name; k.setAttribute('aria-label', `Button ${i + 1}${name ? ', ' + name : ''}`); }
+    const name = opt.blind ? '' : v.names[i]; if (k._n !== name) { k._n = name; const mic = name === MIC; mic ? k.firstElementChild.innerHTML = MIC : k.firstElementChild.textContent = name; k.setAttribute('aria-label', mic ? `Button ${i + 1}, record ${sounds(i).the}` : `Button ${i + 1}${name ? ', ' + name : ''}`); }
+    const q = verOf(s, i), many = v.vers && !opt.blind && q.n > 1, e = vers[i], sign = many ? [q.now, q.next, q.n].join() : ''; if (e._s !== sign) { e._s = sign; e.hidden = !many; if (many) { e.firstElementChild.innerHTML = q.l.map((_, j) => `<i class="${j + 1 === q.now ? 'is' : j + 1 === q.next ? 'to' : ''}"></i>`).join(''); e.setAttribute('aria-label', `Version ${q.now} of ${q.n} of ${sounds(i).the}. Go to the next version`); } }
     const say = `${v.heads[i] || v.names[i]}, ${Math.round(phys[i] * 100)} percent`; if (l.say !== say) l.slot.setAttribute('aria-valuetext', l.say = say);
   });
   side.forEach((e, i) => css(e, '--v', ((heard[20 + i] / 255) ** .6).toFixed(2)));
@@ -905,6 +954,7 @@ const byHand = (was, k) => [0, 1, 2, 3].some(c => !loopLen(last, c, LANE[k]) && 
 const pitched = (...a) => a.find(c => snd(patch.p, c) !== DRUMS);   /* the first of these channels that has no drums */
 const TIPS = [                               /* name, sentences, done when, possible when */
   ['chord', () => { const c = pitched(1, 2, 0, 3), w = sounds(c); return [`Hold {h${c + 1}} and move the second fader.`, `${w.The} then ${w.play} another chord.`]; }, was => byHand(was, CH), () => pitched(1, 2, 0, 3) !== undefined],
+  ['mouth', () => ['Push the microphone, and then a button.', 'You can then sing, or make a beat.'], () => !!hum.got, () => !live?.old && !!navigator.mediaDevices?.getUserMedia && document.featurePolicy?.allowsFeature?.('microphone') !== false],
   ['loop', () => ['Push {h4} two times, fast, and hold it.', 'Move a fader, and then release it.'], was => looped > was.t],
   ['dir', () => [`Hold {h${pitched(2, 1, 3, 0) + 1}} and push {dn}.`, 'Its arpeggio then goes down.'], was => any(was, DIR), () => pitched(2, 1, 3, 0) !== undefined],
   ['type', () => [`Hold {h${pitched(2, 1, 3, 0) + 1}} and push {dn} again.`, 'You then hear another arpeggio.'], was => any(was, SHP) || any(was, RT), () => pitched(2, 1, 3, 0) !== undefined],
@@ -913,7 +963,7 @@ const TIPS = [                               /* name, sentences, done when, poss
   ['undo', () => ['Hold {hfn} and push {-}.', 'That takes back your last change.'], was => undone > was.t, () => last && last[13] & 255],
   ['drums', () => ['Push {fn}, and then push {up}.', 'You can then tap a beat on four drums.'], () => [0, 1, 2, 3].some(c => snd(patch.p, c) === DRUMS && beatOwn(c))],
   ['save', () => ['Push {fn}, and then hold a button.', 'Your song is then saved there.'], was => savedAt > was.t],
-  ['bank', () => ['Push {fn}, and then push {+}.', 'There are four more places for songs.'], was => (last[167] & 255) !== (was.s[167] & 255), () => places() > 4 && songs.slice(0, 4).every(Boolean)],
+  ['bank', () => ['Push {fn}, and then push {+}.', 'There are four more places for songs.'], was => (last[167] & 15) !== (was.s[167] & 15), () => places() > 4 && songs.slice(0, 4).every(Boolean)],
   ['tap', () => ['Push {fn}, and then push {play}.', 'You can then tap your own rhythm.'], was => patch.r.some((v, c) => v !== was.r[c])],
   ['turn', () => ['Hold {hfn} and push {play}.', 'The four sounds then play in turn.'], was => patch.g[6] !== was.g[6]]
 ];
@@ -943,7 +993,7 @@ const WHATD = { [ROOT]: 'tuning', [CH]: 'kit', [RHY]: 'beat', [TONE]: 'tone' }; 
 const SONG = ['tempo', 'swing', 'echo', 'reverb', 'key', '', 'order'];
 const ofChannel = (m, c) => { if (!m) return []; const at = 20 + m.slice(16, 16 + c).reduce((x, y) => x + y, 0); return [...m.slice(c * 4, c * 4 + 4), ...m.slice(at, at + m[16 + c])]; };
 function diff(a, b) {                        /* what an undo or a redo has changed: [name, channels] */
-  const m = {}, drums = [0, 1, 2, 3].map(c => (snd(a.p, c) === DRUMS) !== (snd(b.p, c) === DRUMS)); drums.forEach((x, c) => { if (x) (m.drums = m.drums || new Set()).add(c); });
+  const m = {}, other = [0, 1, 2, 3].map(c => { const x = verOf(a.s, c), y = verOf(b.s, c); return x.n !== y.n || x.now !== y.now; }), drums = [0, 1, 2, 3].map(c => other[c] || (snd(a.p, c) === DRUMS) !== (snd(b.p, c) === DRUMS)); other.forEach((x, c) => { if (x) (m.version = m.version || new Set()).add(c); }); drums.forEach((x, c) => { if (x && !other[c]) (m.drums = m.drums || new Set()).add(c); });   /* another version: all that is different comes from it */
   const isDrum = c => snd(a.p, c) === DRUMS && !drums[c], add = (w, c) => (m[w] = m[w] || new Set()).add(c);
   const lane = i => { const c = i / 12 | 0, l = LANE[i % 12]; return l === undefined || l === T_RHY && isDrum(c) ? 0 : loopLen(a.s, c, l, a.p) || loopLen(b.s, c, l, b.p); };
   const part = (x, c, beat) => { const q = ofChannel(x.m, c); return JSON.stringify([...q.slice(0, 4).map((n, l) => (l === T_RHY) === beat ? n : 0), ...q.slice(4).filter(e => ((e >> 7 & 3) === T_RHY) === beat)]); };
@@ -978,12 +1028,13 @@ function news(s) {
   if (asked && s[13] !== asked.n) { const d = diff(asked, { ...patch, s }); if (d.length) { happen(asked.w, 0, d); if (asked.w === 'undo') undone = tick; asked = null; return; } }
   if (s[149] !== seen) {                     /* what the synth reports: saved, a new song, a song for the next bar, an empty place, a loop */
     seen = s[149]; const n = seen & 15, e = seen >> 4 & 15; if (e === 1) savedAt = tick; if (e === 6 || e === 7) looped = tick;
-    const w = [, 'saved', 'open', 'next', 'empty', 'failed', L === 5 ? '' : 'looped', 'full', 'cleared', 'bank', 'over'][e]; if (w) { muted = -1; return happen(w, n); } return;
+    const w = [, 'saved', 'open', 'next', 'empty', 'failed', L === 5 ? '' : 'looped', 'full', 'cleared', 'bank', 'over', 'version', 'vnew', 'voff', 'vno'][e]; if (w) { muted = -1; const own = w === 'vnew' && hum.sent?.c === (n & 3) ? hum.sent.what : undefined; if (w === 'vnew') hum.sent = null; return happen(w, n, own); } return;
   }
   if (L === 0) {
+    if (NEWS.includes(said?.k) && edge.some(b => b === 8 || b === 9)) said = null;
     if (s[0] !== a[0]) s[0] ? said = null : happen('stop');
     const rocks = edge.filter(b => b > 7).length; if (rocks) { const two = rocks > 1 || tick - once < 460;   /* both can come in one picture */ rock = tick; once = two ? -1e9 : tick; if (two && s[145] >> 8) said = null; else if (two && !kinds.some(Boolean)) happen('one'); }
-    if (other && tick - rock < 500 && !(s[145] >> 8)) { shuf = tick; once = -1e9; happen('shuffle'); } else if (once > 0 && tick - once > 520) { once = -1e9; happen('one'); }   /* one push of the rocker does nothing: say so */
+    if (other && tick - rock < 500 && !(s[145] >> 8)) { shuf = tick; once = -1e9; happen('shuffle'); } else if (once > 0 && tick - once > 520) { once = -1e9; if (!keys[8]._down && !keys[9]._down) happen('one'); }   /* one push of the rocker does nothing: say so */
     const v = one(c => moved[c]); if (muted >= 0) { happen('mute', muted); muted = -1; } if (v >= 0) happen('level', v); if (G(5)) happen('vol');
   } else if (L === 1) {
     const free = k => !loopLen(s, c, LANE[k]);
@@ -1018,11 +1069,13 @@ function loop(now) {
 
 /* ---------- the sounds of the present song, on the song screen and in the guide. The built-in ones and those of sounds.js are in one list, with sounds of the same kind side by side ---------- */
 const FAMILY = [...Array(DRUMS).keys()].flatMap(k => [k, ...Sounds.LIST.filter(q => q.from === k)]), KITS = [8, 9, 10, 11, ...Sounds.KITS], WORD = q => typeof q !== 'number' ? q.name + (Sounds.KITS.includes(q) ? ' drums' : '') : q < DRUMS ? SOUND[q] : KIT[q - DRUMS] + ' drums';
+const button = (html, go) => { const e = document.createElement('button'); e.type = 'button'; e.innerHTML = html; e.onclick = go; return e; };
 const soundOf = c => { const own = patch.p[c * 12 + SND] > 15 && patch.x?.[c]; return own ? mineOf(c) || 'own' : isDrums(c) ? DRUMS + (patch.p[c * 12 + CH] / 3 | 0) : snd(patch.p, c); };
 function voices() {
-  const show = !easyOn() && places() === PLACES && patch.p, key = show ? JSON.stringify([patch.p.filter((v, i) => [SND, CH].includes(i % 12)), patch.x, patch.w, !!patch.l]) : ''; for (const e of document.querySelectorAll('.more_')) e.hidden = !show; if (voices.key === key || document.activeElement?.closest?.('.voices') && voices.open) return; voices.key = key; if (!show) return;
+  const show = !easyOn() && places() === PLACES && patch.p, key = show ? JSON.stringify([patch.p.filter((v, i) => [SND, CH].includes(i % 12)), patch.x, patch.w, !!patch.l, patch.v?.length, last?.[171]]) : ''; for (const e of document.querySelectorAll('.more_')) e.hidden = !show; if (voices.key === key || document.activeElement?.closest?.('.voices') && voices.open) return; voices.key = key; if (!show) return;
   for (const box of document.querySelectorAll('.voices')) {
-    if (!box.children.length) box.append(...[0, 1, 2, 3].map(c => { const l = document.createElement('label'), i = document.createElement('i'), e = document.createElement('select'); i.style.background = `var(--c${c})`; e.setAttribute('aria-label', `The sound of track button ${c + 1}`); e.onchange = () => { voices.open = false; giveSound(c, e._list[e.selectedIndex]); }; e.onfocus = e.onpointerdown = () => { voices.open = true; }; e.onblur = () => { voices.open = false; }; l.append(i, e); return l; }));
+    if (!box.children.length) box.append(...[0, 1, 2, 3].map(c => { const r = document.createElement('div'), b = button('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12"/></svg>', () => setVer(c, 6)), t = document.createElement('div'), l = document.createElement('label'), i = document.createElement('i'), e = document.createElement('select'); i.style.background = `var(--c${c})`; e.setAttribute('aria-label', `The sound of track button ${c + 1}`); e.onchange = () => { voices.open = false; giveSound(c, e._list[e.selectedIndex]); }; e.onfocus = e.onpointerdown = () => { voices.open = true; }; e.onblur = () => { voices.open = false; }; l.append(i, e); t.className = 'which'; r.append(l, b, t); return r; }));
+    [...box.children].forEach((r, c) => { const q = verOf(last || new Int32Array(172), c), [, b, t] = r.children, w = sounds(c), sign = [q.now, q.next, q.n, w.the].join(); if (r._s === sign) return; r._s = sign; b.disabled = q.n > 3; b.setAttribute('aria-label', `Make one more version of ${w.the}`); t.hidden = q.n < 2; const had = t.contains(document.activeElement); t.replaceChildren(...q.n < 2 ? [] : [...q.l.map((k, j) => { const e = button(String(j + 1), () => setVer(c, k)); e.setAttribute('aria-pressed', j + 1 === q.next); e.setAttribute('aria-label', `Version ${j + 1} of ${w.the}`); return e; }), Object.assign(button('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>', () => setVer(c, 7)), { className: 'less' })]); t.lastElementChild?.setAttribute('aria-label', `Remove version ${q.now} of ${w.the}`); if (had) (t.querySelector('button') || b).focus(); });
     [...box.querySelectorAll('select')].forEach((e, c) => { const is = soundOf(c), dr = isDrums(c), list_ = [...is === 'own' ? ['own'] : [], ...!patch.l || !dr ? FAMILY : [], ...!patch.l || dr ? KITS : []], n = JSON.stringify([list_.length, dr]); if (e._n !== n) { e._n = n; e.replaceChildren(...list_.map(q => { const o = document.createElement('option'); o.textContent = q === 'own' ? 'Its own sound' : WORD(q); return o; })); } e._list = list_;
       list_.forEach((q, k) => { e.options[k].disabled = q !== 'own' && !Sounds.pieces(c, q, patch); }); e.selectedIndex = list_.indexOf(is); });   /* a song can have only two waves of its own */
   }
@@ -1031,15 +1084,98 @@ async function giveSound(c, q) {             /* the music goes on with the new s
   if (q === 'own') return; if (cur && shelf === 'song' && body.classList.contains('songs') && itemOf(nowK) !== cur) await openItem(cur);
   const o = Sounds.pieces(c, q, patch); if (o) live ? live.add(o) : tell(['add', o]);
 }
+/* ---------- the microphone of one sound. The person makes a beat with his mouth, or he sings, and ear.js makes a new version of this sound from it.
+   If the music plays, it goes on without sound from the next bar, so the recording has the time and the bars of the song. If it is stopped, the person makes his own time ---------- */
+const MIC = '<svg class="mic" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.2v6.2" stroke-width="5.4"/><path d="M4.6 9.4a5.4 5.4 0 0 0 10.8 0M10 14.9v2.9"/></svg>', NOMIC = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>';
+const hum = { on: '', c: -1, id: 0, got: false, sent: null };   /* on: 'pick' = choose a sound, 'ask' = the browser asks for the microphone, 'wait' = until the next bar, 'rec', 'think'. got: he has done this before; sent: what the last recording was, for the sentence */
+const LONGEST = 8;                           /* bars */
+function humFace() { cls(body, 'hum', !!hum.on); const e = $('hum'); e.innerHTML = hum.on ? NOMIC : MIC; e.setAttribute('aria-label', hum.on ? 'Stop without a recording' : 'Record one sound with the microphone'); }
+humFace();
+const needEar = async () => { if (!window.Ear) await new Promise((ok, no) => { const s = $('ear'), e = document.createElement('script'); if (s) { e.textContent = s.textContent; document.head.append(e); return ok(); } e.src = 'ear.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); }); };
+const session = type => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} };   /* an iPhone needs this for the microphone */
+function humOff() {                          /* the end, or the person does not want it any more */
+  const h = hum; if (!h.on) return; h.id++; if (h.hushed) { h.hushed = false; live ? live.hush?.(0) : send?.(['hush', 0]); } h.from?.getTracks().forEach(t => t.stop()); for (const e of h.graph || []) try { e.disconnect(); } catch (x) {} if (h.own) h.own.close().catch(() => {}); if (h.from) session('playback');
+  Object.assign(h, { on: '', c: -1, from: null, graph: null, own: null, parts: null, turn: null }); humFace();
+}
+$('hum').onclick = async e => {
+  if (e.detail) $('hum').blur(); if (hum.on) return humOff(); if (easyOn()) return; const old = live?.old; if (old) return note(...old);
+  if (!navigator.mediaDevices?.getUserMedia || document.featurePolicy?.allowsFeature?.('microphone') === false) return window.claude?.use ? note('Here, the page cannot use', 'the microphone', 'The website of Stemless can do this.') : note('This browser cannot use', 'the microphone', 'Open this page in another browser.');
+  if (mic) return; liftAll(); quietOld(); sound(); said = null; hum.on = 'pick'; hum.c = -1; hum.look = []; humFace(); needEar().catch(() => {});
+};
+function humPush(b) {                        /* a button of the drawn SP-1 while the microphone is open. false = the button does what it always does */
+  if (hum.on === 'pick') { if (b < 4) humGo(b); else if (b === PLAY || b === 6 || b === 7) return !!live; else humOff(); } else if (hum.on === 'rec' && b < 4) humEnd(); return true;
+}
+async function humGo(c) {
+  const h = hum, id = ++h.id; Object.assign(h, { c, on: 'ask', at: tick, look: [], parts: [], gap: [], turn: null, bar: 0, t0: null, start: 0, end: 0 }); const gone = () => id !== h.id;
+  try {
+    session('play-and-record'); const from = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); if (gone()) { from.getTracks().forEach(t => t.stop()); if (!h.from) session('playback'); return; } h.from = from;
+    if (!live && ctx?.state === 'running') try { await humWire(ctx); } catch (e) { h.graph = null; } if (gone()) return;
+    if (!h.graph) { const AC = window.AudioContext || window.webkitAudioContext; h.own = new AC(); await h.own.resume(); await humWire(h.own); }   /* a real SP-1 makes the sound, or this browser wants another rate for the microphone */
+  } catch (e) { if (gone()) return; humOff(); session('playback'); return e.name === 'NotFoundError' ? note('The browser finds', 'no microphone') : note('The browser does not allow', 'the microphone', 'You can change this in the settings', 'of the browser for this page.'); }
+  if (gone()) return; if (!last?.[0]) return humStart(null); h.on = 'wait'; h.at = tick; if (live) { h.steps = []; h.old = last[1]; } else { h.hushed = true; send(['hush', 1]); }
+}
+async function humWire(a) {                  /* the microphone goes to the page, in pieces of 1024 numbers with their time */
+  const h = hum, src = a.createMediaStreamSource(h.from), none = a.createGain(); none.gain.value = 0; none.connect(a.destination); let e; const take_ = (t, x) => {
+    if (hum.graph?.[1] !== e || !h.parts) return; if (h.t0 === null) h.t0 = t; h.parts.push(x); let top = 0; for (const v of x) top = Math.max(top, Math.abs(v)); h.look.push(top); h.loud = Math.max(top, (h.loud || 0) * .82);
+  };
+  if (a.audioWorklet) { if (a !== ctx || !node?.port) await worklet(a); e = new AudioWorkletNode(a, 'stemless-ear', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' }); e.port.onmessage = m => take_(m.data[0], m.data[1]); }
+  else { e = a.createScriptProcessor(1024, 1, 1); e.onaudioprocess = v => take_(a.currentTime - 1024 / a.sampleRate, new Float32Array(v.inputBuffer.getChannelData(0))); }
+  src.connect(e); e.connect(none); h.graph = [src, e, none]; h.a = a;
+}
+function humStart(turn) { const h = hum; h.on = 'rec'; h.at = tick; h.turn = turn; h.bar = turn ? turn.bar : null; h.start = turn ? turn.t : h.a.currentTime; }
+function humTurn(turn) {                     /* the synth is silent now. The microphone can have a clock of its own */
+  if (hum.on !== 'wait') return; if (turn.t > 0 && hum.a !== ctx) { const l = [...hum.gap, hum.a.currentTime - ctx.currentTime].sort((a, b) => a - b); turn.t += l[l.length >> 1]; turn.was = null; } humStart(turn.t < 0 ? null : turn);
+}
+function humLive(s) {                        /* a real SP-1: it says each step a little late, and not always equally late. So the page takes the earliest ones of the last steps, and from them it knows when the next bar starts */
+  const h = hum, d = 15 / s[72], now_ = h.a.currentTime; if (!s[0]) return humStart(null); if (s[1] === h.old) return; h.n = (h.n || 0) + (s[1] - h.old + 16 & 15); h.old = s[1]; h.steps.push([h.n, now_, s[1]]); if (s[1] || h.steps.length < 9) return;
+  const zero = Math.min(...h.steps.filter(q => !(q[2] & 1)).slice(-12).map(q => q[1] - q[0] * d)); h.hushed = true; live.hush(1); humStart({ t: zero + h.n * d, bar: s[167] >> 4 & 7 }); h.n = 0;
+}
+async function humEnd() {
+  const h = hum, id = h.id, a = h.a, end = a.currentTime, turn = h.turn, c = h.c, gone = () => id !== h.id; if (end - h.start < .5) return; h.on = 'think'; h.at = tick; await new Promise(r => setTimeout(r, 70)); if (gone()) return; h.from.getTracks().forEach(t => t.stop());
+  const rate = a.sampleRate, all = new Float32Array(h.parts.reduce((n, x) => n + x.length, 0)); let n = 0; for (const x of h.parts) { all.set(x, n); n += x.length; } const top = h.look.reduce((p, v) => Math.max(p, v), 0); let r = null, bad = '';
+  try {
+    await needEar(); await new Promise(r => setTimeout(r, 30)); if (gone()) return;
+    let cut, at = null; if (turn) { const from = turn.t - h.t0, q = turn.was ? Ear.lag(turn.was, all, rate, from) : null, late = q?.ok ? q.t : (live ? .012 : ctx.outputLatency || ctx.baseLatency || .02) + .03; at = from + late; cut = at - (q?.ok ? .03 : .1); h.late = [late, q?.ok, q?.sure]; } else cut = h.start - h.t0 + .12;
+    const from = Math.max(0, Math.round(cut * rate)), quiet = Math.round(.25 * rate), x = new Float32Array(Math.max(0, all.length - from) + quiet); x.set(all.subarray(from), quiet); if (top > .004) { for (let i = quiet, k = Math.min(60, .7 / top); i < x.length; i++) x[i] = Math.max(-1, Math.min(1, x[i] * k)); const to = t => t - from / rate + quiet / rate, alone = !live && [0, 1, 2, 3].every(k => k === c || patch.p[k * 12 + MUTE]);
+      r = Ear.make(x, rate, patch, c, { bpm: turn || !alone ? patch.g[0] : 0, at: turn ? to(at) : null, end: to(end - h.t0 - .02), bar: h.bar || 0, over: blank(c) }); }
+  } catch (e) { bad = e.message === 'load' ? 'load' : 'other'; console.warn(e); }
+  if (gone()) return; const w = sounds(c), dr = isDrums(c); if (r) { h.got = true; h.sent = { c, what: r.what === 'beat' ? 'beat' : r.what === 'chords' ? 'chords' : snd(patch.p, c) ? 'melody' : 'bass line' }; const e = last[149]; live ? live.add(r.o) : send(['add', r.o]); setTimeout(() => { if (last[149] === e) note('The song is', 'full', 'It has no space for this recording.'); }, live ? 2500 : 700); }
+  humOff(); if (r) { if (!last[0] && !live) { press(PLAY); lift(PLAY); } } else if (bad === 'load') note('The page cannot load', 'its listener', 'Make sure that you are online,', 'and then try again.'); else note('The page heard', dr ? 'no beat' : 'no notes', 'Make it louder, or hold the phone nearer.', 'Then try again.');
+}
+const blank = c => { const q = patch.p.slice(c * 12, c * 12 + 11), e = STARTS.at(-1)[1][c]; return [0, 1, 2, 3].every(l => !(patch.m?.[4 * c + l] > 0)) && (!patch.l && !!q[MUTE] || q.every((v, i) => i === MUTE || v === e[i])); };   /* nothing of this sound must stay: it is off and has no loop, or it is as in an empty song */
+function viewHum(s) {
+  const h = hum, c = h.c, one = c >= 0, on = h.on; if (on === 'rec' && h.a.currentTime > h.start + (h.bar !== null ? LONGEST * 240 / patch.g[0] + .15 : 24)) humEnd();   /* the longest recording */
+  const dr = one && isDrums(c), what = one ? snd(patch.p, c) ? 'melody' : 'bass line' : '', now_ = one ? c : 'dark';
+  const v = { tone: now_, names: [0, 1, 2, 3].map(k => one ? k === c && on === 'rec' ? 'Stop' : nameOf(k) : MIC), trk: one ? [0, 1, 2, 3].map(k => k === c ? 'held' : 'gone') : 'black', door: 'idle', icon: s[0] ? 'stop' : 'play', off: [], q: [...phys], pic: one ? 'wave' : 'score', c: [], idle: one ? [4, 5, 6, 7, 8, 9] : [5, 8, 9], heads: [], sel: Math.max(0, c) }, put = (a, b, ...c) => { v.a = a; v.b = b; v.c = c; };
+  if (on === 'wait' && !live && h.a !== ctx) h.gap.push(h.a.currentTime - ctx.currentTime);   /* one look alone is not exact */
+  if (one) v.q[c] = on === 'rec' ? Math.min(1, Math.sqrt(h.loud || 0) * 1.25) : 0;
+  if (on === 'pick') live ? put('Now choose', 'a sound', 'Push its button here on the page,', 'and then sing or make a beat.') : put('Now choose', 'a sound', 'Push its button, and then sing', 'or make a beat with your mouth.');
+  else if (on === 'ask') tick - h.at < 500 ? put('Get ready', 'to start') : put('Your browser asks', 'for the microphone', 'Allow it, and the page can hear you.');
+  else if (on === 'wait') put('The next bar is', 'yours', 'The music gets silent, and you start.');
+  else if (on === 'think') put('The page listens', dr ? 'to your beat' : 'to your recording');
+  else if (dr) put('Now make', 'your beat', `Push {${c + 1}} at the end, and it repeats.`);
+  else put('Now sing', `your ${what}`, 'You can also make a beat.', `Push {${c + 1}} at the end, and it repeats.`);
+  return v;
+}
+function wave(v) {                           /* what the microphone hears, as one line for each moment, over the beats of the song */
+  if (!rw || rh < 40) return; drawn = ''; const h = hum, W = rw - 2 * SIDES, a = h.a, rate = a?.sampleRate || 48000, d = 1024 / rate, beat_ = 60 / patch.g[0], from = h.on === 'wait' || h.on === 'ask' ? null : h.start - (h.t0 || h.start), now_ = from === null ? 0 : Math.max(0, h.look.length * d - from), wide_ = h.turn ? Math.max(1, Math.ceil(now_ / (4 * beat_) - .02)) : 0, T = h.turn ? 4 * beat_ * (wide_ > 4 ? 8 : wide_ > 2 ? 4 : 2) : Math.max(4, now_), mid_ = rh / 2, top = Math.max(.08, h.look.reduce((p, x) => Math.max(p, x), 0));
+  rc.clearRect(0, 0, rw, rh); rc.fillStyle = INK; if (h.turn) for (let i = 0; i * beat_ < T - .01; i++) { rc.globalAlpha = i % 4 ? .14 : .34; rc.fillRect(Math.round(SIDES + i * beat_ / T * W), 10, i % 4 ? 1 : 2, rh - 20); }
+  if (from === null) {                       /* the four beats of this bar, so that he comes in at the right time */
+    const at = h.on === 'wait' ? heard[1] >> 2 : -1, r = Math.min(rh * .17, W / 14); for (let i = 0; i < 4; i++) { rc.globalAlpha = i === at ? 1 : i < at ? .5 : .16; rc.beginPath(); rc.arc(SIDES + (i + .5) * W / 4, mid_, i === at ? r * 1.25 : r, 0, 7); rc.fill(); } rc.globalAlpha = 1; return;
+  }
+  rc.globalAlpha = .3; rc.fillRect(SIDES, mid_ - 1, W, 2); const n = Math.max(24, Math.floor(W / 5)), w = W / n, part_ = T / n; rc.globalAlpha = 1;
+  for (let i = 0; i < n; i++) { const p = Math.floor((from + i * part_) / d), z = Math.max(p + 1, Math.floor((from + (i + 1) * part_) / d)); if (p >= h.look.length) break; let m = 0; for (let k = Math.max(0, p); k < Math.min(z, h.look.length); k++) m = Math.max(m, h.look[k]); const y = Math.max(1.5, Math.sqrt(m / top) * (rh / 2 - 13)); mark(SIDES + i * w + 1, mid_ - y, Math.max(2, w - 2), 2 * y, 2); }
+}
+
 /* ---------- guide, options ---------- */
 function say(t) { put($('said'), t); }
-function load(p) { called = ''; loaded = performance.now(); liftAll(); patch = copyOf({ ...p, l: p.l || null }); phys = [...p.f]; [0, 1, 2, 3].forEach(cap); mark_ = null; prev = null; if (send) send(['load', loadOf(patch, phys), 1]); else if (page) { page.on(['load', loadOf(patch, phys)]); last = page.snap(); lastPatch = ''; } keep(); }
+function load(p) { humOff(); called = ''; loaded = performance.now(); liftAll(); patch = copyOf({ ...p, l: p.l || null }); phys = [...p.f]; [0, 1, 2, 3].forEach(cap); mark_ = null; prev = null; if (send) send(['load', loadOf(patch, phys), 1]); else if (page) { page.on(['load', loadOf(patch, phys)]); last = page.snap(); lastPatch = ''; } keep(); }
 function options() {
   body.classList.toggle('blind', opt.blind); $('blind').setAttribute('aria-pressed', opt.blind); $('lock').setAttribute('aria-pressed', opt.lock);
   document.querySelectorAll('[data-r]').forEach(e => e.setAttribute('aria-pressed', +e.dataset.r === opt.rule)); paint.c = ''; if (!opt.blind) size();
 }
 const wide = matchMedia('(min-width:900px) and (min-height:540px)');
-function panel(n, from) {                    /* 'songs', 'guide', or nothing. On a phone, a screen is over the SP-1. On a computer, one of the two is always beside it */
+function panel(n, from) { if (n) humOff();                    /* 'songs', 'guide', or nothing. On a phone, a screen is over the SP-1. On a computer, one of the two is always beside it */
   for (const id of ['songs', 'guide']) $(id).classList.toggle('open', n === id); $('open').setAttribute('aria-expanded', n === 'guide'); if (n) { body.classList.toggle('songs', n === 'songs'); (n === 'songs' ? $('songs') : $('guide')).scrollTop = 0; } screen(); tabs(); if (!wide.matches) (n ? $(n === 'songs' ? 'shut' : 'close') : from || $('open')).focus();
 }
 const guide = open => panel(open ? 'guide' : ''), setTabs = () => { wide.matches ? $('side').prepend($('tabs')) : document.querySelector('nav').after($('tabs')); tabs(); }; wide.addEventListener('change', setTabs);
@@ -1049,6 +1185,7 @@ $('blind').onclick = $('see').onclick = () => { opt.blind = !opt.blind; options(
 $('swap').onclick = () => { if (opt.blind) return; opt.fall = opt.fall === false; drawn = ''; keep(); if (paint.dark) opt.fall ? note('Now the notes', 'fall', 'Each one falls into the fader of its sound.', 'Tap them again to see the full bar.') : note('Now you see', 'the full bar', 'The line moves over its notes.', 'Tap them again, and the notes fall.'); };
 $('lock').onclick = () => { if (live) return; opt.lock = !opt.lock; if (!opt.lock) liftAll(); options(); keep(); };
 $('easy').onclick = () => {
+  humOff();
   const on = easyOn() ? 0 : 1; if (live) { const t = live.easy?.(on); if (t) note(...t); return; }
   liftAll(); opt.easy = on; easyT = tick; keep();
   if (send) send(['easy', on]); else if (page) { page.on(['easy', on, opt.keep]); last = page.snap(); lastPatch = ''; }
@@ -1057,7 +1194,7 @@ $('rule').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) retur
 $('copy').onclick = async () => {
   const P = c => { const q = patch.p.slice(c * 12, c * 12 + 12); q[SND] &= 15; return q; }, G = patch.g, beat = c => P(c)[RHY] < 12 ? RHYTHM[P(c)[RHY]] : 'own ' + [...Array(16)].map((_, i) => patch.r[c] >> i & 1 ? 'x' : '.').join('');
   const text = ['Stemless SP-1 settings', ...[0, 1, 2, 3].map(c => { const q = P(c); return `${c + 1}: ${nameOf(c)}, ${NOTE[q[ROOT]]}${q[SND] === DRUMS ? ` ${kit(c)}, ${BEAT[q[RHY]]}` : `${q[OCT]} ${CHORDL[q[CH]]}, ${beat(c)}`}, ${q[SND] === DRUMS ? 'drums' : q[MOD] === 0 ? 'chord' : q[MOD] === 1 ? 'arp ' + SHAPE[q[SHP]] : 'random ' + RTYPE[q[RT]]} ${q[DIR] > 0 ? 'up' : 'down'}, tone ${unit(q[TONE])}, level ${unit(q[VOL])}${q[MUTE] ? ', off' : ''}${last && longest(last, c) ? `, repeats ${bars(longest(last, c))}` : ''}`; }),
-    `${G[0]} BPM, swing ${unit(G[1])}, echo ${unit(G[2])}, space ${unit(G[3])}, key ${sign(G[4])}, ${G[6] ? 'in turn' : 'together'}, fader rule ${opt.rule ? 'catch' : 'jump'}`, JSON.stringify({ p: patch.p, g: patch.g, r: patch.r, s: patch.s, m: patch.m, l: patch.l || undefined, x: patch.x, w: patch.w, end: patch.end || undefined })].join('\n');
+    `${G[0]} BPM, swing ${unit(G[1])}, echo ${unit(G[2])}, space ${unit(G[3])}, key ${sign(G[4])}, ${G[6] ? 'in turn' : 'together'}, fader rule ${opt.rule ? 'catch' : 'jump'}`, JSON.stringify({ p: patch.p, g: patch.g, r: patch.r, s: patch.s, m: patch.m, l: patch.l || undefined, x: patch.x, w: patch.w, ...patch.v?.length && { v: patch.v, u: patch.u }, end: patch.end || undefined })].join('\n');
   try { await navigator.clipboard.writeText(text); say('Your settings are in the clipboard now, so you can paste them.'); }
   catch (e) { const a = document.createElement('textarea'); a.value = text; a.id = 'copytext'; a.setAttribute('aria-label', 'Settings to copy'); a.style.cssText = 'width:100%;height:150px;font:15px monospace'; if (!$('copytext')) $('copy').parentNode.after(a); $('copytext').value = text; $('copytext').select(); say('The page cannot copy the text by itself. Copy it from the field below.'); }
 };
@@ -1122,7 +1259,10 @@ function knob(it, from) { const e = document.createElement('button'), s = slotsO
 function knobs(e, it, from) { const open = () => dots?.it === it && dots.from === from; e._it = it; e._from = from; e.setAttribute('aria-haspopup', 'dialog'); e.setAttribute('aria-expanded', open()); e.onclick = () => open() ? dotsOff(true) : dotsOn(it, from); }
 const knobOf = d => d && (d.from === 'song' ? $('songPut') : [...document.querySelectorAll('.save')].find(e => e._it === d.it && e._from === d.from));
 /* what makes a version of a song: its notes, its sounds, its levels, its tempo and its effects, but not the volume */
-const signs = v => { const own = [0, 1, 2, 3].map(c => v.p[c * 12 + SND] > 15 && v.x?.[c] ? [v.x[c], v.x[c][0] || (v.x[c][2] >> 4 & 15) < 3 ? 0 : v.w?.[(v.x[c][2] >> 4 & 15) - 3]] : 0); return JSON.stringify([[0, 1, 2, 3].map(c => [...SAME, ...snd(v.p, c) === DRUMS ? [CH] : []].map(f => v.p[c * 12 + f])), v.g.filter((x, i) => i !== 5), ...own.some(Boolean) ? [own] : []]); }, alike = (a, b) => (a.l || null) === (b.l || null) && signs(a) === signs(b);
+const ownLoops = v => {                      /* in a long song, the loops of each part come from the song. These are only the ones that the person made himself */
+  const off = v.u?.[1] || 0, o = Array(20).fill(0), e = []; if (!v.m || !off) return null; for (let c = 0; c < 4; c++) { const q = ofChannel(v.m, c), l = q.slice(4).filter(x => off >> 4 * c + (x >> 7 & 3) & 1); for (let k = 0; k < 4; k++) o[4 * c + k] = off >> 4 * c + k & 1 ? q[k] : 0; o[16 + c] = l.length; e.push(...l); } return o.slice(0, 16).some(Boolean) ? [...o, ...e] : null;
+};
+const signs = v => { const own = [0, 1, 2, 3].map(c => v.p[c * 12 + SND] > 15 && v.x?.[c] ? [v.x[c], v.x[c][0] || (v.x[c][2] >> 4 & 15) < 3 ? 0 : v.w?.[(v.x[c][2] >> 4 & 15) - 3]] : 0); return JSON.stringify([[0, 1, 2, 3].map(c => [...SAME, ...snd(v.p, c) === DRUMS ? [CH] : []].map(f => v.p[c * 12 + f])), v.g.filter((x, i) => i !== 5), ...own.some(Boolean) ? [own] : [], ...v.v?.length || v.u?.[1] ? [[v.v, v.u, v.l ? ownLoops(v) : 0]] : []]); }, alike = (a, b) => (a.l || null) === (b.l || null) && signs(a) === signs(b);
 const certain = () => exactK && last?.real && (live?.places > 4 ? exact?.data === last[170] && tick - openT > 500 : tick - Math.max(openT, given?.t || 0) > 2500);   /* do we know which song the real SP-1 plays, and do its sounds belong to this song? */
 function present(it) {                       /* the song as it sounds now, if it is the present one. Else as its tab has kept it */
   const w = it.big.now, here = itemOf(nowK) === it && !easyOn() && (live ? certain() && nowK === hash(w.l) : send && patch.l === w.l && tick - loaded > 800), x = here ? patch : w;
@@ -1225,16 +1365,21 @@ function version(it) {                       /* the notes of the version that th
   const B = it.big; let q = null; if (it.cut && B.R) { const R = Rec.full(B.R); R.lines = B.lines; q = Rec.short(R, B.list, B.keep); if (!B.R.lite) B.R.notes = R.notes; } const v = q ? asSong(q) : structuredClone(B.full), k = hash(v.l); B.map = q ? q.map : null; B.pure = { p: [...v.p], g: [...v.g] }; it.k = [...it.k.filter(x => x !== k), k]; if (it.k.length > 24) it.k = it.k.filter((x, i) => i > it.k.length - 20 || slotK.includes(x)); it.ends[k] = q ? q.end : 0; it.keeps = Object.fromEntries(Object.entries({ ...it.keeps, ...q && { [k]: [...B.keep] } }).filter(([x]) => it.k.includes(x))); it.len = q ? q.end / 16 * 240 / it.bpm : it.full || it.seconds; return Object.assign(v, { end: q ? q.end : 0, name: it.name });
 }
 const dress = it => Object.assign(it.big.now, { end: it.ends[hash(it.big.now.l)] || 0, name: it.name });   /* also for a song that an older version of this page has kept */
-const SAME = [TONE, SND, MOD, DIR, SHP, RT, MUTE, VOL];
+const SAME = [TONE, SND, MOD, DIR, SHP, RT, MUTE, VOL], ALL = [...Array(12).keys()];
+/* w: a song as the page made it; v: as the person has it now. w gets his settings, his sounds, his versions, and the loops that he made himself */
+function carry(w, v) {
+  const off = v.u?.[1] || 0; for (let c = 0; c < 4; c++) { for (const f of off >> 4 * c & 15 ? ALL : SAME) w.p[c * 12 + f] = v.p[c * 12 + f]; if (snd(w.p, c) === DRUMS) w.p[c * 12 + CH] = v.p[c * 12 + CH]; }
+  w.g = [...v.g]; for (const k of ['x', 'w', 'v', 'u']) w[k] = v[k]; w.m = ownLoops(v); if (off && v.r) { w.r = [...v.r]; w.s = v.s && [...v.s]; } return w;
+}
 async function apply(it) {                   /* the synth gets this version. What the person changed about the sounds stays */
-  await needRec(); const B = it.big, same = itemOf(nowK) === it && !live && !easyOn(), v = version(it); if (same) { for (let c = 0; c < 4; c++) { for (const f of SAME) v.p[c * 12 + f] = patch.p[c * 12 + f]; if (snd(v.p, c) === DRUMS) v.p[c * 12 + CH] = patch.p[c * 12 + CH]; } v.g = [...patch.g]; v.f = [...phys]; v.x = patch.x; v.w = patch.w; } B.now = v; quietOld(); attach(it); const t = newSong(v, it.name); remember(it, true); screen(); tabs(); return t;
+  await needRec(); const B = it.big, same = itemOf(nowK) === it && !live && !easyOn(), v = version(it); if (same) { carry(v, patch); v.f = [...phys]; } B.now = v; quietOld(); attach(it); const t = newSong(v, it.name); remember(it, true); screen(); tabs(); return t;
 }
 async function setCut(it, on) { it.cut = on; opt.cut = on ? 1 : 0; keep(); await needRec(); if (!it.big.list) arrange(it); await apply(it); }
 $('cutFull').onclick = () => { if (cur?.cut) setCut(cur, false); }; $('cutShort').onclick = () => { if (cur && !cur.cut) setCut(cur, true); };
 const resize = async up => { const it = cur, B = it.big; await needRec(); const was = JSON.stringify(B.keep), R = Rec.full(B.R); for (let n = 0; n < 9 && JSON.stringify(B.keep) === was; n++) { const w = it.want * (up ? 1.14 : 1 / 1.14); if (w < 35 || w > 900) break; it.want = w; B.keep = Rec.choose(R, B.list, w); } if (JSON.stringify(B.keep) !== was) apply(it); };
 $('cutLess').onclick = () => resize(false); $('cutPlus').onclick = () => resize(true);
 let nowT = ''; function changes() {          /* a tab keeps what the person changes in its song */
-  const it = itemOf(nowK); if (it && !it.big && !it.asked) { it.asked = true; bigOf(it); } if (!it?.big?.now || easyOn() || (live ? !certain() || nowK !== hash(it.big.now.l) : !send || it.big.now.l !== patch.l)) return; const v = { p: [...patch.p], g: [...patch.g], r: [...patch.r], s: patch.s && [...patch.s], m: patch.m, l: patch.l, f: [...phys] }, t = it.id + JSON.stringify([SAME.map(f => [0, 1, 2, 3].map(c => v.p[c * 12 + f])), v.p[CH], v.g, v.f, patch.x, patch.w]); if (t === nowT) return; const first = !nowT.startsWith(it.id); nowT = t; if (first) return; const w = it.big.now; for (let c = 0; c < 4; c++) for (const f of SAME) w.p[c * 12 + f] = v.p[c * 12 + f]; w.p[CH] = v.p[CH]; w.g = v.g; w.x = patch.x; w.w = patch.w; w.f = live ? [0, 1, 2, 3].map(c => v.p[c * 12 + VOL] / 1000) : v.f; remember(it, true); if (cur === it && shelf === 'song') about(); if (dots?.it === it) dotsShown();
+  const it = itemOf(nowK); if (it && !it.big && !it.asked) { it.asked = true; bigOf(it); } if (!it?.big?.now || easyOn() || (live ? !certain() || nowK !== hash(it.big.now.l) : !send || it.big.now.l !== patch.l)) return; const v = { p: [...patch.p], g: [...patch.g], r: [...patch.r], s: patch.s && [...patch.s], m: patch.m, l: patch.l, ...ownOf(patch), f: [...phys] }, t = it.id + JSON.stringify([signs(v), v.f]); if (t === nowT) return; const first = !nowT.startsWith(it.id); nowT = t; if (first) return; const w = carry(it.big.now, v); w.f = live ? [0, 1, 2, 3].map(c => v.p[c * 12 + VOL] / 1000) : v.f; remember(it, true); if (cur === it && shelf === 'song') about(); if (dots?.it === it) dotsShown();
 }
 /* ---------- the page listens to a recording ---------- */
 const needRec = async () => { if (!window.Rec) await new Promise((ok, no) => { const s = $('listen'); if (s) { const e = document.createElement('script'); e.textContent = s.textContent; document.head.append(e); return ok(); } const e = document.createElement('script'); e.src = 'listen.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); }); };
@@ -1295,15 +1440,15 @@ function oldAt(it) {                         /* where the recording is, as a pla
 let mic = null; if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder && document.featurePolicy?.allowsFeature?.('microphone') !== false) $('recMic').hidden = false;
 $('recMic').onclick = async () => {
   if (mic) return mic.stop(); if (busyRec) return; let from; $('recMic').disabled = true; talk('');
-  try { from = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
-  catch (e) { $('recMic').disabled = false; return talk(e.name === 'NotFoundError' ? 'The browser finds no microphone.' : 'The browser does not let this page use the microphone. You can change this in the settings of the browser for this page.'); }
+  humOff(); session('play-and-record'); try { from = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+  catch (e) { session('playback'); $('recMic').disabled = false; return talk(e.name === 'NotFoundError' ? 'The browser finds no microphone.' : 'The browser does not let this page use the microphone. You can change this in the settings of the browser for this page.'); }
   quietOld(); liftAll(); if (last?.[0] && !live) { press(PLAY); lift(PLAY); }
   const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)), r = new MediaRecorder(from, { ...type && { mimeType: type }, audioBitsPerSecond: 192000 }), parts = [], t0 = performance.now();
   const AC = window.AudioContext || window.webkitAudioContext, ear = new AC(), look = ear.createAnalyser(), wave = new Float32Array(1024); look.fftSize = 1024; ear.createMediaStreamSource(from).connect(look);
   const see = setInterval(() => { const t = (performance.now() - t0) / 1000; look.getFloatTimeDomainData?.(wave); css($('recBar').firstElementChild, '--done', Math.min(1, Math.sqrt(Math.max(...wave.map(Math.abs)))).toFixed(2)); talk(`The page records. It has ${time(t)}. ${t < 8 ? 'Go on for at least 8 seconds.' : 'Push Stop when you are ready.'}`); if (t > 715) r.stop(); }, 120);
   mic = r; r.ondataavailable = e => { if (e.data.size) parts.push(e.data); }; r.start(1000); $('recMic').disabled = false; $('recMic').textContent = 'Stop'; $('recMic').classList.add('now'); $('recGo').disabled = true; $('recBar').hidden = false;
   r.onstop = () => {
-    mic = null; clearInterval(see); from.getTracks().forEach(t => t.stop()); ear.close().catch(() => {}); $('recMic').textContent = 'Record now'; $('recMic').classList.remove('now'); $('recGo').disabled = false; $('recBar').hidden = true; talk('');
+    mic = null; clearInterval(see); from.getTracks().forEach(t => t.stop()); session('playback'); ear.close().catch(() => {}); $('recMic').textContent = 'Record now'; $('recMic').classList.remove('now'); $('recGo').disabled = false; $('recBar').hidden = true; talk('');
     const n = 1 + Math.max(0, ...items.map(i => +/^Recording (\d+)$/.exec(i.name)?.[1] || 0)), b = new Blob(parts, { type: r.mimeType || type }); if (b.size) listen(new File([b], `Recording ${n}.${/mp4/.test(b.type) ? 'm4a' : /ogg/.test(b.type) ? 'ogg' : 'webm'}`, { type: b.type }));
   };
 };
@@ -1326,7 +1471,7 @@ $('more').onclick = () => { liftAll(); shelf = 'new'; panel('songs'); }; $('all'
 let called = ''; const saver = window.claude?.use ? window.claude.use('downloads').catch(() => null) : null;   /* on claude.ai, only this can save a file */
 const fileTalk = t => put($('fileSaid'), t);
 async function saveFile(tell_) {
-  const it = itemOf(nowK), name = ((it?.name || called).replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim().slice(0, 60) || 'My song') + ' for Stemless.json', { p, g, r, s, m, l, x, w, end } = live ? mine : patch, b = new Blob([JSON.stringify({ what: 'Stemless SP-1 songs', songs: [{ p, g, r, s, m, l, x, w, end: end || undefined, ...it ? { name: it.name, end: it.ends[nowK] || undefined } : {} }] }, null, 1)], { type: 'application/json' });
+  const it = itemOf(nowK), name = ((it?.name || called).replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim().slice(0, 60) || 'My song') + ' for Stemless.json', { p, g, r, s, m, l, x, w, v: ver, u, end } = live ? mine : patch, b = new Blob([JSON.stringify({ what: 'Stemless SP-1 songs', songs: [{ p, g, r, s, m, l, x, w, ...ver?.length && { v: ver, u }, end: end || undefined, ...it ? { name: it.name, end: it.ends[nowK] || undefined } : {} }] }, null, 1)], { type: 'application/json' });
   try { const d = saver && await Promise.race([saver, new Promise(r => setTimeout(r, 4000))]); if (d) await d.save({ filename: name, data: b }); else if (saver) throw 0; else { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9e3); } tell_(`You saved the song in the file ${name}.`); } catch (e) { tell_('The file was not saved.'); }
 }
 $('fileSave').onclick = () => saveFile(fileTalk);
@@ -1341,8 +1486,9 @@ $('fileIn').onchange = async e => {
 let mine = null, was = 0;                    /* the page's own settings, for later; the buttons that were down */
 function hands() { note('This page shows', 'your real SP-1', 'Use the buttons and the faders on it.'); }
 window.stemless = {
+  hum, look: () => ({ live, patch }),        /* for the tests */
   begin(l) {                                 /* l: rule(), play() and easy(). The last two return a sentence for the display if the SP-1 is too old for this */
-    if (!live) { liftAll(); keep(); mine = copyOf(patch, phys); }
+    humOff(); if (!live) { liftAll(); keep(); mine = copyOf(patch, phys); }
     live = l; patch.m = patch.l = null; Object.assign(patch, ownOf()); exact = firstData = null; frames = []; heard = null; was = 0; newVerse(); nowK = ''; partWas = -1; sure = false; asked = null; mark_ = null; prev = null; ctx?.suspend().catch(() => {}); body.classList.add('live');
   },
   show(s, mask, pos, m) {                    /* 167 numbers as from the core; one bit for each button; faders 0 to 1; the loops */
@@ -1350,10 +1496,10 @@ window.stemless = {
     for (const b in keys) { const on = mask >> b & 1; if (on && !(was >> b & 1)) { if ((b == 6 || b == 7) && mask >> FUNC & 1 && !(mask & 15)) step(+b); went(b); } cls(keys[b], 'down', !!on); }
     was = mask; pos.forEach((v, f) => { if (v !== phys[f]) { phys[f] = v; cap(f); } });
     if (!last?.real) prev = null;            /* what happened before we came is not news */
-    s.real = true; take({ s, m }, -1);
+    s.real = true; take({ s, m }, -1); if (hum.on === 'wait') humLive(s);
   },
   end() {
-    if (!live) return; live = null; body.classList.remove('live'); for (const b in keys) cls(keys[b], 'down', false);
+    if (!live) return; humOff(); live = null; body.classList.remove('live'); for (const b in keys) cls(keys[b], 'down', false);
     frames = []; heard = null; newVerse(); partWas = -1; const m = mine; patch = copyOf(m); phys = m.f; [0, 1, 2, 3].forEach(cap); mark_ = null; prev = null;
     if (page) { page.on(['load', loadOf(patch, phys)]); last = page.snap(); lastPatch = ''; }
     if (send) { send(['load', loadOf(patch, phys)]); ctx?.resume().catch(() => {}); }
@@ -1361,7 +1507,7 @@ window.stemless = {
   },
   text: asText, numbers: asNumbers, fromRow, asRow, title: TITLE,
   /* since version 0.11, a real SP-1 says which song it plays. data: the number of this song in what the SP-1 sends */
-  present(v, data) { if (!live) return; for (const k of ['l', 'x', 'w', 'end', 'name']) patch[k] = v[k]; exact = { data, k: v.l ? hash(v.l) : '' }; voices.key = ''; voices(); tabs(); },
+  present(v, data) { if (!live) return; for (const k of DATA) patch[k] = v[k]; exact = { data, k: v.l ? hash(v.l) : '' }; voices.key = ''; voices(); tabs(); },
   slots() { if (live && !nowK) ofSp1 = null; tabs(); },
   mine: () => live ? mine : copyOf(patch, phys),
   songs: () => songs,

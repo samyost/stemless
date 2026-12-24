@@ -9,7 +9,7 @@
  *
  * From the SP-1:
  *   'H' version of this protocol (1), then text: name, version, build
- *   'S' the state, 65 bytes, 40 times each second: see struct wire_state. Before version 0.11 it had 56 bytes, and before 0.10 it had 53
+ *   'S' the state, 69 bytes, 40 times each second: see struct wire_state. Before version 0.12 it had 65 bytes, before 0.11 56, and before 0.10 53
  *   'P' settings: 48 + 7 + 4 + 4 numbers of 16 bits, after each change
  *   'N' notes: 5 bytes for each changed step: channel * 16 + step, 4 notes
  *   'M' the loops of the present settings: 4, this part, from 0, how many parts, 0 = no
@@ -27,9 +27,12 @@
  *   'h' hello: send everything again      'd' send the text for a fault report
  *   'p' a full song, the same as 'O'. Its place, or 255 = play it now. With 255, a row of
  *       numbers without piece 1 changes only its pieces in the present song (an own sound, the
- *       end, the name, or single settings), and the music goes on
+ *       end, the name, single settings, or a new version of a sound), and the music goes on
  *   'o' send the full song of this place, or the present song with 255
  *   'c' empty this place
+ *   'v' the versions of a sound: its channel, 0 to 3, and what to do, see core_version()
+ *   'q' 1: the music goes on without sound, because the page records. 0: the sound comes back.
+ *       It also comes back by itself after 45 s, or when the page is gone
  *   'r' 0 or 1: the fader rule            'e' 0 or 1: the easy mode
  *   'B' "oot!": restart in the updater
  */
@@ -41,7 +44,7 @@
 #include <stdint.h>
 
 #define SL_NAME		"Stemless"
-#define SL_VERSION	"0.11.0"
+#define SL_VERSION	"0.12.0"
 
 struct link_info {		/* from the control loop */
 	uint16_t pos[4];	/* faders, 0..1023 */

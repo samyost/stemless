@@ -52,7 +52,7 @@ static atomic_t obj_busy, obj_len = ATOMIC_INIT(-1), obj_result = ATOMIC_INIT(-1
 
 static struct synth_stats stats;
 static uint32_t cycles_avg, cycles_max;
-static atomic_t stop_req, hushed;
+static atomic_t stop_req, hushed, quiet;
 static int32_t gain;				/* 0..32768: fade in at the start, fade out at the end */
 static uint32_t fails;
 static int32_t scrap[2 * FRAMES];		/* for sound that nobody hears */
@@ -89,6 +89,9 @@ static void take(const struct msg *m)
 		break;
 	case M_CLEAR:
 		core_clear(m->id);
+		break;
+	case M_VERSION:
+		core_version(m->id, m->value);
 		break;
 	case M_EASY:
 		core_easy(m->value != 0, -1);
@@ -132,7 +135,7 @@ static void publish(void)
 /* 2^31 = full scale becomes 24 bits, right-aligned, with the fade */
 static void finish(int32_t *out)
 {
-	int32_t want = atomic_get(&stop_req) || atomic_get(&hushed) ? 0 : 32768;
+	int32_t want = atomic_get(&stop_req) || atomic_get(&hushed) || atomic_get(&quiet) ? 0 : 32768;
 
 	if (gain == want && gain) {
 		for (int i = 0; i < 2 * FRAMES; i++) {
@@ -270,7 +273,7 @@ static void audio_thread(void *a, void *b, void *c)
 		for (int i = 0; i < 32 && k_msgq_get(&inbox, &m, K_NO_WAIT) == 0; i++) {
 			take(&m);
 		}
-		if (gain == 0 && (atomic_get(&stop_req) || atomic_get(&hushed))) {
+		if (gain == 0 && (atomic_get(&stop_req) || atomic_get(&hushed) || atomic_get(&quiet))) {
 			/* Silent: also when a block plays at the wrong time */
 			core_render(scrap, FRAMES);
 			memset(blk, 0, BLOCK_BYTES);
@@ -346,7 +349,7 @@ bool synth_running(void)
 bool synth_post(enum synth_msg type, int id, int value)
 {
 	struct msg m = { .type = (uint8_t)type, .id = (uint8_t)id, .value = (int16_t)value };
-	bool must = type == M_BUTTON || type == M_OBJ || type == M_GET || type == M_PLACE || type == M_CLEAR;
+	bool must = type == M_BUTTON || type == M_OBJ || type == M_GET || type == M_PLACE || type == M_CLEAR || type == M_VERSION;
 
 	/* A button or a song must never get lost; 64 places are 40 ms of moving all faders */
 	return k_msgq_put(&inbox, &m, must ? K_MSEC(20) : K_NO_WAIT) == 0;
@@ -409,6 +412,11 @@ void synth_stats(struct synth_stats *out, bool reset)
 	if (reset) {
 		cycles_max = 0;
 	}
+}
+
+void synth_quiet(bool on)
+{
+	atomic_set(&quiet, on);
 }
 
 void synth_hush(bool on)

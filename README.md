@@ -2,7 +2,7 @@
 
 Stemless is a synth firmware for the Teenage Engineering SP-1. The SP-1 is a stem player, but Stemless needs no stems, because the SP-1 makes all of the sound itself.
 
-You have four sounds that play together. Each sound plays notes or chords in a rhythm, or it plays drums. The SP-1 can repeat what you do with the faders, so a song can have chord changes and melodies.
+You have four sounds that play together. Each sound plays notes or chords in a rhythm, or it plays drums. The SP-1 can repeat what you do with the faders, so a song can have chord changes and melodies. On the page, you can also sing, or make a beat with your mouth, and one of the four sounds then plays it.
 
 There is also an [easy mode](#the-easy-mode). In the easy mode, you lead a band of four players. The band plays dark synth-pop, industrial music, techno or trip-hop. You can also play one of the four players yourself.
 
@@ -10,7 +10,7 @@ There is also an [easy mode](#the-easy-mode). In the easy mode, you lead a band 
 
 ![The page on a computer. On the left is the drawn SP-1. Above its four faders is a display, and the notes fall into the faders. On the right is the box for a real SP-1](docs/picture.png)
 
-> This is an early version. Only one person has tested Stemless on a real SP-1 until now (December 2026). Version 0.11 is new, and it has passed only the tests on a simulated SP-1 chip in `test/device`.
+> This is an early version. Only one person has tested Stemless on a real SP-1 until now (December 2026). Version 0.12 is new, and it has passed only the tests on a simulated SP-1 chip in `test/device`.
 >
 > **After you load this firmware, the original firmware of the SP-1 cannot come back.**
 
@@ -41,7 +41,7 @@ What a control does depends on the button that you hold. If you hold no button, 
 | Control | You hold no button | You hold a track button | You hold Function |
 |---|---|---|---|
 | Faders 1 to 4 | They change how loud the four sounds are. | They change the root note, the chord, the rhythm and the tone. | They change the tempo, the swing, the echo and the reverb. |
-| Track buttons | A push turns the sound off or on. | | A push gives the button another sound. |
+| Track buttons | A push turns the sound off or on. If you hold the rocker, a push changes the version of the sound. | | A push gives the button another sound. |
 | Rocker | Two fast pushes give every arpeggio a new order of notes. | It starts an arpeggio that goes up or down. The next push gives you another arpeggio. | It moves all sounds one semitone up or down. |
 | Minus and plus | They change the volume. | They move the sound one octave down or up. | Minus takes back your last change, and plus brings it back. |
 | Function | A push opens the songs. From there, you can also tap a rhythm, tap drums and record. | It changes between full chords, an arpeggio and random notes. | |
@@ -78,6 +78,31 @@ If your SP-1 is connected, the page cannot know what comes next. The notes then 
 This is a loop. It can have one beat, half a bar, or 1 to 8 bars, and the nearest length counts. A quick change moves to the beat, and a slow change stays as you played it. Each fader has its own loop. To end a loop, hold the track button and move the same fader. You can also undo the loop. A saved song keeps its loops.
 
 You can also record with both hands free. Push the track button, push Function, and then push the rocker down. The SP-1 starts to record when you move a fader. Push Play, and the sound repeats what you did.
+
+### A sound can have four versions
+
+For example, the drums can have one beat for the verse and another beat for the chorus. Each version has its own sound, its own notes and its own rhythm.
+
+- Hold the rocker up, and push a track button to go to the next version of its sound. If the music plays, the change comes at the next bar.
+- Hold the rocker down, and push a track button to go to the version before.
+- Hold the rocker up, and hold a track button until the four side lights are full. The sound then has one more version. This is a copy, and you can change it.
+- Hold the rocker down, and hold a track button until the four side lights are off. The present version of this sound then goes away.
+
+While you hold the rocker, the lights of the track buttons are bright if their sounds have more than one version. A saved song keeps all versions. On the page, small lights above a fader show the versions of its sound.
+
+### The page can record a sound with the microphone
+
+You can make a beat with your mouth, or sing a melody, and one of the four sounds then plays it.
+
+1. Push the microphone beside the drawn SP-1, and then push the track button of the sound.
+2. If the music plays, it gets silent at the next bar. Then it is your turn. If the music is stopped, you can start when you want.
+3. Push the same button again. The music goes on, and the sound repeats what you did. It is a new version of this sound, so the old one is still there.
+
+![The page on a phone. On the left, somebody records a beat, and the display shows its sound over the beats of the song. On the right, the drums play this beat, and two small lights show that this button has two versions](docs/voice.png)
+
+A drum button always makes a beat from the recording. The other buttons play a melody if you sing, and they become drums if you make a beat. If the sound plays chords and you sing long notes, the page makes chords from them.
+
+You do not have to be exact. The page follows your tempo, moves each hit to a place in the rhythm, and moves each note to a note that fits the song. In tests with made-up voices, about 9 of 10 hits and notes are right. The recording stays on your device. If your SP-1 is connected, the SP-1 plays the new version.
 
 ### A sound can be drums
 
@@ -166,7 +191,7 @@ The guide on the page has all details.
 | `core/samples.py` | The four sample songs. It writes `web/samples.js`. |
 | `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/link.h` describes the USB protocol. |
 | `listen/` | The part of the page that listens to a recording: the note network of Basic Pitch in C, small networks for the drums, the bass, the chords, the singer and the melody, and the programs that trained them. |
-| `web/` | The page. `sounds.js` has more sounds and drum kits. `lyrics.js` finds the lyrics of a recording and the time of each word. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
+| `web/` | The page. `ear.js` listens to the microphone for one sound. `sounds.js` has more sounds and drum kits. `lyrics.js` finds the lyrics of a recording and the time of each word. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
 | `docs/` | The finished website. `site.sh` makes it, and `stemless-sp1.html`, which is the same in one file. |
 | `test/` | Tests of the core, of the page, and of the firmware file on a simulated SP-1 (`test/device/sim`, with Renode 1.16.1). |
 
@@ -186,7 +211,7 @@ firmware/build.sh         # needs Zephyr 4.3.1 and its SDK 0.17.4; see the top o
 | Address | Use |
 |---|---|
 | `0x00000` to `0x1FFFF` | The updater of the SP-1. Never written. |
-| `0x20000` to `0xC6FFF` | This firmware (about 170 KB). |
+| `0x20000` to `0xC6FFF` | This firmware (about 180 KB). |
 | `0xC7000` to `0xF6FFF` | The 16 songs and the last settings, one or two pages for each. Nobody has measured yet if they stay there when you load a new version, so the page keeps a copy. |
 | `0xF7000` to `0xFEFFF` | The songs of the versions before 0.11, and the easy mode. This part stays when you load a new version. |
 | `0xFF000` to `0xFFFFF` | Belongs to the updater. Never written. |

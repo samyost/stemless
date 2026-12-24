@@ -4,7 +4,7 @@
 #include <stdint.h>
 #define CORE_BLOCK 32                        /* core_render takes a multiple of this */
 #define CORE_BASE  65                        /* one song without loops: 48 channel settings, 7 for the full song, 2 spare, 4 loop numbers, 4 tapped rhythms */
-#define CORE_MOVES 198                       /* its loops: 16 lengths, 4 counts, 178 changes */
+#define CORE_MOVES 264                       /* its loops: 16 lengths, 4 counts, 244 changes */
 #define CORE_OBJ   4080                      /* a song as a row of numbers has up to so many, see obj_make() in core.c */
 #define CORE_PLACES 16                       /* the places for songs */
 #define CORE_INFO  46                        /* what the page must know about a place, see core_place_info() */
@@ -24,11 +24,12 @@ void     core_late(float s);
 void     core_ease(int n);                    /* 0..3: play fewer notes, because the processor is late */
 int      core_down(void);
 int32_t *core_state(void);                   /* 24 numbers */
-int32_t *core_more(void);                    /* 27 numbers */
+int32_t *core_more(void);                    /* 29 numbers */
 int32_t *core_params(void);                  /* 48 */
 int32_t *core_globals(void);                 /* 7 */
 int8_t  *core_hist(void);                    /* 256 */
 int16_t *core_moves(void);                   /* CORE_MOVES numbers: the loops that play now */
+void     core_version(int c, int what);      /* the versions of a sound. what: 0 to 3 = this one, 4 and 5 = the next one and the one before, 6 = one more, 7 = the present one goes away */
 void     core_easy(int on, int parts);       /* the easy mode; parts: -1 = as before */
 int      core_obj_now(const uint16_t *o, int n, int mark); /* this song plays now; mark: undo takes it back. 0 = it is not a song */
 int      core_obj_get(int n, uint16_t *o);    /* n = -1: the present song as a row of numbers. Returns its length */

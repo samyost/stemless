@@ -35,7 +35,8 @@ const Sounds = (() => {
     pieces(c, q, v) {
       if (typeof q === 'number') return q < DRUM ? [4, 2, c, q] : [4, 2, c, DRUM, 8, 2, c * NUM + CHORD, 3 * (q - DRUM) + 1];
       if (KITS.includes(q)) return [4, 22, c | 256, DRUM, ...q.n].map(n => n & 65535);
-      let i = -1; if (q.h) { const busy = [0, 1].filter(i => [0, 1, 2, 3].some(k => k !== c && v.x?.[k]?.[0] === 0 && slot(v.x[k].slice(2)) === i)); i = busy.find(i => same(v.w?.[i], q.h)) ?? [0, 1].find(i => !busy.includes(i)) ?? -1; if (i < 0) return null; }
+      let i = -1; if (q.h) { const busy = [0, 1].filter(i => [0, 1, 2, 3].some(k => k !== c && v.x?.[k]?.[0] === 0 && slot(v.x[k].slice(2)) === i) || (v.v || []).some(r => r[0] >> 12 & 1 && r[r.length - 22] === 1 && slot(r.slice(-20)) === i));   /* also those of the versions that do not play now */
+      i = busy.find(i => same(v.w?.[i], q.h)) ?? [0, 1].find(i => !busy.includes(i)) ?? -1; if (i < 0) return null; }
       return [...i < 0 ? [] : [7, 13, i, ...words(q.h)], 4, 19, c, q.from, ...i < 0 ? q.n : [q.n[0] + 16 * i, ...q.n.slice(1)]].map(n => n & 65535);
     }
   };
