@@ -7,8 +7,8 @@ One C file is the synth. The browser runs it as WebAssembly, and the SP-1 runs t
 | Path | What it is |
 |---|---|
 | `core/core.c` | The synth, the sequencer, the controls and the song memory. It uses no other libraries. |
-| `core/styles.py` | The music of the easy mode, with its chords, beats and parts. It writes `core/styles.h` and the words on the page. |
-| `core/samples.py` | The four sample songs. It writes `web/samples.js`. |
+| `core/styles.py` | The music of the band mode, with its chords, beats and parts. It writes `core/styles.h` and the words on the page. |
+| `core/samples.py` | The four sample songs. It writes `web/samples.js` for the page and `core/samples.h` for the SP-1. |
 | `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/bt.c` is the Bluetooth part, and `src/link.h` describes the USB protocol. |
 | `listen/` | The part of the page that listens to a recording: the note network of Basic Pitch in C, small networks for the drums, the bass, the chords, the singer and the melody, and the programs that trained them. |
 | `web/` | The page. `ear.js` listens to the microphone for one sound. `sounds.js` has more sounds and drum kits. `lyrics.js` finds the lyrics and the time of each word. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
@@ -29,18 +29,20 @@ firmware/build.sh         # needs Zephyr 4.3.1 and its SDK 0.17.4; see the top o
 ## Other ways to load the firmware
 
 - If you have no internet, open the file `stemless-sp1.html` in Chrome or Edge.
-- Chrome on an Android phone can load it too, but only a simulated phone has tested this until now.
-- [Solderless](https://solderless.engineering) can load the file `docs/stemless-sp1.bin`.
+- Chrome on an Android phone can load it too, but only a simulated phone has tested this until now. The page first uses WebUSB. Some phones keep the SP-1 for themselves, because it is a serial port. Then the page tries the serial ports, which Chrome has on some phones since version 148.
+- [Solderless](https://solderless.engineering) can load the file `docs/stemless-sp1.bin`. A new SP-1 then starts in the simple mode. If you want another mode, push **download this one** on the page and load that file.
+
+There is one firmware file for all modes. The page writes the mode and the options into it, behind the name `SL-WISH1` (see `firmware/src/synth.c`). Each file also gets a number, and the SP-1 remembers it. So a choice counts one time, and what you change later stays.
 
 ## The memory of the SP-1
 
 | Address | Use |
 |---|---|
 | `0x00000` to `0x1FFFF` | The updater of the SP-1. Stemless never writes here, so you can always load another firmware. |
-| `0x20000` to `0xC5FFF` | This firmware, with about 190 KB. |
+| `0x20000` to `0xC5FFF` | This firmware, with about 200 KB. |
 | `0xC6000` to `0xC6FFF` | Your Bluetooth headphones: their address, their name and their key. |
 | `0xC7000` to `0xF6FFF` | The 16 songs and the last settings, one or two pages for each. Nobody has measured yet if they stay there when you load a new version, so the page keeps a copy. |
-| `0xF7000` to `0xFEFFF` | The songs of the versions before 0.11, and the easy mode. This part stays when you load a new version. |
+| `0xF7000` to `0xFEFFF` | The songs of the versions before 0.11, and the band mode. This part stays when you load a new version. |
 | `0xFF000` to `0xFFFFF` | It belongs to the updater. Stemless never writes here. |
 
 The Bluetooth chip has a memory of its own. Stemless uses the original program in it, and never changes it.

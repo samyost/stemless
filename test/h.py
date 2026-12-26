@@ -31,7 +31,7 @@ class Core:
             m=min(n,32); s.L.core_block(m*32); out.append(np.stack([s.l[:m*32],s.r[:m*32]],1).copy()); n-=m
         return np.concatenate(out) if out else np.zeros((0,2),np.float32)
     def apply(s): s.L.core_apply()
-    def easy(s,on=1,parts=-1,faders=None):   # the easy mode
+    def easy(s,on=1,parts=-1,faders=None):   # the band mode
         s.L.core_easy(on,parts)
         if faders is not None: [s.L.core_fader(i,float(v)) for i,v in enumerate(faders)]
         return s

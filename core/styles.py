@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The four styles of the easy mode: chords, beats and parts. Change them here, then run this file and build again.
+"""The four styles of the band mode: chords, beats and parts. Change them here, then run this file and build again.
 It writes core/styles.h, and the names into web/index.html.
 
 A pattern has 16 steps: x = a hit. Beats: (drum, from which fader zone, pattern), 0 = always, 4 = only at the top. K S H C = kick, snare, hat, clap; small letters = soft hits.
@@ -176,7 +176,7 @@ def levels():
     return json.load(open(f)) if os.path.exists(f) else {}
 
 def header():
-    L = levels(); o = ['/* The four styles of the easy mode. Made by styles.py: do not edit it here. */', f'#define NST {len(STYLES)}                                /* styles */', f'#define NI  {NI}                                /* parts for each player in each style; after them comes what the person has tapped */',
+    L = levels(); o = ['/* The four styles of the band mode. Made by styles.py: do not edit it here. */', f'#define NST {len(STYLES)}                                /* styles */', f'#define NI  {NI}                                /* parts for each player in each style; after them comes what the person has tapped */',
                        'typedef struct { uint8_t kit, vol, dirt, crush, tone; uint16_t fill, roll; uint32_t hit[8]; } Beat;   /* fill: the last four steps of each fourth bar, 1 = there is one, then kick and snare; roll: two hats on this step. hit: 16 steps, drum << 16, soft << 18, zone << 20, used << 24 */',
                        'typedef struct { uint8_t snd, type, mode, shape, stay, lo, hi, vol, len, dirt, crush, rlen; int8_t up; uint16_t r[4]; uint32_t riff; } Player;   /* stay: it does not follow the chords; tone from, to, in 10 of 1000; the longest note in steps; the rhythms, few notes to many; the order of a riff, 3 bits for each note */',
                        'typedef struct { uint8_t tonic, bpm, pump, up; int16_t swing, echo, space; uint8_t note[4]; int8_t root[NI][4]; uint8_t chord[NI][4], line[NI][4]; int8_t proot[4]; uint8_t pchord[NI][4], pline[NI][4]; } Style;   /* pump: how much a kick turns the others down, in 100; for each part of the chord player: four bars; the same for the four chords that a person plays */']

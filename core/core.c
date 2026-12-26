@@ -80,7 +80,7 @@ typedef struct {
 } Sound;
 #define NS 9
 #define DRUMS 8                              /* the last sound is four sounds */
-static const Sound SND[NS + 7] = {           /* the easy mode has seven more */
+static const Sound SND[NS + 7] = {           /* the band mode has seven more */
   /* Bass    */ { 0, W_SAW,   0, 0, 0, 0,          .003f, .60f, .55f, .08f,  -1.0f, 1.9f, .002f, .16f, .22f,  .86f, 0.f,  0.f,  1.05f },
   /* Pluck   */ { 0, W_SAW,   0, 0, 0, 0,          .0015f,.62f, 0.f,  .26f,  -1.0f, 3.1f, .001f, .13f, .28f,  .80f, 0.f,  .36f, 1.38f },
   /* Keys    */ { 1, 0,       0, .27f, .30f, .40f, .002f, 1.9f, .10f, .30f,   3.0f, 0.f,  .001f, .20f, 0.f,   .92f, .55f, 0.f,  .58f },
@@ -138,7 +138,7 @@ static const uint16_t BEATS[12][4] = {                                          
 };
 
 /* ---------- chords, rhythms ---------- */
-#define NCH (ST12 + 14)                      /* the easy mode has 14 more: wide chords, dark chords, and sets of notes for riffs */
+#define NCH (ST12 + 14)                      /* the band mode has 14 more: wide chords, dark chords, and sets of notes for riffs */
 static const uint8_t CHN[NCH]      = { 1, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 };   /* notes in a block chord */
 static const uint8_t CHA[NCH]      = { 1, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 2, 4, 4, 4, 4, 4, 4, 4 };   /* different notes for an arpeggio */
 static const uint8_t CHT[NCH][4]   = {
@@ -201,7 +201,13 @@ static void tempo(void) {                    /* whole numbers, so that each buil
 
 /* ---------- arpeggios ---------- */
 enum { E_BAND = 1, E_YOU };
-static int      easy, me;                    /* the easy mode: 0 = off, or what the track buttons are: the four players, or the drums, notes or chords that you play yourself, as player "me" */
+static int      plain;                       /* the simple controls: each push does something at once. 0 = all controls */
+/* What a person chooses on the page for an SP-1: its mode, which is simple (plain), full, or band (easy, and also plain, so that nobody leaves it by accident); the loudest volume;
+   and when it turns off while a song plays, which the firmware does: 0 = after 1 hour, 1 = after 30 minutes, 2 = never. The choice can come in the firmware file, see core_wish() */
+static uint8_t  loudest, offAfter;
+static uint16_t wish;                        /* the number of the last choice that came in a file. It counts once: what the person changes later wins */
+static const uint8_t LOUD[3] = { 16, 11, 7 };   /* full, medium: 6.5 dB less, low: 14 dB less */
+static int      easy, me;                    /* the band mode, which had the name easy mode before version 0.15: 0 = off, or what the track buttons are: the four players, or the drums, notes or chords that you play yourself, as player "me" */
 static uint8_t  topN[CH];                    /* there, a player can have fewer notes, so that he does not get too high. 0 = all */
 static void build(int c) {                   /* list the chord notes over two octaves, low to high, then the order to play them */
   Chan *k = &C[c]; int ch = P[c][P_CHORD], n = CHA[ch], m = 0;
@@ -264,8 +270,8 @@ static void release(int c) { for (int i = 0; i < NV; i++) if (C[c].v[i].stage) C
 static const float NGAIN[5] = { 0, 1.f, .78f, .64f, .56f };
 static int above(int c);
 static float padFlash[NV];                   /* the lights of the four drums */
-static uint8_t duckHit, crush[CH];           /* only for the easy mode: there was a kick; how few bits a channel has (0 to 3) */
-static float   dirtG[CH], duck = 1.f, duckBy;   /* only for the easy mode: how much too loud a channel is, 0 = clean; a kick turns the other channels down */
+static uint8_t duckHit, crush[CH];           /* only for the band mode: there was a kick; how few bits a channel has (0 to 3) */
+static float   dirtG[CH], duck = 1.f, duckBy;   /* only for the band mode: how much too loud a channel is, 0 = clean; a kick turns the other channels down */
 static void drum_hit(int c, int mask, float vel, int part) {   /* mask: one bit for each drum. part: 0 = on the step, 1 and 3 = one third and two thirds later, 2 = in the middle */
   Chan *k = &C[c]; int8_t *h = hist[c][hs >= 0 ? hs : step];
   if (hs < 0) h[0] = h[1] = h[2] = h[3] = -1;
@@ -604,6 +610,8 @@ static int data_mine(void) {                 /* a place for the data of the pres
 /* ---------- what the lights show for a moment after a change ---------- */
 static void bar(int v, int max) { barVal = v; barMax = max; barTill = now + blocks(.8f); }
 static void sweep(int d) { sweepD = d; sweepT = now + blocks(.32f); barTill = now; }
+EXPORT void core_volume(int v) { G[G_MASTER] = clampi(v, 0, LOUD[loudest]); }   /* from here, never louder than the person wants it */
+static void louder(int d) { core_volume(G[G_MASTER] + d); bar(G[G_MASTER], LOUD[loudest] + 1); }
 
 /* ---------- controls ---------- */
 static void layer_change(void) { for (int i = 0; i < 4; i++) { live[i] = 0; anchor[i] = fpos[i]; } }
@@ -725,10 +733,10 @@ static void redo(void) {
 
 /* ---------- permanent memory: the songs stay when the power is off ----------
    First come the new pages, see below. After them are the eight pages of the versions before 0.11: six for long songs, and then two that are a log.
-   This version reads the four songs and the last settings from them, but it writes only the easy mode there, so an older version still finds its songs.
+   This version reads the four songs and the last settings from them, but it writes only the band mode there, so an older version still finds its songs.
    In the log, a save adds one record, which takes about 1.5 ms, so the sound goes on.
    A record counts only when its check number is correct, so a power cut during a save cannot break an older song.
-   Records 0 to 3 are the songs. Record 4 has the settings from the last power-off, and record 5 the easy mode.
+   Records 0 to 3 are the songs. Record 4 has the settings from the last power-off, and record 5 the band mode.
    Loops need one to three more records, just before the record of their song. A song without loops is the same as in version 0.5.
    A long song has a page of its own with a number, the tag, and the record of its song holds the same tag. The page is written first, so a power cut
    leaves the old song with its old page. Equal long songs share one page. Five places can need a page, so one page is always free. */
@@ -739,7 +747,7 @@ static void redo(void) {
 #define PART   66                            /* the same for one record with loops */
 #define PARTS  3                             /* versions before 0.12 had up to 178 changes */
 #define MOVES  ((NL + 1) * CH + NEV)         /* the numbers of all loops */
-#define NPLACE 6                             /* four songs, the last settings, the easy mode */
+#define NPLACE 6                             /* four songs, the last settings, the band mode */
 #define TPAGES 6
 #define POOL   48                            /* the new pages */
 #define PW     (FPAGE / 4)
@@ -963,6 +971,8 @@ static int pool_get(int p0, int p1, uint16_t *o) {   /* returns the length */
   const int n = (int)(ppage(p0)[2] & 0xFFFF); for (int i = 0; i < n; i++) o[i] = ((const uint16_t *)(const void *)(ppage(i < PDATA ? p0 : p1) + PHW))[i % PDATA]; return n;
 }
 static int pool_same(int k, const uint16_t *o, int n) { if (objLen[k] != n) return 0; for (int i = 0; i < n; i++) if (((const uint16_t *)(const void *)(ppage(objPage[k][i / PDATA]) + PHW))[i % PDATA] != o[i]) return 0; return 1; }
+/* ---------- the sample songs of a new SP-1: in the last four places, so that the rocker has songs from the start. The person can clear them, and then they do not come back ---------- */
+static int given;                            /* they were there already. This is saved with the last settings */
 static int in_log(int k) { return k < 4 && where[k] >= 0; }   /* a song of an older version. It counts only until there is a newer one in the new pages */
 static int obj_has(int k) { return objLen[k] > 0 || (objLen[k] < 0 && in_log(k)); }
 static void pool_clear(int k) { if (obj_has(k)) pool_put(k, obj, 0); }
@@ -996,7 +1006,7 @@ static void store_tick(void) {               /* a wipe takes 85 ms of the chip's
 }
 /* ---------- songs: 16 places to save, four on the track buttons and four banks of them ----------
    The four songs of the present bank are in the RAM. After a change of the bank, the slow side gets the other four (on the SP-1 from the permanent memory, in the browser from the page) */
-enum { E_SAVED = 1, E_SONG, E_NEXT, E_EMPTY, E_FAILED, E_LOOP, E_FULL, E_CLEARED, E_BANK, E_END, E_VERSION, E_VNEW, E_VOFF, E_VNO };   /* the last four: the channel + 4 * the version. E_VNO: 0 = this is the only version, 1 = all four places are full, 2 = no space */
+enum { E_SAVED = 1, E_SONG, E_NEXT, E_EMPTY, E_FAILED, E_LOOP, E_FULL, E_CLEARED, E_BANK, E_END, E_VERSION, E_VNEW, E_VOFF, E_VNO, E_PLAIN };   /* the simple controls: 0 = the first song, 1 = other sounds. The four before it: the channel + 4 * the version. E_VNO: 0 = this is the only version, 1 = all four places are full, 2 = no space */
 static Snap     slot[NSONG], io;
 static uint32_t menuT;
 static int      pickT = -1, clearT = -1, saves;
@@ -1018,7 +1028,7 @@ static volatile uint8_t loadWant[NSONG], loadDid[NSONG];   /* the same for songs
 static volatile uint32_t offWant; static volatile uint32_t offDid;   /* the places to clear: the sound side changes a bit, and the slow side makes its own the same */
 #define BUSY(n)  (loadWant[n] != loadDid[n])
 static uint8_t  told[NSONG];
-static Snap     away;                        /* the song of the normal mode, while the easy mode is on */
+static Snap     away;                        /* the song of the normal mode, while the band mode is on */
 static void save_song(int n) { if (BUSY(n)) return; song = PLACE(n); tape_copy(n); if (easy) { copy(&slot[n], &away); slot[n].song = away.song = (int16_t)song; } else keep(&slot[n]); used |= 1 << song; saves++; savePl[n] = (uint8_t)song; want[n]++; }
 static void data_away(int n) {               /* another song comes to this place in the RAM. If it plays now, it goes on from another place */
   if (dataNow != n) return;
@@ -1512,7 +1522,7 @@ static void shuffle(int d) {                 /* each channel that plays an arpeg
   }
   sweep(d);
 }
-/* ---------- easy mode: one person leads four players ----------
+/* ---------- band mode: one person leads four players ----------
    A fader says how much its player plays: 0 is silent, and up is louder, brighter and with more notes. A track button gives its player a new part. The rocker takes the next style.
    Function: you play. The four buttons are then the instrument of the player that you touched last: four drums, notes or chords. What you tap repeats: a beat after one bar or two, all others after one bar, two or four. Function again: the band is back.
    So there are only two states, the band and you. Function held: the rocker is the speed, and a track button takes the instrument of this player.
@@ -1667,7 +1677,7 @@ static void easy_button(int id, int dn) {
   if (fn) B[FUNC].used = 1;
   if (id <= T4) { if (fn) easy_you(id); else if (easy == E_BAND) easy_new(id); else easy_pad(id); }
   else if (id == PLAY) { if (fn) return; if (playing) stop(); else start(); }
-  else if (id == VDN || id == VUP) { G[G_MASTER] = clampi(G[G_MASTER] + (id == VUP ? 1 : -1), 0, 16); bar(G[G_MASTER], 17); }
+  else if (id == VDN || id == VUP) louder(id == VUP ? 1 : -1);
   else if (fn) { G[G_BPM] = speed = clampi(G[G_BPM] + (id == RUP ? 8 : -8), 72, 160); tempo(); bar((speed - 72) / 8, 12); }
   else { speed = 0; easy_style((style + (id == RUP ? 1 : NST - 1)) % NST); styleTill = now + blocks(1.6f); bar(style, NST); }
 }
@@ -1697,7 +1707,7 @@ EXPORT void core_easy(int on, int parts) {   /* parts: 4 bits for each player, t
   }
   moved++; sweep(on ? 1 : -1);
 }
-#define NKEEP 64                             /* the easy mode as numbers of 16 bits: 0 on, style, speed; 1 the parts; 2 the parts in each style; 6 the length and start of each tune; 8 the tapped drums; 16 the tapped tunes, 4 bits for each step */
+#define NKEEP 64                             /* the band mode as numbers of 16 bits: 0 on, style, speed; 1 the parts; 2 the parts in each style; 6 the length and start of each tune; 8 the tapped drums; 16 the tapped tunes, 4 bits for each step */
 EXPORT int16_t *core_easy_keep(void) {       /* to save it */
   static int16_t a[NKEEP]; for (int i = 0; i < NKEEP; i++) a[i] = 0;
   a[0] = (int16_t)((easy != 0) | style << 4 | speed << 8);
@@ -1724,8 +1734,53 @@ EXPORT void core_easy_back(const int16_t *a) {   /* and to bring it back */
   }
   if (a[0] & 1) { if (easy) easy_style(style); else core_easy(1, -1); } else if (easy) core_easy(0, -1);
 }
-static void easy_lock(void) {                /* Function and Play together for 3 s: into the easy mode, or out of it. The side lights fill */
-  static int done; if (!B[FUNC].down || !B[PLAY].down) { done = 0; return; }
+/* ---------- the simple controls ----------
+   Each SP-1 starts with them. Nothing waits for a second push here, so there are no songs on the buttons, no tapped rhythms and drums, no loops, no versions, and no "in turn".
+   The rocker plays the next song, and a push on Function gives the song other sounds. When a button is held, all is the same as with all controls. */
+static int      goPl = -2;                   /* the song that the rocker wants: its place, -1 = the first song of each SP-1, -2 = none */
+static void first_song(void);
+static void song_next(int d) {               /* the places with a song, and before them the first song */
+  int k = (goPl > -2 ? goPl : song) + 1; do k = (k + d + NPL + 1) % (NPL + 1); while (k && !(used >> (k - 1) & 1));
+  goPl = k - 1; if (goPl >= 0 && goPl / NSONG != bank) bank_go(goPl / NSONG);
+  sweep(d);
+}
+static void song_here(void) {                /* it starts from its beginning, as soon as it is in the RAM */
+  const int n = goPl % NSONG; if (easy) { goPl = -2; return; }
+  if (goPl >= 0 && (goPl / NSONG != bank || BUSY(n))) return;
+  if (goPl < 0) first_song(); else if (HAS(n)) go_song(n);
+  goPl = -2; for (int c = 0; c < CH; c++) P[c][P_VOL] = (int32_t)((float)P[c][P_VOL] * clampf(2.f * fpos[c], 0, 1));   /* a fader that is down stays down */
+  start();
+}
+static void other_sounds(void) {             /* the same notes, but each channel gets another sound that fits its job. The drums get another kit */
+  static const uint8_t FIT[3][6] = { { 0, 1, 4, 6, 7, 0 }, { 2, 4, 5, 6, 2, 5 }, { 1, 2, 3, 4, 6, 7 } };   /* low notes, chords, a melody. A long chord needs a sound that does not fade fast */
+  int had = 0; change(0); rng ^= now * 2654435761u; if (!rng) rng = 1;
+  for (int c = 0; c < CH; c++) {
+    int32_t *p = P[c]; const int was = SOUND(c); int s, n = 50;
+    if (was == DRUMS) { do s = rndn(NK); while (s == p[P_CHORD] / 3); p[P_SOUND] = DRUMS; p[P_CHORD] = 3 * s + 1; }
+    else { const uint8_t *f = FIT[p[P_OCT] < 3 ? 0 : p[P_MODE] == M_CHORD && p[P_CHORD] > 1 ? 1 : 2]; do s = f[rndn(6)]; while ((s == was || had >> s & 1) && --n); p[P_SOUND] = s; had |= 1 << s; }
+    edited(c, 1); if (!playing) trig(c, .8f, blocks(.5f));
+  }
+  sweep(1); event(E_PLAIN, 1);
+}
+EXPORT void core_plain(int on) {             /* 1 = the simple controls. What is open now closes */
+  on = on != 0; if (plain == on) return; plain = on; goPl = -2; if (easy) return;
+  if (rec == 2 && drumGo) drum_close();
+  rec = 0; latch_off(); take_end(); menu_open(0); nextSong = -1; verT = -1; tapId = rockId = -1; layer_change();
+}
+EXPORT void core_kind(int k) {               /* the mode of this SP-1: 0 = simple, 1 = full, 2 = band */
+  if (k != 2) core_easy(0, -1);
+  core_plain(k != 1); if (k == 2) core_easy(1, -1);
+}
+EXPORT void core_option(int which, int v) {  /* 1 = the loudest volume, 2 = when it turns off */
+  v = clampi(v, 0, 2); if (which == 2) offAfter = (uint8_t)v; else if (which == 1) { loudest = (uint8_t)v; core_volume(G[G_MASTER]); }
+}
+EXPORT int core_off_after(void) { return offAfter; }
+EXPORT void core_wish(int n, int kind, int loud, int off) {   /* after core_boot(): the choice from the firmware file. n: 1 to 511, another number for each file; 0 = nobody has chosen anything */
+  n &= 511; if (!n || n == wish) return;
+  wish = (uint16_t)n; core_kind(kind); core_option(1, loud); core_option(2, off);
+}
+static void easy_lock(void) {                /* in the full mode, Function and Play together for 3 s: into the band mode, or out of it. The side lights fill */
+  static int done; if (plain || !B[FUNC].down || !B[PLAY].down) { done = 0; return; }
   const uint32_t a = now - B[FUNC].t, b = now - B[PLAY].t, t = a < b ? a : b;
   if (!done && t > blocks(.6f)) { barVal = (int)((t - blocks(.6f)) * 100u / blocks(2.4f)); barMax = 101; barTill = now + 3; }
   if (done || t < blocks(3.f)) return;
@@ -1746,12 +1801,12 @@ EXPORT void core_button(int id, int dn) {
       if (rec) { pad(id); return; }
       if (menu) { menuT = now; if (BUSY(id)) return; if (!B[VDN].down) pickT = id; else { B[VDN].used = 1; if (HAS(id)) clearT = id; else event(E_EMPTY, PLACE(id)); } return; }
       if (latch) { latch_off(); return; }
-      if ((B[RUP].down || B[RDN].down) && heldT < 0) { verT = id; verUp = B[RUP].down; B[verUp ? RUP : RDN].used = 1; rockId = tapId = -1; return; }   /* the rocker is held: the versions of this sound */
+      if (!plain && (B[RUP].down || B[RDN].down) && heldT < 0) { verT = id; verUp = B[RUP].down; B[verUp ? RUP : RDN].used = 1; rockId = tapId = -1; return; }   /* the rocker is held: the versions of this sound */
       take_end();                            /* two track buttons at once are only possible in the emulator */
       if (heldT >= 0 && !playing) { C[heldT].man = 0; release(heldT); }
       heldT = sel = id; layer_change(); tapBack = takeOver = 0;
       if (!playing) { int one = 1; for (int c = 0; c < CH; c++) if (C[c].man) one = 0; C[id].man = 1; C[id].pend = 1; arp_reset(id); if (one) rewind_steps(); }
-      if (id == tapId && now - tapT < blocks(.45f)) {   /* the second fast push: record. The first one has turned the channel off, so turn it on again */
+      if (!plain && id == tapId && now - tapT < blocks(.45f)) {   /* the second fast push: record. The first one has turned the channel off, so turn it on again */
         if (playing && P[id][P_MUTE]) { P[id][P_MUTE] = 0; C[id].pend = 1; tapBack = 1; }
         take_start(id);
       }
@@ -1779,7 +1834,7 @@ EXPORT void core_button(int id, int dn) {
     else if (func) {
       func = 0; layer_change();
       if (B[FUNC].used || now - B[FUNC].t >= blocks(.35f)) return;
-      if (rec) { if (rec == 2 && drumGo) drum_close(); rec = 0; } else menu_open(!menu);   /* a tap: open or close the song buttons, or end the tapping */
+      if (plain) other_sounds(); else if (rec) { if (rec == 2 && drumGo) drum_close(); rec = 0; } else menu_open(!menu);   /* a tap: open or close the song buttons, or end the tapping */
     }
     return;
   }
@@ -1795,6 +1850,7 @@ EXPORT void core_button(int id, int dn) {
   if (id == PLAY) {                          /* Play and the track buttons share one input on the hardware, so no Track + Play */
     if (latch) { latch_off(); return; }
     if (heldT >= 0) return;
+    if (func && plain) return;
     if (func) { B[FUNC].used = 1; change(0); G[G_TURN] ^= 1; turn = -1; if (G[G_TURN]) { sweep(1); if (playing) next_turn(1); } else bar(3, 4); return; }
     if (menu) { menu_open(0); rec = 1; recNew = 15; if (!playing) start(); return; }
     if (rec == 2 && drumGo) { drum_close(); return; }
@@ -1808,7 +1864,7 @@ EXPORT void core_button(int id, int dn) {
       bar(o - 1, 6);
     }
     else if (func) { if (d < 0) undo(); else redo(); }   /* Function has its own input, so this is safe; minus and plus share one, so both at once is not */
-    else { G[G_MASTER] = clampi(G[G_MASTER] + d, 0, 16); bar(G[G_MASTER], 17); }
+    else louder(d);
   } else {
     if (rec > 1 && !func && (B[0].down | B[1].down | B[2].down | B[3].down)) {   /* a drum is held: slower or faster */
       rollR = clampi(rollR + (rollD ? d : 0), 0, 3); bar(rollR, 4); for (int i = 0; i < NV; i++) if (B[i].down && now - B[i].t < blocks(.28f)) B[i].t = now - blocks(.28f);
@@ -1817,6 +1873,7 @@ EXPORT void core_button(int id, int dn) {
     }
     else if (heldT >= 0) { rockId = -1; if (SOUND(heldT) == DRUMS) return; change(0); arp_dir(heldT, d); }
     else if (func) { int k = clampi(G[G_KEY] + d, -12, 12); if (k != G[G_KEY]) { change(0); G[G_KEY] = k; for (int c = 0; c < CH; c++) edited(c, 0); } bar(k + 12, 25); }
+    else if (plain) song_next(d);
     else {                                   /* nothing held: one push does nothing, so a push in a pocket is safe; two fast pushes the same way shuffle */
       int twice = rockId == id && now - rockT < blocks(.40f);
       rockId = twice ? -1 : id; rockT = now;
@@ -2166,7 +2223,7 @@ static void clock_tick(void) {
   take_tick(); drum_tick();
 }
 static void lights(void) {
-  const int vers = !easy && !func && !menu && !rec && heldT < 0 && ((B[RUP].down && now - B[RUP].t > blocks(.25f)) || (B[RDN].down && now - B[RDN].t > blocks(.25f)));   /* the rocker is held: the buttons with more than one version are bright */
+  const int vers = !easy && !plain && !func && !menu && !rec && heldT < 0 && ((B[RUP].down && now - B[RUP].t > blocks(.25f)) || (B[RDN].down && now - B[RDN].t > blocks(.25f)));   /* the rocker is held: the buttons with more than one version are bright */
   for (int c = 0; c < CH; c++) {
     Chan *k = &C[c]; k->flash -= k->flash * .010f; k->sideFlash -= k->sideFlash * .008f;
     float v = P[c][P_MUTE] ? 0.f : 34.f + 221.f * k->flash;
@@ -2200,12 +2257,12 @@ static void lights(void) {
 EXPORT void core_render(int32_t *out, int n) {   /* interleaved left and right, 2^31 = full scale; n is a multiple of 32 */
   for (; n >= BLK; n -= BLK, out += 2 * BLK) {
     now++;
-    for (int b = VDN; b <= VUP; b++) if (B[b].down && heldT < 0 && !func && !menu && now >= B[b].rep) { G[G_MASTER] = clampi(G[G_MASTER] + (b == VUP ? 1 : -1), 0, 16); bar(G[G_MASTER], 17); B[b].rep = now + blocks(.09f); }
+    for (int b = VDN; b <= VUP; b++) if (B[b].down && heldT < 0 && !func && !menu && now >= B[b].rep) { louder(b == VUP ? 1 : -1); B[b].rep = now + blocks(.09f); }
     menu_tick(); ver_hold(); easy_lock();
 #ifndef SP1
     core_work();
 #endif
-    answers(); clock_tick(); tone_tick();
+    answers(); if (goPl > -2) song_here(); clock_tick(); tone_tick();
     for (int i = 0; i < BLK; i++) bm[i] = bd[i] = 0;
     for (int i = 0; i < HB; i++) ec[i] = ee[i] = 0;
     nTab = nFm = 0;
@@ -2232,7 +2289,7 @@ EXPORT int32_t *core_more(void) {            /* songs (and the parts of a long s
   static int32_t m[29]; int32_t v[24] = { menu, (latch ? 3 + latch : rec) | (rollD && rec > 1 ? (rollR + 1) << 4 : 0), (used >> bank * NSONG & 15) | (tapeNow < 0 ? 0 : (int32_t)tapes[tapeNow].d[1] << 8 | tapeAt << 16 | (tapeGo + 1) << 24), song, nextSong, saves, events, own[0], own[1], own[2], own[3], C[0].seed, C[1].seed, C[2].seed, C[3].seed, recNew };
   for (int c = 0; c < CH; c++) for (int l = 0; l < NL; l++) v[16 + c] |= (int32_t)((uint32_t)mv.len[c][l] << 8 * l);
   v[20] = rec == 2 && drumGo ? (drumC + 1) | (int)(heard_t() - drumU) << 3 : take < 0 ? 0 : (take + 1) | (int)(heard_t() - takeU) << 3; v[21] = moved;
-  v[22] = easy | (easy == E_YOU ? me : easyLast) << 4 | style << 8 | (easy && B[FUNC].down && (B[FUNC].used || now - B[FUNC].t >= blocks(.35f))) << 12; for (int c = 0; c < CH; c++) v[23] |= (int32_t)(part[c] << 4 * c | (awake[c] && fpos[c] < .04f) << (16 + c) | (uint32_t)pre[c] << (20 + 3 * c));   /* the easy mode: which buttons, the player on the display, the style, Function is held; the part of each player, who plays with his fader down, and the last ready part */
+  v[22] = easy | (easy == E_YOU ? me : easyLast) << 4 | style << 8 | (easy && B[FUNC].down && (B[FUNC].used || now - B[FUNC].t >= blocks(.35f))) << 12 | plain << 13 | loudest << 14 | offAfter << 16; for (int c = 0; c < CH; c++) v[23] |= (int32_t)(part[c] << 4 * c | (awake[c] && fpos[c] < .04f) << (16 + c) | (uint32_t)pre[c] << (20 + 3 * c));   /* the band mode: which buttons, the player on the display, the style, Function is held; the simple controls; the loudest volume, and when it turns off; the part of each player, who plays with his fader down, and the last ready part */
   for (int i = 0; i < 24; i++) m[i] = v[i];
   m[24] = bank | (int)((stepAbs - loopBase) >> 4 & 7) << 4 | used << 8; m[25] = mine | (dataNow >= 0 ? 16 : 0) | (tapeNow >= 0 ? tapes[tapeNow].end << 8 : 0); m[26] = song;   /* the bank, the bar in the loops (0 to 7), and all filled places; the own sounds, and the last step of the song; the place of the song */
   m[27] = dataNow < 0 ? 0 : (int32_t)(dataNo | (uint32_t)tapes[dataNow].row << 16);   /* another number after each change of the data of this song; another number for each row of parts */
@@ -2276,7 +2333,7 @@ EXPORT uint16_t *core_own(void) { return own; }                         /* write
 EXPORT void core_seed(int c, int v) { C[c & 3].seed = (uint16_t)v; if (P[c & 3][P_MODE] == M_RANDOM) loop_order(c & 3); }   /* after core_apply */
 EXPORT void core_late(float s) { tapLate = clampf(s, 0, .5f); }
 EXPORT void core_ease(int n) { ease = clampi(n, 0, 3); }
-EXPORT void core_menu(void) { if (rec) rec = 0; else menu_open(1); }
+EXPORT void core_menu(void) { if (plain) other_sounds(); else if (rec) rec = 0; else menu_open(1); }
 EXPORT int16_t *core_io(void) { return &io.p[0][0]; }                   /* one song: 48 channel settings, 7 global settings, song, all, 4 loop numbers, 4 tapped rhythms, 264 numbers for the loops */
 EXPORT int core_slot_get(int n) { copy(&io, &slot[n & 3]); return HAS(n & 3); }
 EXPORT void core_slot_put(int n) {
@@ -2322,7 +2379,7 @@ EXPORT void core_live(void) { live_in(1); }
 /* ---------- songs as rows of numbers, see obj_make() ---------- */
 static void values_in(const uint16_t *d, int len) {   /* some settings, each one as its place and its value: 0 to 47 = the four channels, 48 to 54 = the full song */
   static Snap v; keep(&v); for (int i = 0; i + 1 < len; i += 2) { const int k = d[i], x = (int16_t)d[i + 1]; if (k < CH * NP) v.p[k / NP][k % NP] = (int16_t)limit(k % NP, x); else if (k < CH * NP + NG) v.g[k - CH * NP] = (int16_t)glimit(k - CH * NP, x); }
-  const int key = uKey; restore(&v, 0); uKey = key; G[G_MASTER] = v.g[G_MASTER];
+  const int key = uKey; restore(&v, 0); uKey = key; core_volume(v.g[G_MASTER]);
   for (int c = 0; c < CH; c++) { P[c][P_VOL] = v.p[c][P_VOL]; if (P[c][P_MUTE] != v.p[c][P_MUTE]) { P[c][P_MUTE] = v.p[c][P_MUTE]; if (P[c][P_MUTE]) release(c); } }
 }
 static int obj_add(const uint16_t *o, int n) {   /* pieces without all settings change only these things of the present song, and the music goes on. So the page can try another sound */
@@ -2391,9 +2448,14 @@ EXPORT int core_place_info(int k, uint8_t *b, int16_t *set) {   /* what the page
     if (obj[i] == O_NAME) for (int j = 0; j < NNAME && j / 2 < len; j++) b[6 + j] = (uint8_t)(d[j / 2] >> 8 * (j & 1)); }
   return 1;
 }
-EXPORT void core_off(void) {                 /* call before the power goes off. In the easy mode, the song of the normal mode is the one to keep */
+#include "samples.h"                         /* made by samples.py */
+EXPORT void core_give(void) {                /* after core_boot(), and before the first sound */
+  if (given) return;
+  given = 1; for (int i = 0; i < NSAMPLES; i++) { const int k = NPL - NSAMPLES + i; if (!obj_has(k) && pool_put(k, SAMPLES + SAMPLE_AT[i], SAMPLE_AT[i + 1] - SAMPLE_AT[i])) used |= 1 << k; }
+}
+EXPORT void core_off(void) {                 /* call before the power goes off. In the band mode, the song of the normal mode is the one to keep */
   static Snap s; int16_t *const a = &s.p[0][0]; if (easy) copy(&s, &away); else keep(&s);
-  s.all = (int16_t)catchMode; { const Tape *t = dataNow >= 0 ? &tapes[dataNow] : &NONE; const int n = obj_more(obj, obj_make(obj, &s, t, tapeOff, ups()), t->from); if (!pool_same(NPL, obj, n)) pool_put(NPL, obj, n); }
+  s.all = (int16_t)(catchMode | !plain << 1 | given << 2 | loudest << 3 | offAfter << 5 | wish << 7); { const Tape *t = dataNow >= 0 ? &tapes[dataNow] : &NONE; const int n = obj_more(obj, obj_make(obj, &s, t, tapeOff, ups()), t->from); if (!pool_same(NPL, obj, n)) pool_put(NPL, obj, n); }
   const int16_t *e = core_easy_keep(); int any = 0, was = 0; if (where[5] >= 0) get(where[5], &s);
   for (int i = 0; i < NKEEP; i++) { any |= e[i]; was |= where[5] < 0 || a[i] != e[i]; }
   if (!(where[5] < 0 ? any : was)) return;   /* nothing new */
@@ -2401,6 +2463,9 @@ EXPORT void core_off(void) {                 /* call before the power goes off. 
   store(5, &s, 0);
 }
 EXPORT int core_boot(void) {                 /* call one time at power-on, after core_init: read the songs and the last settings */
+#ifdef SP1
+  plain = 1;                                 /* a new SP-1, or one with an older version before */
+#endif
   Snap *const s = &workS; used = bank = 0; scan(); tpage_scan(); pool_scan(); for (int k = 0; k < NPL; k++) if (obj_has(k)) used |= 1 << k;
   for (int n = 0; n < NSONG; n++) loadWant[n]++;
   core_work(); answers(); toWipe = 1; int all = 0;
@@ -2408,7 +2473,7 @@ EXPORT int core_boot(void) {                 /* call one time at power-on, after
   else { if (where[4] < 0) return used; get(where[4], s); all = s->all; tape_clear(&workT); tpage_get(rec_at(where[4])->tag, workT.d); }
   for (int c = 0; c < CH; c++) { for (int i = 0; i < NP; i++) P[c][i] = s->p[c][i]; own[c] = s->own[c]; }
   for (int i = 0; i < NG; i++) G[i] = s->g[i];
-  catchMode = all & 1; copy_moves(&mv, &s->m);
+  catchMode = all & 1; plain = !(all >> 1 & 1); given = all >> 2 & 1; core_option(1, all >> 3 & 3); core_option(2, all >> 5 & 3); wish = (uint16_t)(all >> 7 & 511); copy_moves(&mv, &s->m);
   core_apply(); for (int c = 0; c < CH; c++) core_seed(c, s->seed[c]);
   if (tape_any(&workT)) { const int k = spare(); tape_same(&tapes[k], &workT); tape_id(&tapes[k], 1); tapeIn = k; tape_use(k); loops_now(); }
   if (where[5] >= 0) { get(where[5], s); core_easy_back(&s->p[0][0]); }
@@ -2437,21 +2502,27 @@ EXPORT void core_cut(int n) { cut = n; }
 EXPORT int core_save(int n) { n &= 3; save_song(n); core_work(); answers(); return good[n]; }
 #endif
 #endif
+/* the first song: "Cold front". Its chords, its melody and one tone are loops of 4 and 8 bars. The page has the same numbers */
+static const int16_t start_p[CH][NP] = {
+  /* root oct chord rhythm tone sound mode dir shape rnd mute vol */
+  {    5,    2,    1,    8,  500,    0,    2,    1,    0,    1,    0,  780 },
+  {    5,    3,   10,    0,  430,    5,    0,    1,    0,    0,    0,  580 },
+  {    5,    3,    5,   11,  336,    1,    2,    1,    0,    1,    0,  520 },
+  {    0,    5,    0,   12,  540,    3,    2,    1,    0,    1,    0,  740 } };
+static const int16_t start_g[NG] = { 116, 0, 380, 430, 0, 13, 0 };
+static const uint16_t start_own[CH] = { 0, 0, 0, 1097 }, start_seed[CH] = { 30113, 1, 9244, 525 };
+static const Moves start_m = { { { 64, 0, 0, 0 }, { 64, 64, 0, 0 }, { 0, 64, 0, 128 }, { 128, 0, 128, 0 } }, { 4, 7, 5, 30 }, {
+    17, 8205, 16394, 24588,
+    29, 138, 8229, 8326, 16418, 16519, 24612,
+    133, 426, 16515, 24706, 33228,
+    48, 268, 1589, 3127, 5176, 9783, 11317, 13360, 16433, 17973, 19511, 21560, 24631, 24833, 28723, 32816, 33036, 34357, 35895, 37944, 42554, 44088, 46133, 49210, 50744, 52277, 54321, 57395, 57601, 61486, } };
+static void first_song(void) {
+  int16_t *a = &io.p[0][0]; for (unsigned i = 0; i < sizeof(Snap) / 2; i++) a[i] = 0;
+  for (int c = 0; c < CH; c++) { for (int i = 0; i < NP; i++) io.p[c][i] = start_p[c][i]; io.own[c] = start_own[c]; io.seed[c] = start_seed[c]; }
+  for (int i = 0; i < NG; i++) io.g[i] = start_g[i];
+  copy_moves(&io.m, &start_m); live_in(1); event(E_PLAIN, 0);
+}
 EXPORT void core_init(float rate) {
-  /* the first song: "Cold front". Its chords, its melody and one tone are loops of 4 and 8 bars. The page has the same numbers */
-  static const int16_t start_p[CH][NP] = {
-    /* root oct chord rhythm tone sound mode dir shape rnd mute vol */
-    {    5,    2,    1,    8,  500,    0,    2,    1,    0,    1,    0,  780 },
-    {    5,    3,   10,    0,  430,    5,    0,    1,    0,    0,    0,  580 },
-    {    5,    3,    5,   11,  336,    1,    2,    1,    0,    1,    0,  520 },
-    {    0,    5,    0,   12,  540,    3,    2,    1,    0,    1,    0,  740 } };
-  static const int16_t start_g[NG] = { 116, 0, 380, 430, 0, 13, 0 };
-  static const uint16_t start_own[CH] = { 0, 0, 0, 1097 }, start_seed[CH] = { 30113, 1, 9244, 525 };
-  static const Moves start_m = { { { 64, 0, 0, 0 }, { 64, 64, 0, 0 }, { 0, 64, 0, 128 }, { 128, 0, 128, 0 } }, { 4, 7, 5, 30 }, {
-      17, 8205, 16394, 24588,
-      29, 138, 8229, 8326, 16418, 16519, 24612,
-      133, 426, 16515, 24706, 33228,
-      48, 268, 1589, 3127, 5176, 9783, 11317, 13360, 16433, 17973, 19511, 21560, 24631, 24833, 28723, 32816, 33036, 34357, 35895, 37944, 42554, 44088, 46133, 49210, 50744, 52277, 54321, 57395, 57601, 61486, } };
   sr = rate; blkRate = rate / (float)BLK;
 #if !defined(SP1) && !defined(NOCHIP)
   for (unsigned i = 0; i < sizeof(chip) / 4; i++) chip[i] = 0xFFFFFFFFu;

@@ -3,8 +3,16 @@ import subprocess, socket, time, os, re, sys, tempfile, signal, atexit
 HERE = os.path.dirname(os.path.abspath(__file__)); RENODE = os.environ.get('RENODE', '/opt/renode/renode_1.16.1-dotnet_portable/renode'); NM_TOOL = os.environ.get('NM', '/root/zephyr-sdk-0.17.4/arm-zephyr-eabi/bin/arm-zephyr-eabi-nm'); FW = os.environ.get('FIRMWARE') or os.path.join(HERE, '../../../firmware/build/zephyr/zephyr.bin')
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
+def all_controls():
+    """The memory of an SP-1 that has all controls and no sample songs. Most tests start with it, because a new SP-1 has only the simple controls"""
+    import ctypes as C, shutil
+    so = tempfile.NamedTemporaryFile(suffix='.so', delete=False).name; shutil.copy(os.path.join(HERE, '../../core.so'), so); L = C.CDLL(so); os.unlink(so); L.core_init.argtypes = [C.c_float]; L.core_chip_all.restype = C.POINTER(C.c_uint8)
+    L.core_init(48000.); L.core_boot(); L.core_give(); C.memset(L.core_chip_all(), 255, 0x38000); L.core_off(); f = tempfile.NamedTemporaryFile(suffix='.bin', delete=False).name; open(f, 'wb').write(C.string_at(L.core_chip_all(), 0x38000)); return f
+def symbol(name, binary=FW):
+    return next((int(l.split()[0], 16) for l in subprocess.run([NM_TOOL, binary.replace('.bin', '.elf')], capture_output=True, text=True).stdout.splitlines() if l.split()[-1] == name), None)
 class SP1:
-    def __init__(s, binary=FW, songs=None, mips=48, revision=3, show=False, start=True):
+    def __init__(s, binary=FW, songs=None, mips=48, revision=3, show=False, start=True, few=False):   # few: a new SP-1, as it leaves the updater
+        s.few = few; s.binary = binary; songs = songs or (None if few or binary != FW else all_controls())
         s.dir = tempfile.mkdtemp(prefix='sp1-'); s.show = show; port = free_port(); s.t = 0.0
         # Renode compiles each file by itself, so the parts go into one file
         src = [open(os.path.join(HERE, f)).read() for f in ('sp1.cs', 'usb.cs', 'boot.cs')]; use = sorted({u.strip() + ';' for x in src for l in x.splitlines() if l.startswith('using ') for u in l.split(';') if u.strip()})
@@ -126,4 +134,5 @@ def song(ch, g=(100, 160, 420, 450, 0, 13, 0), seed=(1, 2, 3, 4), own=(0, 0, 0, 
 R = lambda snd, chord, rhy, mode=0, octv=3: [0, octv, chord, rhy, 500, snd, mode, 1, 0, 0, 0, 800]
 def on(d, faders=.8, wait=.3):
     [d.fader(i, faders) for i in range(1, 5)]; d.run(.3); d.press('FUNC'); d.run(1.5); d.release('FUNC'); d.run(wait)
+    if not d.few and d.binary == FW and (a := symbol('plain')): d.cmd(f'sysbus WriteDoubleWord {a} 0')   # all controls, also after a memory from an older version
 def last(fr): return state([f for f in fr if f[0] == ord('S')][-1])

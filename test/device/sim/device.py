@@ -175,11 +175,11 @@ def easy_of(fr, was=None):
     f = FR(fr, 'E'); a, b = struct.unpack('<iI', f[-1][1:9]) if f else (0, 0); return (a & 15, a >> 4 & 15, a >> 8 & 15, [b >> 4 * i & 15 for i in range(4)]) if f else was
 
 def easy():
-    """Function and Play for 3 s: the easy mode. It must not turn the SP-1 off, and it must be there again after a new start"""
+    """Function and Play for 3 s: the band mode. It must not turn the SP-1 off, and it must be there again after a new start"""
     d = SP1(); on(d, .7); u = connect(d); still(d, u); u.send(b'h'); d.run(.2); fr = u.take(); P0 = FR(fr, 'P')[-1]; ok('at first the normal mode', easy_of(fr)[0] == 0, easy_of(fr)); d.tap('PLAY'); d.run(1)
     d.press('FUNC'); d.run(.15); d.press('PLAY'); L = []
     for _ in range(28): d.run(.1); L.append(sum(side(d)))
-    ok('the side lights fill', L[8] < L[16] < L[24] and L[25] > 300, [round(v) for v in L[::4]]); u.take(); d.run(.5); e = easy_of(u.take()); ok('after 3 s: the easy mode, and the sound stops', e and e[0] == 1 and 'running True' in d.get('i2s Status'), e); d.run(4); ok('7 s: the SP-1 is still on, and in the easy mode', 'running True' in d.get('i2s Status') and easy_of(u.take(), e)[0] == 1 and d.get('power History').count('sleeps') == 1, d.get('power History'))
+    ok('the side lights fill', L[8] < L[16] < L[24] and L[25] > 300, [round(v) for v in L[::4]]); u.take(); d.run(.5); e = easy_of(u.take()); ok('after 3 s: the band mode, and the sound stops', e and e[0] == 1 and 'running True' in d.get('i2s Status'), e); d.run(4); ok('7 s: the SP-1 is still on, and in the band mode', 'running True' in d.get('i2s Status') and easy_of(u.take(), e)[0] == 1 and d.get('power History').count('sleeps') == 1, d.get('power History'))
     d.release('PLAY'); d.run(.2); d.run(2); ok('Function alone after that: also not off', 'running True' in d.get('i2s Status')); d.release('FUNC'); d.run(.2); ok('and it is still the band', easy_of(u.take(), e)[0] == 1)
     d.tap('PLAY'); d.run(1); s = last(u.take()); ok('it plays', s['state'][0] == 1 and max(d.lights()[:4]) > 5); d.tap('T4'); e = easy_of(u.take(), e); ok('a track button: a new part', e[3] == [0, 0, 0, 1], e)
     d.tap('RUP'); fr = u.take(); e = easy_of(fr, e); g = struct.unpack('<7h', FR(fr, 'P')[-1][97:111]); L = d.lights(); ok('the rocker: the second style, with its speed, and only its light', e[0] == 1 and e[2] == 1 and g[0] == 104 and L[1] > 90 and max(L[0], L[2], L[3]) < 5, (e, g, L)); d.run(1.8)
@@ -192,8 +192,8 @@ def easy():
         d.run(2.5); e = easy_of(u.take(), e); ok('what you tapped is a part', e[3][n] == 6, e)
     d.press('FUNC'); d.run(.3); d.tap('RUP'); d.release('FUNC'); d.run(.1); d.tap('PLUS'); fr = u.take(); g = struct.unpack('<7h', FR(fr, 'P')[-1][97:111]); e = easy_of(fr, e); ok('Function held: the rocker is the speed. Plus is the volume. You still play', g[0] == 112 and g[5] == 14 and e[0] == 2, (g, e)); st = last(u.take() or fr); ok('no gaps', gaps(d) == 0 and st['gaps'] == 0, st['gaps'])
     u.send(b'e\0'); d.run(.4); fr = u.take(); e1 = easy_of(fr, e); P1 = FR(fr, 'P')[-1]; ok('the page turns it off: the song is back', e1[0] == 0 and P1[1:97] == P0[1:97] and P1[97:107] == P0[97:107], [i for i in range(48) if P1[1 + 2 * i:3 + 2 * i] != P0[1 + 2 * i:3 + 2 * i]]); u.send(b'e\1'); d.run(.4); e2 = easy_of(u.take(), e1); ok('and on: the band, with all parts', e2[0] == 1 and e2[2:] == e[2:], e2)
-    d.tap('PLAY'); d.run(1); n0 = d.get('nvmc Status'); d.cmd('panel Unplug'); d.press('FUNC'); d.run(3.3); d.release('FUNC'); d.run(.4); ok('Function alone for 3 s: off', d.get('power History').endswith('sleeps;')); w = int(re.search(r'words (\d+)', d.get('nvmc Status'))[1]); ok('two records: the song, and the easy mode', 60 < w < 90, (n0, d.get('nvmc Status'))); d.cmd('nvmc Save "/tmp/easy.bin"'); clean(d, 'easy mode'); d.close()
-    d = SP1(songs='/tmp/easy.bin'); on(d, .7); u = connect(d); fr = u.take(); e3 = easy_of(fr); ok('after a new start: the easy mode, the style, the parts, the tapped beat and riff', e3[0] == 1 and e3[2:] == e[2:], e3); d.tap('PLAY'); d.run(3); u.send(b'h'); d.run(.2); fr = u.take(); s = last(fr); ok('it plays, with the levels of the faders', s['state'][0] == 1 and s['gaps'] == 0 and max(d.lights()[:4]) > 5, s['gaps']); g = struct.unpack('<7h', FR(fr, 'P')[-1][97:111]); ok('and the speed', g[0] == 112, g)
+    d.tap('PLAY'); d.run(1); n0 = d.get('nvmc Status'); d.cmd('panel Unplug'); d.press('FUNC'); d.run(3.3); d.release('FUNC'); d.run(.4); ok('Function alone for 3 s: off', d.get('power History').endswith('sleeps;')); w = int(re.search(r'words (\d+)', d.get('nvmc Status'))[1]); ok('two records: the song, and the band mode', 60 < w < 90, (n0, d.get('nvmc Status'))); d.cmd('nvmc Save "/tmp/easy.bin"'); clean(d, 'band mode'); d.close()
+    d = SP1(songs='/tmp/easy.bin'); on(d, .7); u = connect(d); fr = u.take(); e3 = easy_of(fr); ok('after a new start: the band mode, the style, the parts, the tapped beat and riff', e3[0] == 1 and e3[2:] == e[2:], e3); d.tap('PLAY'); d.run(3); u.send(b'h'); d.run(.2); fr = u.take(); s = last(fr); ok('it plays, with the levels of the faders', s['state'][0] == 1 and s['gaps'] == 0 and max(d.lights()[:4]) > 5, s['gaps']); g = struct.unpack('<7h', FR(fr, 'P')[-1][97:111]); ok('and the speed', g[0] == 112, g)
     d.press('PLAY'); d.run(.1); d.press('FUNC'); d.run(3.3); d.release('FUNC'); d.release('PLAY'); d.run(.3); fr = u.take(); ok('Play and Function for 3 s: the normal mode again', easy_of(fr, e3)[0] == 0 and 'running True' in d.get('i2s Status')); u.send(b'h'); d.run(.2); P2 = FR(u.take(), 'P')[-1]; dif = [i for i in range(48) if P2[1 + 2 * i:3 + 2 * i] != P0[1 + 2 * i:3 + 2 * i]]; ok('with the song from before; its levels follow the faders', all(i % 12 == 11 for i in dif), dif); clean(d, 'second start'); d.close()
 
 def easy_load():
@@ -207,7 +207,7 @@ def easy_load():
         d.run(1.2); u.take(); g0 = gaps(d); q = []
         for _ in range(8): d.run(.5); s = last(u.take()); q.append((s['load'], s['peak']))
         ok(f'style {st + 1}, parts {parts}: there is time', max(l for l, _ in q) < 90 and max(p for _, p in q) < 110 and gaps(d) == g0 and s['gaps'] == 0 and not s['flags'] & 64, f'load {max(l for l, _ in q)} %, peak {max(p for _, p in q)} %, gaps {gaps(d) - g0}')
-    clean(d, 'easy mode, load'); d.close()
+    clean(d, 'band mode, load'); d.close()
 easy_load.e = (1, 0, 0, [0] * 4)
 EASY_MOST = json.load(open(os.path.join(HERE, '../../easy_most.json'))) if os.path.exists(os.path.join(HERE, '../../easy_most.json')) else []
 
@@ -437,7 +437,7 @@ def stacks(d):
 def easy_hold(d): d.press('FUNC'); d.run(.1); d.press('PLAY'); d.run(3.25); d.release('PLAY'); d.release('FUNC'); d.run(.1)
 def easy_monkey(): monkey(120, 5, True)
 def monkey(seconds=150, seed=11, simple=False):
-    """a wild user: random buttons, faders, headphones, cable and page, for some minutes. simple: most of the time in the easy mode"""
+    """a wild user: random buttons, faders, headphones, cable and page, for some minutes. simple: most of the time in the band mode"""
     d = SP1(); on(d); u = Link(d); r = random.Random(seed); easy_hold(d) if simple else None; d.tap('PLAY'); pages = Counter(); e = None; down = set(); usb = False; opened = False; t1 = d.t + seconds; worst = 0; ev = Counter(); modes = Counter(); N = ['T1', 'T2', 'T3', 'T4', 'PLAY', 'MINUS', 'PLUS', 'RDN', 'RUP', 'FUNC']; k = {}
     while d.t < t1:
         x = r.random()
@@ -474,10 +474,54 @@ def clock():
 
 def idle():
     d = SP1(); on(d); [d.run(58) for _ in range(10)]; ok('9.7 minutes without a touch: still on', not d.get('power History').endswith('sleeps;')); d.run(40); ok('after 10 minutes it saves and sleeps', d.get('power History').endswith('sleeps;') and 'words 72' in d.get('nvmc Status'), d.get('power History')); clean(d, 'idle'); d.close()
+    # with music. The simulated SP-1 needs more than one hour for an hour of music, so the test only says that the last touch was long ago
+    off = lambda: d.get('power History').endswith('sleeps;'); at = {n: symbol(n) for n in ('last_touch', 'last_music')}
+    def ago(minutes, *names): [d.cmd(f"sysbus WriteDoubleWord {at[n]} {(int(d.cmd(f'sysbus ReadDoubleWord {at[n]}'), 16) - round(60000 * minutes)) & 0xffffffff}") for n in names or ('last_touch',)]
+    d = SP1(); on(d); d.tap('PLAY'); d.run(1); ago(59.5); d.run(20); ok('almost 1 hour with music and without a touch: it still plays', not off() and 'running True' in d.get('i2s Status')); d.run(14); ok('after 1 hour it saves and sleeps', off() and int(re.search(r'words (\d+)', d.get('nvmc Status'))[1]) > 40, (d.get('power History'), d.get('nvmc Status'))); clean(d, 'idle with music'); d.close()
+    # the person has chosen another time
+    d = SP1(); on(d); u = connect(d); u.send(b'x\x02\x01'); d.run(.3); d.cmd('panel Unplug'); d.tap('PLAY'); d.run(1); ago(29.8); d.run(8); ok('30 minutes: it still plays before', not off()); d.run(10); ok('and then it sleeps', off(), d.get('power History')); clean(d, 'idle, 30 minutes'); d.close()
+    d = SP1(); on(d); u = connect(d); u.send(b'x\x02\x02'); d.run(.3); d.cmd('panel Unplug'); d.tap('PLAY'); d.run(1); ago(600); d.run(20); ok('forever: after 10 hours it still plays', not off() and 'running True' in d.get('i2s Status')); d.tap('PLAY'); d.run(1); ago(10.1, 'last_touch', 'last_music'); d.run(3); ok('but without music it sleeps after 10 minutes', off(), d.get('power History')); clean(d, 'idle, forever'); d.close()
+    d = SP1(); on(d); d.tap('PLAY'); d.run(1); ago(59.8); d.fader(2, .3); d.run(20); ok('a fader counts as a touch, also while the music plays', not off()); ago(59.8); d.tap('T2'); d.run(20); ok('and a button too', not off()); d.close()
+    d = SP1(); on(d); d.tap('PLAY'); d.run(1); ago(30); d.tap('PLAY'); d.run(1); ago(9.8, 'last_touch', 'last_music'); d.run(5); ok('after a stop: 10 minutes', not off()); d.run(10); ok('and then it is off', off()); d.close()
+    d = SP1(); on(d); u = connect(d); d.tap('PLAY'); d.run(1.5); ago(70); d.run(3); ok('with a computer it stays on', not off()); u.take(); d.cmd('panel Unplug'); d.run(20); ok('and also when the cable goes away', not off() and 'running True' in d.get('i2s Status')); clean(d, 'idle with a computer'); d.close()
+
+def few():
+    """a new SP-1: the simple controls, and four sample songs"""
+    d = SP1(few=True); on(d); u = connect(d); d.run(.3); s = last(u.take()); G = songs_in(u, d); ok('four songs, in the last places', [n for n in sorted(G) if G[n]] == [12, 13, 14, 15] and s['used'] == 0xF000, (s['used'], [n for n in G if G[n]]))
+    names = [bytes(b''.join(struct.pack('<H', x) for x in G[n][3][6])).rstrip(b'\0').decode() for n in (12, 13, 14, 15)]; ok('with their names', names == ['Sodium lights', 'Night shift', 'Basement', 'Last train'], names)
+    ok('no wait at the start', gaps(d) == 0); easy = lambda fr: struct.unpack('<2i', FR(fr, 'E')[-1][1:9]); u.send(b'h'); d.run(.3); ok('the page knows that the controls are the simple ones', easy(u.take())[0] >> 13 & 1 == 1)
+    d.tap('RUP'); d.run(1.); s = last(u.take()); ok('the rocker plays the first one', s['state'][0] == 1 and s['song'] == 12 and s['events'] & 255 == 2 << 4 | 12, (s['song'], hex(s['events']))); d.run(3); seen = []
+    for k in range(5): d.tap('RUP'); d.run(.6); s = last(u.take()); seen.append((s['song'], s['state'][0]))
+    ok('and then all others', seen == [(13, 1), (14, 1), (15, 1), (-1, 1), (12, 1)], seen); ok('without a gap in the sound', gaps(d) == 0 and 'repeated 0 ' in d.get('i2s Status') and s['peak'] < 200, (d.get('i2s Status'), s['load'], s['peak']))   # one block can take longer: four of them wait
+    p0 = FR(u.take() or (u.send(b'h'), d.run(.3), u.take())[2], 'P')[-1][1:97]; d.tap('FUNC', hold=.1); d.run(.4); fr = u.take(); p1 = FR(fr, 'P')[-1][1:97]; a, b = struct.unpack('<48h', p0), struct.unpack('<48h', p1); ok('a push on Function: other sounds, and the songs do not open', all(a[12 * c + 5] != b[12 * c + 5] or a[12 * c + 2] != b[12 * c + 2] for c in range(4)) and last(fr)['more'][0] == 0, (a[5::12], b[5::12]))
+    d.press('FUNC'); d.run(.1); d.tap('MINUS'); d.release('FUNC'); d.run(.3); p2 = FR(u.take(), 'P')[-1][1:97]; ok('undo brings them back', struct.unpack('<48h', p2)[5::12] == a[5::12], struct.unpack('<48h', p2)[5::12])
+    d.tap('T2', hold=.05, after=.05); d.tap('T2', hold=.6); s = last(u.take()); ok('two fast pushes: off and on, and no recording', s['state'][3] == -1 and s['more'][:2] == (0, 0), s['more'])
+    u.send(b'a\x01'); d.run(.3); fr = u.take(); ok('the page turns all controls on', easy(fr)[0] >> 13 & 1 == 0); d.tap('FUNC'); s = last(u.take()); ok('and then Function opens the songs', s['more'][0] == 1, s['more']); d.tap('FUNC')
+    u.send(b'c\x0d'); d.run(.5); d.cmd('panel Unplug'); d.press('FUNC'); d.run(3.3); d.release('FUNC'); d.run(.5); d.cmd('nvmc Save "/tmp/few.bin"'); clean(d, 'simple controls'); d.close()
+    d = SP1(songs='/tmp/few.bin', few=True); on(d); u = connect(d); d.run(.3); u.send(b'h'); d.run(.3); fr = u.take(); s = last(fr); ok('after a new start: still all controls, and the song that he has cleared does not come back', easy(fr)[0] >> 13 & 1 == 0 and s['used'] == 0xD000, (easy(fr)[0] >> 13 & 1, hex(s['used'])))
+    u.send(b'a\x00'); u.send(b'r\x01'); d.run(.3); u.take(); d.cmd('panel Unplug'); d.press('FUNC'); d.run(3.3); d.release('FUNC'); d.run(.5); d.cmd('nvmc Save "/tmp/few2.bin"'); d.close(); d = SP1(songs='/tmp/few2.bin', few=True); on(d); u = connect(d); u.send(b'h'); d.run(.3); fr = u.take(); s = last(fr)
+    ok('and the simple ones again, and the fader rule', easy(fr)[0] >> 13 & 1 == 1 and s['flags'] & 32 and s['state'][5] == 1, (easy(fr)[0] >> 13 & 1, s['flags'], s['state'][5])); clean(d, 'second start'); d.close()
+
+def wish_file(n, kind, loud, off, name='/tmp/wish.bin'):
+    """a firmware file with a choice in it, as the page makes it"""
+    b = bytearray(open(FW, 'rb').read()); i = b.index(b'SL-WISH1'); assert i % 4 == 0 and b.count(b'SL-WISH1') == 1 and not any(b[i + 8:i + 16]); b[i + 8:i + 13] = bytes([n & 255, n >> 8, kind, loud, off]); open(name, 'wb').write(b); return name
+def modes():
+    """the mode, the loudest volume, and when it turns off: from the firmware file, and then from the page"""
+    word = lambda u, d: struct.unpack('<2i', FR((u.send(b'h'), d.run(.3), u.take())[2], 'E')[-1][1:9])[0]; W = lambda w: (2 if w & 15 else 0 if w >> 13 & 1 else 1, w >> 14 & 3, w >> 16 & 3)
+    def stop(d, f): d.cmd('panel Unplug'); d.press('FUNC'); d.run(3.3); d.release('FUNC'); d.run(.6); ok('it saves and sleeps', d.get('power History').endswith('sleeps;')); d.cmd(f'nvmc Save "{f}"'); clean(d, 'modes'); d.close()
+    d = SP1(binary=wish_file(300, 2, 1, 2)); on(d); u = connect(d); d.run(.3); w = word(u, d); ok('a new SP-1 with a choice in its firmware file: the band, a medium volume, forever', W(w) == (2, 1, 2) and w >> 13 & 1 == 1, W(w)); s = last(u.take() or songs_after(u, d)); ok('and the four sample songs', s['used'] == 0xF000, hex(s['used']))
+    d.tap('PLAY'); d.run(1); s = last(songs_after(u, d)); ok('the band plays', s['state'][0] == 1); [d.tap('PLUS', hold=.05, after=.05) for _ in range(12)]; ok('plus stops at the loudest volume', vol_(u, d) == 11, vol_(u, d)); d.press('PLUS'); d.run(1.5); d.release('PLUS'); ok('also when it stays down', vol_(u, d) == 11, vol_(u, d))
+    d.press('FUNC'); d.run(.1); d.press('PLAY'); d.run(3.4); d.release('PLAY'); d.release('FUNC'); d.run(.3); ok('Function and Play for 3 s: it stays the band, and it stays on', W(word(u, d)) == (2, 1, 2) and not d.get('power History').endswith('sleeps;'))
+    u.send(b'd'); d.run(.4); T = [f[1:].decode() for f in FR(u.take(), 'T')]; ok('the fault text has the mode', any(', mode 2' in x for x in T), T[:1])
+    u.send(b'a\x00'); d.run(.3); ok('the page: the simple mode', W(word(u, d)) == (0, 1, 2)); u.send(b'x\x01\x02'); d.run(.3); ok('the page: a low volume, at once', W(word(u, d)) == (0, 2, 2) and vol_(u, d) == 7, vol_(u, d)); u.send(b'x\x02\x01'); u.send(b'x\x07\x01'); u.send(b'x\x01'); u.send(b'a'); u.send(b'a\x09'); d.run(.4); w = W(word(u, d)); ok('the page: 30 minutes; and broken messages do no harm', w[1:] == (2, 1), w); u.send(b'a\x00'); d.run(.3); stop(d, '/tmp/modes1.bin')
+    d = SP1(binary='/tmp/wish.bin', songs='/tmp/modes1.bin'); on(d); u = connect(d); w = W(word(u, d)); ok('the same firmware starts again: what the person has changed stays', w == (0, 2, 1) and vol_(u, d) <= 7, (w, vol_(u, d))); stop(d, '/tmp/modes2.bin')
+    d = SP1(binary=wish_file(301, 1, 0, 0), songs='/tmp/modes2.bin'); on(d); u = connect(d); w = W(word(u, d)); ok('the next firmware file: its choice counts', w == (1, 0, 0), w); [d.tap('PLUS', hold=.05, after=.05) for _ in range(12)]; ok('and all of the volume is there', vol_(u, d) == 16, vol_(u, d)); d.press('FUNC'); d.run(.1); d.press('PLAY'); d.run(3.4); d.release('PLAY'); d.release('FUNC'); d.run(.3); w = word(u, d); ok('the full mode: Function and Play for 3 s bring the band', W(w)[0] == 2 and w >> 13 & 1 == 0, W(w)); stop(d, '/tmp/modes3.bin')
+    d = SP1(binary='/tmp/wish.bin', songs='/tmp/modes3.bin'); on(d); u = connect(d); w = word(u, d); ok('and the band is there after a new start, with the way back', W(w)[0] == 2 and w >> 13 & 1 == 0, W(w)); clean(d, 'modes, the last start'); d.close()
+    d = SP1(few=True, songs='/tmp/modes3.bin'); on(d); u = connect(d); w = word(u, d); ok('a file without a choice changes nothing', W(w)[0] == 2 and w >> 13 & 1 == 0, W(w)); d.close()
 
 def first_start():
     for rev in (1, 2, 3):
-        d = SP1(revision=rev, start=False); d.cmd('info NfcPins 0xFFFFFFFF'); d.cmd('boot PowerOn'); d.run(.5); ok(f'chip revision {rev}: pins of the speaker chip are set as normal pins, then it sleeps', d.get('info NfcPins').strip() in ('0xFFFFFFFE', '4294967294') and d.get('power History').endswith('sleeps;'), (d.get('info NfcPins'), d.get('boot History'))); on(d); d.tap('PLAY'); d.run(.4); ok('and it plays', 'running True' in d.get('i2s Status') and d.get('codecs Speaker').startswith('on')); u = connect(d); ok('and USB works', len(FR(u.take(), 'S')) > 4); clean(d, f'revision {rev}'); d.close()
+        d = SP1(revision=rev, start=False, few=True); d.cmd('info NfcPins 0xFFFFFFFF'); d.cmd('boot PowerOn'); d.run(.5); ok(f'chip revision {rev}: pins of the speaker chip are set as normal pins, then it sleeps', d.get('info NfcPins').strip() in ('0xFFFFFFFE', '4294967294') and d.get('power History').endswith('sleeps;'), (d.get('info NfcPins'), d.get('boot History'))); on(d); d.tap('PLAY'); d.run(.4); ok('and it plays', 'running True' in d.get('i2s Status') and d.get('codecs Speaker').startswith('on')); u = connect(d); ok('and USB works', len(FR(u.take(), 'S')) > 4); clean(d, f'revision {rev}'); d.close()
     d = SP1(); d.cmd('panel Plug'); d.run(3); ok('battery flat, or just updated, with a cable: it turns on', 'running True' in d.get('i2s Status'), hist(d)); clean(d, 'start with a cable'); d.close()
 
 def cuts():
@@ -554,7 +598,7 @@ def garbage():
     """after the first update, the pages for the songs can hold anything"""
     for seed in range(3):
         open('/tmp/junk.bin', 'wb').write(np.random.default_rng(seed).integers(0, 256, 0x38000, np.uint8).tobytes() if seed < 2 else bytes(0x38000)); d = SP1(songs='/tmp/junk.bin'); on(d); u = connect(d); s = last(u.take()); ok('no songs, default settings', s['more'][2] == 0, s['more']); d.tap('PLAY'); d.run(.4); x = song([R(1, 4, 6, 1)] * 4); u.send(b'w\x02' + x); d.run(.8); ok('the first save works, without a noise', gaps(d) == 0 and last(u.take())['more'][2] == 4, d.get('nvmc Status')); d.tap('PLAY'); d.run(14); d.cmd('nvmc Save "/tmp/clean.bin"'); clean(d, 'garbage'); d.close()
-        d = SP1(songs='/tmp/clean.bin'); on(d); u = connect(d); G = songs_in(u, d); ok('and the song is there after a new start', G[2] and G[2][0][:106] == x[:106] and [n for n in G if G[n]] == [2], [n for n in G if G[n]]); d.close()
+        d = SP1(songs='/tmp/clean.bin'); on(d); u = connect(d); G = songs_in(u, d); ok('and the song is there after a new start', G[2] and G[2][0][:106] == x[:106] and sorted(n for n in G if G[n]) == [2, 12, 13, 14, 15], [n for n in G if G[n]]); d.close()      # with the four sample songs of a new SP-1
 
 def latency():
     out = []; d = SP1(); on(d); d.tap('PLAY'); d.tap('PLAY'); d.run(8); r = random.Random(2)
@@ -562,7 +606,7 @@ def latency():
         d.run(.3 + r.random() * .01); d.record('/tmp/lat.raw'); d.press('T3'); d.run(.06); d.record(''); d.release('T3'); x = abs(np.fromfile('/tmp/lat.raw', np.int32).reshape(-1, 2)).max(1); i0 = int(np.argmax(x > 40000)) if x.max() > 40000 else -1; out.append(i0 / 48); d.run(3)
     ok('from the push to the sound at the sound chip', all(3 < v < 16 for v in out), ' '.join(f'{v:.1f}' for v in out) + ' ms'); d.close()
 
-ALL = dict(held=held, long=long, easy=easy, easy_load=easy_load, easy_monkey=easy_monkey, loops=loops, drums=drums, old_songs=old_songs, clock=clock, first_start=first_start, garbage=garbage, bluetooth=bluetooth, bluetooth_faults=bluetooth_faults, idle=idle, latency=latency, cuts=cuts, monkey=monkey, power=power, buttons=buttons, faders=faders, songs=songs, places=places, versions=versions, samples=samples, frames=frames, store_full=store_full, usb=usb, usb_power=usb_power, updater=updater, broken=broken, battery=battery, headphones=headphones, watchdog=watchdog)
+ALL = dict(few=few, modes=modes, held=held, long=long, easy=easy, easy_load=easy_load, easy_monkey=easy_monkey, loops=loops, drums=drums, old_songs=old_songs, clock=clock, first_start=first_start, garbage=garbage, bluetooth=bluetooth, bluetooth_faults=bluetooth_faults, idle=idle, latency=latency, cuts=cuts, monkey=monkey, power=power, buttons=buttons, faders=faders, songs=songs, places=places, versions=versions, samples=samples, frames=frames, store_full=store_full, usb=usb, usb_power=usb_power, updater=updater, broken=broken, battery=battery, headphones=headphones, watchdog=watchdog)
 if __name__ == '__main__':
     for n in sys.argv[1:] or ALL: t = time.time(); print('==', n); ALL[n](); print(f'== {n} {time.time() - t:.0f} s', flush=True)
     print('RESULT', 'all good' if not bad else f'{len(bad)} bad: {bad}')

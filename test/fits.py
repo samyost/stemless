@@ -22,7 +22,7 @@ with sync_playwright() as pw:
             v.shot("fits1"); v.guide(); v.shot("fits2"); v.p.locator("#lock").tap(); v.guide(False); key(1, 500); see(); key(FN, 100); see(); key(1, 500); key(FN, 500); see(); key(FN, 300)
             v.p.evaluate("()=>document.querySelector('#blind').click()"); v.wait(200); see()
         else:
-            v.p.locator("#easy").tap(); v.wait(300); see(); key(PLAY, 400); see()
+            v.mode(2); v.wait(300); see(); key(PLAY, 400); see()
             for st in range(4):
                 for c in range(4): [(key(c, 60), see()) for _ in range(7)]
                 for c in range(4):

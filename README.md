@@ -14,11 +14,11 @@ You can also play it in your browser, without an SP-1.
 - Sing, or make a beat with your mouth. One of the four buttons then plays it.
 - Give the page a recording of a song. It finds the drums, the bass, the chords and the melody, and you can change them. It does not get every note right.
 - Sing along. The page looks for the lyrics of your song on the internet, and they scroll with the music.
-- Play with a band in the easy mode. All notes fit together there, so you cannot play a wrong one.
+- Choose a mode. In the simple mode, each push does something at once. In the full mode, you can also record loops, tap your own drums and save songs with the buttons. In the band mode, a band plays, and all your notes fit.
 
-| ![A phone. The display of the drawn SP-1 is red and shows the sound of a voice.](docs/voice.png) | ![A phone. The lyrics are above the drawn SP-1, and the words that were sung are pink.](docs/lyrics.png) | ![A phone. The display of the drawn SP-1 is blue, and its four buttons are the notes C, E flat, F and G.](docs/easy.png) |
+| ![A phone. A menu is open over the drawn SP-1, with a simple mode, a full mode and a band mode.](docs/modes.png) | ![A phone. The display of the drawn SP-1 is red and shows the sound of a voice.](docs/voice.png) | ![A phone. The lyrics are above the drawn SP-1, and the words that were sung are pink.](docs/lyrics.png) |
 |:---:|:---:|:---:|
-| You sing a bass line. | You follow the lyrics. | You play with the band. |
+| You choose a mode. | You sing a bass line. | You follow the lyrics. |
 
 The guide on the page shows every control with a small drawing.
 
@@ -29,13 +29,17 @@ The guide on the page shows every control with a small drawing.
 
 You need a USB cable, and Chrome or Edge on a computer.
 
-1. Open [the page](https://samyost.github.io/stemless/). In the yellow box of the guide, open **put stemless on your SP-1**.
+1. Open [the page](https://samyost.github.io/stemless/). Push **simple mode** at the top, choose what your SP-1 gets, and push **put it on an SP-1**.
 2. Hold track buttons 1 and 4 on the SP-1. Keep them down, and connect the cable.
 3. Set the check mark, push the button, and choose the SP-1 from the list. Then release the track buttons. It takes about ten seconds.
 
 These steps always work, also if the firmware on your SP-1 is broken. If your SP-1 has Stemless already, connect it to the page before you load a new version. The page then keeps a copy of your songs.
 
-Hold Function for 1 second to turn the SP-1 on, and for 3 seconds to turn it off. If you hear nothing, move the four faders up. If the SP-1 does not react, hold Function for 30 seconds, and it turns off.
+You can choose another mode later. Connect the SP-1 to the page, and use the same menu. There, you also set the loudest volume.
+
+Hold Function for 1 second to turn the SP-1 on, and for 3 seconds to turn it off. When nobody touches it for 10 minutes, it turns off by itself. While a song plays, it waits for 1 hour, or for the time that you choose in the menu.
+
+If you hear nothing, move the four faders up. If the SP-1 does not react, hold Function for 30 seconds, and it turns off.
 
 ## Use Bluetooth headphones
 

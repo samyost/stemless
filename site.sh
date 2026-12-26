@@ -5,7 +5,7 @@ BIN=firmware/build/zephyr/zephyr.bin; V=$(sed -n 's/^#define SL_VERSION.*"\(.*\)
 [ -f "$BIN" ] || { echo "First build the firmware: firmware/build.sh"; exit 1; }
 rm -rf docs; mkdir -p docs; install -m 644 "$BIN" docs/stemless-sp1.bin; cp web/engine.js web/core-wasm.js web/sounds.js web/samples.js web/lyrics.js web/listen.js web/ear.js docs/
 sed -e "s/@VERSION@/$V/g" -e "s/'@SIZE@'/$(wc -c < "$BIN" | tr -d ' ')/" -e "s/@SHA@/$(sha256sum "$BIN" | cut -d' ' -f1)/" web/usb.js > docs/usb.js
-touch docs/.nojekyll; cp web/picture.png web/easy.png web/lyrics.png web/voice.png docs/
+touch docs/.nojekyll; cp web/picture.png web/modes.png web/lyrics.png web/voice.png docs/
 python3 - <<'P'
 import base64, re
 s = open('web/index.html').read()

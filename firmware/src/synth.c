@@ -72,7 +72,7 @@ static void take(const struct msg *m)
 		core_anchor(m->id, v);
 		break;
 	case M_VOLUME:
-		core_globals()[CORE_MASTER] = CLAMP(m->value, 0, 16);
+		core_volume(m->value);
 		break;
 	case M_RULE:
 		core_catch(m->value != 0);
@@ -99,6 +99,12 @@ static void take(const struct msg *m)
 	case M_EASY:
 		core_easy(m->value != 0, -1);
 		break;
+	case M_KIND:
+		core_kind(m->value);
+		break;
+	case M_OPTION:
+		core_option(m->id, m->value);
+		break;
 	default:
 		break;
 	}
@@ -115,6 +121,7 @@ static void publish(void)
 	}
 	view.playing = (uint8_t)st[0];
 	view.volume = (uint8_t)core_globals()[CORE_MASTER];
+	view.off_after = (uint8_t)core_off_after();
 
 	if (s) {
 		const int32_t *p = core_params(), *g = core_globals();
@@ -306,6 +313,18 @@ static void audio_thread(void *a, void *b, void *c)
 	}
 }
 
+/*
+ * What the person has chosen for this SP-1. The page finds these bytes in the file by their name,
+ * and writes the choice into them before it loads the SP-1: see wished() in web/usb.js.
+ * Its number is another one for each file, and the memory keeps it, so the choice counts only
+ * once. 0 = nobody has chosen anything.
+ */
+static const volatile uint8_t wish[16] __aligned(4) = {
+	'S', 'L', '-', 'W', 'I', 'S', 'H', '1',
+	0, 0,		/* the number, 1 to 511 */
+	0, 0, 0,	/* core_wish(): the mode, the loudest volume, when it turns off */
+};
+
 void synth_init(const uint16_t pos[4], uint32_t chance)
 {
 	/* The cycle counter measures the load. Other code uses it too: never reset it */
@@ -316,12 +335,20 @@ void synth_init(const uint16_t pos[4], uint32_t chance)
 	safety_wdt_feed();
 	(void)core_boot();
 	safety_wdt_feed();
+	core_give();			/* 0.3 s, but only the first time */
+	safety_wdt_feed();
+	core_wish(wish[8] | wish[9] << 8, wish[10], wish[11], wish[12]);
 	core_chance(chance);
 	core_late(LATE_S);
 	for (int i = 0; i < 4; i++) {
 		core_anchor(i, (float)pos[i] * (1.0f / 1023.0f));
 	}
 	core_levels();
+}
+
+bool synth_rule(void)
+{
+	return core_state()[5] != 0;
 }
 
 int synth_volume(void)
@@ -335,7 +362,7 @@ int synth_start(int volume)
 		return -ENODEV;
 	}
 	if (volume >= 0) {
-		core_globals()[CORE_MASTER] = CLAMP(volume, 0, 16);
+		core_volume(volume);
 	}
 	k_thread_create(&audio_thread_data, audio_stack, K_THREAD_STACK_SIZEOF(audio_stack),
 			audio_thread, NULL, NULL, NULL, K_PRIO_COOP(7), 0, K_NO_WAIT);

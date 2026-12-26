@@ -1,4 +1,4 @@
-/* The four styles of the easy mode. Made by styles.py: do not edit it here. */
+/* The four styles of the band mode. Made by styles.py: do not edit it here. */
 #define NST 4                                /* styles */
 #define NI  6                                /* parts for each player in each style; after them comes what the person has tapped */
 typedef struct { uint8_t kit, vol, dirt, crush, tone; uint16_t fill, roll; uint32_t hit[8]; } Beat;   /* fill: the last four steps of each fourth bar, 1 = there is one, then kick and snare; roll: two hats on this step. hit: 16 steps, drum << 16, soft << 18, zone << 20, used << 24 */

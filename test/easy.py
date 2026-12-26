@@ -1,4 +1,4 @@
-"""The easy mode: one person leads a band of four players in four styles, or plays one of them himself. Two states, nothing gets lost, and the song of the normal mode stays as it was."""
+"""The band mode: one person leads a band of four players in four styles, or plays one of them himself. Two states, nothing gets lost, and the song of the normal mode stays as it was."""
 import sys, os; TOP=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0]=[TOP+'/test',TOP+'/core']; from h import *; import styles as S
 NI=S.NI; BAND,YOU=1,2; DR,BA,HA,ME=range(4)
 ok=bad=0
@@ -36,7 +36,7 @@ near=lambda a,b,s,e=.35: len(a)==len(b) and all(abs(x-y*s)<e*s for x,y in zip(a,
 # ---------- in and out ----------
 c=Core(); c.btn(T2,1); c.run(.4); c.L.core_fader(0,.9); c.run(.1); c.btn(T2,0); c.run(.1); c.run(8); a=state(c); c.easy(); x=c.run(1); check("it begins silent, with the band",page(c)==BAND and c.st()[0]==0 and abs(x).max()<1e-3,abs(x).max()); v=int(c.G[MASTER]); c.tap(VUP); check("the volume is the same as before, and its buttons work",v==13 and c.G[MASTER]==14)
 c.tap(PLAY); check("Play starts",c.st()[0]==1); x=c.run(2); check("the band plays",lufs(x)>-22,lufs(x)); c.tap(PLAY); check("Play stops",c.st()[0]==0); c.easy(0); b=state(c); check("the song is as it was",a==b,[i for i in range(6) if a[i]!=b[i]]); c.btn(FUNC,1); c.run(.03); c.tap(VDN); c.btn(FUNC,0); check("undo still works",c.P[1,ROOT]==9,c.P[1].tolist())
-c=Core(); c.tap(PLAY); a=c.G.copy(); u=int(c.st()[13]); c.btn(FUNC,1); c.run(.1); c.btn(PLAY,1); c.run(1.8); s=c.st()[20:24].tolist(); check("Function and Play: the side lights fill",s[0]==255 and s[3]==0,s); c.run(.9); check("not yet 3 s",page(c)==0); c.run(.5); check("3 s: the easy mode",page(c)==BAND and c.st()[0]==0); c.run(4); check("only once",page(c)==BAND); v=[(c.run(.001),page(c))[1] for _ in range(50)]; check("and it does not flicker",set(v)=={BAND},v); c.btn(PLAY,0); c.btn(FUNC,0); c.run(.2); check("the buttons are free, and it is still the band",page(c)==BAND); c.tap(PLAY); c.run(1); c.btn(FUNC,1); c.run(.1); c.btn(PLAY,1); c.run(3.2); c.btn(PLAY,0); c.btn(FUNC,0); check("the same again: out",page(c)==0 and (c.G==a).all() and int(c.st()[13])==u,(c.G.tolist(),u,int(c.st()[13]))); c.tap(PLAY); check("and the song plays",c.st()[0]==1)
+c=Core(); c.tap(PLAY); a=c.G.copy(); u=int(c.st()[13]); c.btn(FUNC,1); c.run(.1); c.btn(PLAY,1); c.run(1.8); s=c.st()[20:24].tolist(); check("Function and Play: the side lights fill",s[0]==255 and s[3]==0,s); c.run(.9); check("not yet 3 s",page(c)==0); c.run(.5); check("3 s: the band mode",page(c)==BAND and c.st()[0]==0); c.run(4); check("only once",page(c)==BAND); v=[(c.run(.001),page(c))[1] for _ in range(50)]; check("and it does not flicker",set(v)=={BAND},v); c.btn(PLAY,0); c.btn(FUNC,0); c.run(.2); check("the buttons are free, and it is still the band",page(c)==BAND); c.tap(PLAY); c.run(1); c.btn(FUNC,1); c.run(.1); c.btn(PLAY,1); c.run(3.2); c.btn(PLAY,0); c.btn(FUNC,0); check("the same again: out",page(c)==0 and (c.G==a).all() and int(c.st()[13])==u,(c.G.tolist(),u,int(c.st()[13]))); c.tap(PLAY); check("and the song plays",c.st()[0]==1)
 
 # ---------- faders ----------
 c=easy(); c.tap(PLAY); c.run(.5)
@@ -77,7 +77,7 @@ for st in (BAND,YOU):
 c=easy(); c.tap(PLAY); c.run(1); [c.tap(T2) for _ in range(2)]; v=[]
 for i in (1,2,3,0):
     st=S.STYLES[i]; c.tap(RUP); x=c.run(1.); v.append((style(c),int(c.G[BPM]),int(c.G[SWING]),int(c.G[ECHO]),int(c.G[SPACE]))); L=light(c); check(f"{st['name']}: it plays at once, and only its light is on",lufs(x)>-24 and L[i]==255 and sum(L)==255,lufs(x),L)
-want=[(i,s['bpm'],s['swing'],s['echo'],s['space']) for i,s in enumerate(S.STYLES)]; check("a style has its speed and echo",v==want[1:]+want[:1],v); check("each style remembers its parts",[part(c,i) for i in range(4)]==[0,2,0,0],[part(c,i) for i in range(4)]); c.run(.8); check("then the lights follow the players again",sum(light(c))!=255); c.tap(RDN); check("and the others have their own",[part(c,i) for i in range(4)]==[0]*4); c.btn(FUNC,1); c.run(.05); c.tap(RUP); c.btn(FUNC,0); c.easy(0); c.easy(); check("the speed stays when you leave the easy mode and come back",c.G[BPM]==88 and style(c)==3,c.G.tolist())
+want=[(i,s['bpm'],s['swing'],s['echo'],s['space']) for i,s in enumerate(S.STYLES)]; check("a style has its speed and echo",v==want[1:]+want[:1],v); check("each style remembers its parts",[part(c,i) for i in range(4)]==[0,2,0,0],[part(c,i) for i in range(4)]); c.run(.8); check("then the lights follow the players again",sum(light(c))!=255); c.tap(RDN); check("and the others have their own",[part(c,i) for i in range(4)]==[0]*4); c.btn(FUNC,1); c.run(.05); c.tap(RUP); c.btn(FUNC,0); c.easy(0); c.easy(); check("the speed stays when you leave the band mode and come back",c.G[BPM]==88 and style(c)==3,c.G.tolist())
 names=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"]
 SCALE={'Night':{0,2,3,5,7,8,10,11},'Rust':{0,1,2,3,5,6,7,8,9,10},'Club':{0,2,3,5,7,8,9,10},'Smoke':{0,1,2,3,5,7,8,9,10,11}}   # semitones above the main note: minor, with the darker steps of each style
 def heard_notes(c,q): r=int(c.P[q,ROOT]); up=(r+8)%12; return [r+int(v)-up for v in c.H[q].ravel() if v>=0]
@@ -174,7 +174,7 @@ check("all of it comes back, and the speed",page(d)==BAND and [part(d,i) for i i
 k=np.count_nonzero(d.chip!=0xFFFFFFFF); d.L.core_off(); d.L.core_off(); e=Core(walk=False); e.chip[:]=d.chip; e.L.core_boot(); check("a second power off, and the beat is still there",all(part(e,i)==NI for i in range(4)))
 c=Core(); [c.L.core_save(i) for i in range(4)]; u=[int(x) for x in c.more()[2:3]]; c.easy(1,1<<16|0x1234,(.5,.5,.5,.5)); c.L.core_off()
 for k in range(70): c.tap(T1); c.L.core_off()              # the pages of the chip get full many times
-d=Core(walk=False); d.chip[:]=c.chip; d.L.core_boot(); check("after 70 power-offs: all songs and the easy mode are there",int(d.more()[2])==15 and page(d)==BAND and style(d)==1,(d.more()[2],page(d),style(d)))
+d=Core(walk=False); d.chip[:]=c.chip; d.L.core_boot(); check("after 70 power-offs: all songs and the band mode are there",int(d.more()[2])==15 and page(d)==BAND and style(d)==1,(d.more()[2],page(d),style(d)))
 
 # ---------- hands that push anything ----------
 r=np.random.default_rng(int(sys.argv[1]) if len(sys.argv)>1 else 7); c=Core(); c.L.core_save(1); a=state(c); c.easy(); worst=0; pages=set(); outs=0
@@ -187,4 +187,4 @@ for k in range(12000):
     if page(c)==0: outs=outs+1; [c.btn(b,0) for b in range(10)]; c.easy()    # Function and Play for 3 s
     assert (c.P[:,SOUND]>=0).all() and (c.P[:,SOUND]<=15).all() and (c.P[:,OCT]>0).all() and (c.P[:,OCT]<=7).all() and 0<=c.G[MASTER]<=16
 [c.btn(b,0) for b in range(10)]; c.easy(0); check("12,000 random pushes later: the song is as it was",state(c)==a); check("both states",pages>={1,2},pages); print(f"random pushes: peak {worst:.2f}")
-print("easy mode: passed",ok,"failed",bad); sys.exit(bad>0)
+print("band mode: passed",ok,"failed",bad); sys.exit(bad>0)

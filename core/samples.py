@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The four sample songs of the page, one for each style of the easy mode. Change them here, then run this file. It writes web/samples.js.
+"""The four sample songs, one for each style of the band mode. Change them here, then run this file. It writes web/samples.js for the page and core/samples.h for the SP-1.
 
 A song is a row of parts with 8 bars each, and a part has the loops of the four sounds. The rows of notes are written like this: bars between |, and in each bar the step (0 to 15), the note, and its length in steps: 4G4:2.
 For chords, the name of the chord is before the octave: 0Cm.4:16 is C minor on C4. A drum has one letter for each step: x = a hit."""
@@ -124,4 +124,13 @@ if __name__ == '__main__':
 for(const v of l){v.x=[null,null,null,null];v.w=[null,null];v.sounds.forEach((n,c)=>{if(n===null)return;if(typeof n==='number'){v.p[c*12+5]=n;return}const q=S.LIST.find(q=>q.name===n)||S.KITS.find(q=>q.name===n);if(!q)return;const o=S.pieces(c,q,v);for(let i=0;i<o.length;i+=2+o[i+1]){const d=o.slice(i+2,i+2+o[i+1]),s=d.map(n=>n<<16>>16);if(o[i]===4){v.x[c]=[d[0]>>8,...s.slice(1)];v.p[c*12+5]=16+d[1]}else if(o[i]===7)v.w[d[0]]=d.slice(1).flatMap(n=>[n&255,n>>8])}});delete v.sounds;v.l=Buffer.from(Uint16Array.from(v.l).buffer).toString('base64')}
 fs.writeFileSync('web/samples.js','/* The four sample songs of the page. Made by core/samples.py: do not edit them here */\nwindow.SAMPLES = '+JSON.stringify(l,null,0).replace(/\},\{"id"/g,'},\n{"id"')+';\n')"""
     songs = [S1, S2, S3, S4]; subprocess.run(['node', '-e', js], input=json.dumps(songs), text=True, cwd=os.path.join(HERE, '..'), check=True)
+    js = "const fs=require('fs');const S=eval(fs.readFileSync('web/engine.js','utf8').replace('const Song =','globalThis.Song =').split('function wrapCore')[0]+';Song');globalThis.window={};eval(fs.readFileSync('web/samples.js','utf8'));" \
+         "console.log(JSON.stringify(window.SAMPLES.map(v=>S.make({...v,l:[...new Uint16Array(Uint8Array.from(atob(v.l),c=>c.charCodeAt(0)).buffer)]}))))"
+    rows = json.loads(subprocess.run(['node', '-e', js], capture_output=True, text=True, cwd=os.path.join(HERE, '..'), check=True).stdout); at = [0]
+    for r in rows: at.append(at[-1] + len(r))
+    with open(os.path.join(HERE, 'samples.h'), 'w') as h:
+        h.write('/* The four sample songs of a new SP-1, each one as a row of numbers, see obj_make() in core.c. Made by samples.py: do not edit them here */\n#define NSAMPLES %d\n' % len(rows))
+        h.write('static const int SAMPLE_AT[NSAMPLES + 1] = { %s };\nstatic const uint16_t SAMPLES[] = {\n' % ', '.join(map(str, at)))
+        for r in rows: h.write(''.join('  ' + ' '.join('%d,' % n for n in r[i:i + 32]) + '\n' for i in range(0, len(r), 32)))
+        h.write('};\n')
     for s in songs: print(f"{s['name']:14} {len(s['l']):5} numbers, {len(set(s['l'][2:2 + s['l'][1]]))} parts, {s['end'] / 16 * 240 / s['g'][0]:.0f} s")

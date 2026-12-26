@@ -21,7 +21,9 @@ enum synth_msg {
 	M_GET,		/* writes the present song there: see synth_obj_length() */
 	M_PLACE,	/* id: this place has a new song in the memory */
 	M_CLEAR,	/* id: this place gets empty */
-	M_EASY,		/* value: the easy mode, 0 = off, 1 = on */
+	M_EASY,		/* value: the band mode, 0 = off, 1 = on */
+	M_KIND,		/* value: 0 = simple, 1 = full, 2 = band */
+	M_OPTION,	/* id: which one, value: see core_option() in core.c */
 	M_VERSION,	/* id: the channel, value: see core_version() */
 	M_STILL,	/* value: one bit for each channel that is silent from the next bar on, while the page records */
 };
@@ -30,6 +32,7 @@ struct synth_view {		/* for the lights and the control loop */
 	uint8_t led[8];
 	uint8_t playing;
 	uint8_t volume;
+	uint8_t off_after;	/* 0 = 1 hour, 1 = 30 minutes, 2 = never */
 };
 
 #define SONG_BASE	65	/* one song without its loops, in numbers of 16 bits: see obj_make() in core.c */
@@ -61,6 +64,7 @@ void synth_init(const uint16_t pos[4], uint32_t chance);
 /* @volume: 0..16, or below 0 = the saved one. Then the sound thread starts. */
 int synth_start(int volume);
 int synth_volume(void);		/* the saved one, before synth_start() */
+bool synth_rule(void);		/* the saved fader rule, before synth_start(). true = the level waits for the fader */
 bool synth_running(void);
 
 /* False = the sound thread has no time to take it. Buttons and songs wait up to 20 ms. */

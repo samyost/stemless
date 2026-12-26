@@ -501,8 +501,9 @@ static void send_text(void)
 
 	f[0] = 'T';
 	n = snprintf((char *)f + 1, sizeof(f) - 3,
-		     "%s %s, up %u s, reset %08x, fault %u/%u at %08x, culprit %02x",
-		     SL_NAME, SL_VERSION, (unsigned int)(k_uptime_get() / 1000), (unsigned int)safety_reset_reason(),
+		     "%s %s, mode %05x, up %u s, reset %08x, fault %u/%u at %08x, culprit %02x",
+		     SL_NAME, SL_VERSION, (unsigned int)snap.more[22], (unsigned int)(k_uptime_get() / 1000),
+		     (unsigned int)safety_reset_reason(),
 		     ft.valid, (unsigned int)ft.reason, (unsigned int)ft.pc, ft.culprit);
 	(void)send(f, 1 + (size_t)MIN(n, (int)sizeof(f) - 4));
 
@@ -625,6 +626,16 @@ static bool take(const uint8_t *f, size_t n)
 	case 'e':
 		if (n == 2) {
 			synth_post(M_EASY, 0, f[1] != 0);
+		}
+		break;
+	case 'a':
+		if (n == 2) {
+			(void)synth_post(M_KIND, 0, f[1]);
+		}
+		break;
+	case 'x':
+		if (n == 3) {
+			(void)synth_post(M_OPTION, f[1], f[2]);
 		}
 		break;
 	case 'b':

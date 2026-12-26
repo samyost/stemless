@@ -47,7 +47,7 @@ function wrapCore(x, rate) {
   return {
     P, G, F, L: new Float32Array(m, x.core_left(), 1024), R: new Float32Array(m, x.core_right(), 1024),
     render: n => { if (x.core_waits()) fill(); x.core_block(n); },
-    /* 24 state numbers, 48 channel settings, 7 global settings, 64 words of played notes, and 28 more: songs, tapping, tapped rhythms, loop numbers, loops, the easy mode, the bank and the filled places, own sounds and the end, the place of the song, its data */
+    /* 24 state numbers, 48 channel settings, 7 global settings, 64 words of played notes, and 28 more: songs, tapping, tapped rhythms, loop numbers, loops, the band mode, the bank and the filled places, own sounds and the end, the place of the song, its data */
     snap() { const o = new Int32Array(172); o.set(new Int32Array(m, x.core_state(), 24)); o.set(P, 24); o.set(G, 72); o.set(H, 79); o.set(more(), 143); return o; },
     moves: () => loops(M),
     beat: () => new Int32Array(m, x.core_state(), 2),   /* does it play, and the step in the bar */
@@ -55,7 +55,7 @@ function wrapCore(x, rate) {
     still: mask => x.core_still(mask),       /* these sounds are silent from the next bar on, one bit for each */
     /* the notes of the next 15 steps, for the display: the synth goes on without sound, and then it gets its old memory back */
     ahead() { if (!x.core_state || !new Int32Array(m, x.core_state(), 1)[0]) return null; copy.set(all); x.core_ahead(15); const n = Hb.slice(); all.set(copy); return n; },
-    /* for the page: the numbers, the songs after a save, the loops after a change, the parts and the sounds of another song, and each second the easy mode: its parts, and what the person has tapped */
+    /* for the page: the numbers, the songs after a save, the loops after a change, the parts and the sounds of another song, and each second the band mode: its parts, and what the person has tapped */
     post() { const d = { s: this.snap(), n: this.ahead() }; if (d.s[148] !== saves) { saves = d.s[148]; const q = news(); if (Object.keys(q).length) d.songs = q; } if (d.s[164] !== moved) { moved = d.s[164]; d.m = loops(M); }
       if (d.s[170] !== data) { data = d.s[170]; d.o = get(-1); d.row = data >>> 16; }
       if (!(++posts % 64) && (d.s[165] & 15 || kept)) { x.core_easy_keep(); const e = [...K]; if (e.join() !== kept) { kept = e.join(); d.e = e; } } return d; },
@@ -63,13 +63,15 @@ function wrapCore(x, rate) {
       if (e[0] === 'b') x.core_button(e[1], e[2]);
       else if (e[0] === 'f') x.core_fader(e[1], e[2]);
       else if (e[0] === 'catch') x.core_catch(e[1]);
-      else if (e[0] === 'load') { const d = e[1]; F.set(d.f); G[5] = d.v; O.set(d.o); x.core_obj_now(at, d.o.length, e[2] ? 1 : 0); data = -1; }   /* a full song: its numbers, the faders and the volume */
+      else if (e[0] === 'load') { const d = e[1]; F.set(d.f); x.core_volume(d.v); O.set(d.o); x.core_obj_now(at, d.o.length, e[2] ? 1 : 0); data = -1; }   /* a full song: its numbers, the faders and the volume */
       else if (e[0] === 'add') { O.set(e[1]); x.core_obj_now(at, e[1].length, 1); data = -1; }   /* only another sound, and the music goes on */
       else if (e[0] === 'songs') { const b = bank(); e[1].forEach((o, k) => { if (o ? shelf[k] && same(o, shelf[k]) : !shelf[k]) return; shelf[k] = o; if (k >> 2 === b >> 2) lay(k); }); used(); saves = more()[5]; }
       else if (e[0] === 'ver') x.core_version(e[1], e[2]);
       else if (e[0] === 'late') x.core_late(e[1]);
       else if (e[0] === 'menu') x.core_menu();
-      else if (e[0] === 'easy') { if (e[2]) { K.set(e[2]); K[0] = K[0] & ~1 | e[1]; x.core_easy_back(K.byteOffset); } else x.core_easy(e[1], -1); }
+      else if (e[0] === 'band') { const on = more()[22] & 15 ? 1 : 0; x.core_easy_keep(); K.set(e[1]); K[0] = K[0] & ~1 | on; x.core_easy_back(K.byteOffset); }   /* what the person has tapped in the band, from the last visit. The mode stays */
+      else if (e[0] === 'kind') x.core_kind(e[1]);          /* the mode: 0 = simple, 1 = full, 2 = band */
+      else if (e[0] === 'option') x.core_option(e[1], e[2]);   /* 1 = the loudest volume, 2 = when it turns off */
     }
   };
 }
@@ -98,11 +100,11 @@ class Hush {
 if (typeof AudioWorkletProcessor === 'function') registerProcessor('stemless', class extends AudioWorkletProcessor {
   constructor(o) {
     super(); const p = o.processorOptions; this.c = makeCore(p.wasm, sampleRate); this.k = 0; this.h = new Hush();
-    this.port.onmessage = e => e.data[0] === 'hush' ? this.h.ask(e.data[1], currentTime, e.data[2], this.c) : this.c.on(e.data);
+    this.told = false; this.port.onmessage = e => { if (e.data[0] === 'kind') this.told = true; e.data[0] === 'hush' ? this.h.ask(e.data[1], currentTime, e.data[2], this.c) : this.c.on(e.data); };   /* told: the synth has the song and the mode of the page. Before that, the page does not want to see it */
   }
   process(_, [out]) {
     const n = out[0].length; this.c.render(n); const w = this.h.run(this.c, n, currentTime, sampleRate); out[0].set(this.c.L.subarray(0, n)); if (out[1]) out[1].set(this.c.R.subarray(0, n)); if (w) this.port.postMessage(w);
-    if ((this.k = (this.k + 1) % 6) === 0) { const d = this.c.post(); d.t = currentTime; this.port.postMessage(d, [d.s.buffer]); }
+    if (this.told && (this.k = (this.k + 1) % 6) === 0) { const d = this.c.post(); d.t = currentTime; this.port.postMessage(d, [d.s.buffer]); }
     return true;
   }
 });

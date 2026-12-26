@@ -10,7 +10,7 @@ def open_page(pw,w=390,h=700,dark=False,mobile=True):
     b=pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"])
     c=b.new_context(viewport=dict(width=w,height=h),device_scale_factor=2,has_touch=mobile,is_mobile=mobile,color_scheme="dark" if dark else "light"); p=c.new_page(); errs=[]
     p.on("console",lambda m:errs.append(m.text) if m.type in("error","warning") and "ERR_" not in m.text else None); p.on("pageerror",lambda e:errs.append("uncaught "+str(e)))
-    p.goto(URL,wait_until="domcontentloaded"); p.wait_for_timeout(700); return b,p,errs
+    p.goto(URL,wait_until="domcontentloaded"); p.wait_for_timeout(700); p.evaluate("()=>{if(document.body.classList.contains('few'))document.querySelector('#kinds [data-k=\"1\"]').click()}"); return b,p,errs
 if __name__=="__main__":
     with sync_playwright() as pw:
         b,p,errs=open_page(pw); p.screenshot(path="/tmp/a1.png")

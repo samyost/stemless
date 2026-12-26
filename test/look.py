@@ -2,6 +2,7 @@
 import sys, os, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from page import *
 COLOR = ["rgb(255, 91, 61)", "rgb(88, 166, 255)", "rgb(255, 199, 46)", "rgb(255, 159, 208)"]; TONE = {"rgb(23, 20, 28)": 'dark', "rgb(201, 195, 204)": 'grey', **{c: i for i, c in enumerate(COLOR)}}
 PLAY, FN, MINUS, PLUS, DN, UP = 4, 5, 6, 7, 8, 9
+ALL = "try{if(!localStorage.getItem('stemless-emptied'))localStorage.setItem('stemless-emptied',JSON.stringify([...Array(12).fill(0),1,1,1,1]))}catch(e){}"   # as if the person had cleared the sample songs
 def STARTS(p):                               # the ready songs in the source of the page: {name: song}
     t = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../web/index.html')).read(); a = t.index('const STARTS = [') + 15; b = t.index('\n];', a) + 2; l = p.evaluate("t=>(0,eval)('('+t+')')", t[a:b]); return {n: dict(p=sum(q, []), g=g, **(x[0] if x else {})) for n, q, g, *x in l}
 class Check:
@@ -11,9 +12,11 @@ class Check:
         else: s.bad += 1; print("FAILED", name, *info, flush=True)
     def end(s): print(f"{s.name}: passed {s.good} failed {s.bad}"); sys.exit(s.bad > 0)
 class Look:
-    def __init__(s, pw, w=390, h=744, dark=False, mobile=True, init='', policy='no-user-gesture-required', browser=None, real=False):
+    def __init__(s, pw, w=390, h=744, dark=False, mobile=True, init='', policy='no-user-gesture-required', browser=None, real=False, few=False):   # few: as a new visitor sees the page, with the simple controls and the sample songs in the last four places. The older tests need all controls and empty places
         s.b = browser or pw.chromium.launch(args=["--autoplay-policy=" + policy]); s.c = s.b.new_context(viewport=dict(width=w, height=h), device_scale_factor=2 if w < 700 else 1.25, has_touch=mobile, is_mobile=mobile, color_scheme="dark" if dark else "light")
         if not real: s.c.add_init_script("addEventListener('DOMContentLoaded',()=>{for(const e of document.querySelectorAll('#vSong .ch'))e.open=true;for(const e of document.querySelectorAll('#guide .ch')){e.removeAttribute('name');e.open=true}})")   # all chapters are open, so that a test finds each control at once
+        s.few = few
+        if not few: s.c.add_init_script(ALL)
         if init: s.c.add_init_script(init)
         font = os.environ.get('FONT', '')                                          # a copy of the font Archivo, if there is one on this computer
         if os.path.exists(font): css = "@font-face{font-family:Archivo;font-weight:100 900;font-stretch:62% 125%;src:url(https://fonts.gstatic.com/a.woff2) format('woff2')}"; s.c.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/css', body=css)); s.c.route('https://fonts.gstatic.com/**', lambda r: r.fulfill(status=200, content_type='font/woff2', body=open(font, 'rb').read(), headers={'access-control-allow-origin': '*'}))
@@ -21,8 +24,11 @@ class Look:
         s.errs = []; s.f = {}; s.mobile = mobile; s.go()
     def go(s):
         s.p = s.c.new_page(); s.p.on("pageerror", lambda e: s.errs.append("uncaught " + str(e))); s.p.on("console", lambda m: s.errs.append(m.text) if m.type == "error" and "ERR_" not in m.text else None)
-        s.p.goto(URL, wait_until="domcontentloaded"); s.p.wait_for_timeout(700); s.cdp = s.c.new_cdp_session(s.p)
+        s.p.goto(URL, wait_until="domcontentloaded"); s.p.wait_for_timeout(700); s.cdp = s.c.new_cdp_session(s.p); s.all()
+    def all(s): s.few or s.p.evaluate("()=>{if(document.body.classList.contains('few'))document.querySelector('#kinds [data-k=\"1\"]').click()}")
     def reload(s): s.p.reload(); s.p.wait_for_timeout(900)
+    def mode(s, k):                           # 0 = simple, 1 = full, 2 = band: open the menu at the top, choose, and close it again
+        go = lambda q: s.p.locator(q).tap() if s.mobile else s.p.locator(q).click(); go('#kind'); s.wait(200); go(f'#kinds [data-k="{k}"]'); s.wait(150); go('#kind'); s.wait(100)
     def close(s): s.b.close()
     def wait(s, ms): s.p.wait_for_timeout(max(0, ms))
     # ---- fingers

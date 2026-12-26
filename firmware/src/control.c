@@ -29,7 +29,8 @@
 #define FORCE_OFF_MS	30000		/* Function, whatever else happens: always off */
 #define UPDATER_SHOW_MS	500		/* track 1 + track 4: the track lights fill ... */
 #define UPDATER_HOLD_MS	3000		/* ... and the updater starts */
-#define IDLE_OFF_MS	(10 * 60 * 1000)	/* no touch, no sound, no computer */
+#define IDLE_OFF_MS	(10 * 60 * 1000)	/* no music, and nobody touches it: save and turn off */
+#define PLAY_OFF_MS(o)	((o) == 2 ? UINT32_MAX : ((o) == 1 ? 30U : 60U) * 60 * 1000)	/* the same while the music plays: the person chooses */
 #define SETTLE_TICKS	10		/* after a button: 20 ms until the faders count again */
 #define SCAN_LOST_MS	40		/* no readings: the buttons count as released ... */
 #define SCAN_FAIL_MS	1000		/* ... and then restart */
@@ -60,7 +61,8 @@ static uint16_t pos[4], sent[4], mark[4];
 static uint32_t down;			/* the buttons as the synth knows them */
 static uint8_t settle = SETTLE_TICKS;
 static bool fn_wait;			/* Function is still held from the start: not yet for the synth */
-static uint32_t now, last_scan, last_touch;
+static uint32_t now, last_scan;
+static uint32_t last_touch, last_music;	/* a person did something; the music played */
 static uint32_t batt_mv;
 static bool rule;
 
@@ -394,7 +396,7 @@ static bool gestures(uint8_t l[LEDS_COUNT])
 	}
 
 	/* Function alone: off. With any other control it is a shift key, and
-	 * Function and Play for 3 s are the easy mode, see easy_lock() in core.c
+	 * Function and Play for 3 s are the band mode, see easy_lock() in core.c
 	 */
 	if (down & BIT_OF(B_FUNC)) {
 		if (!fn_on) {
@@ -418,7 +420,7 @@ static bool gestures(uint8_t l[LEDS_COUNT])
 		fn_on = false;
 	}
 
-	/* Nobody is here: off, but never while it plays or a computer is there */
+	/* Is a person here? See IDLE_OFF_MS */
 	if (faders_moved()) {
 		last_touch = now;
 	}
@@ -546,6 +548,7 @@ FUNC_NORETURN void control_run(void)
 	fn_wait = board_fn_pressed();
 
 	synth_init(pos, k_cycle_get_32() ^ (uint32_t)raw.battery << 16);
+	rule = synth_rule();
 	safety_wdt_feed();
 
 	err = codec_init();		/* the clock for the sound comes from here */
@@ -565,7 +568,7 @@ FUNC_NORETURN void control_run(void)
 
 	k_timer_init(&tick, NULL, NULL);
 	k_timer_start(&tick, K_MSEC(TICK_MS), K_MSEC(TICK_MS));
-	started = last_scan = last_touch = k_uptime_get_32();
+	started = last_scan = last_touch = last_music = k_uptime_get_32();
 
 	for (;;) {
 		struct cmd c;
@@ -594,7 +597,7 @@ FUNC_NORETURN void control_run(void)
 			(void)gestures(l);
 			leds_set(l);
 			if (v.playing) {
-				last_touch = now;
+				last_music = now;
 			}
 		}
 
@@ -620,10 +623,16 @@ FUNC_NORETURN void control_run(void)
 
 		if (n % 500 == 0) {			/* once each second */
 			bool usb = board_usb_power();
+			struct synth_view v;
 
+			synth_view(&v);
 			usb_watch();
 			empty = !usb && batt_mv < BATT_EMPTY_MV && batt_mv > BATT_REAL_MV ? empty + 1 : 0;
-			if (empty > 20 || (now - last_touch > IDLE_OFF_MS && !usb_configured())) {
+			if (usb_configured()) {
+				last_touch = now;	/* never while a computer is there */
+			}
+			if (empty > 20 || now - last_touch > PLAY_OFF_MS(v.off_after) ||
+			    MIN(now - last_touch, now - last_music) > IDLE_OFF_MS) {
 				power_off();
 			}
 		}

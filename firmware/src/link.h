@@ -21,7 +21,8 @@
  *       66 numbers of 16 bits. See obj_make() in core.c
  *   'A' a song from the page has arrived: its place, or 255 = it plays now; 1 = good, 0 = it
  *       is not a song
- *   'E' the easy mode, after each change: two numbers of 32 bits, 22 and 23 of core_more()
+ *   'E' the band mode, after each change: two numbers of 32 bits, 22 and 23 of core_more().
+ *       Bit 13 of the first one: the simple controls. Bits 14 to 17: the two options
  *   'Z' the Bluetooth headphones, after each change: enum bt_view in bt.h; 1 = it knows a pair of
  *       headphones, + 2 = the Bluetooth chip works, but it does not have its original program;
  *       and their name (20 letters)
@@ -38,7 +39,10 @@
  *       bar on. 1: the music goes on without any sound. 0: all sounds play again, which also happens
  *       after 45 s, or when the page is gone
  *   'b' Bluetooth: 0 = off, 1 = on, 2 = search for other headphones (enum bt_want in bt.h)
- *   'r' 0 or 1: the fader rule            'e' 0 or 1: the easy mode
+ *   'r' 0 or 1: the fader rule            'e' 0 or 1: the band mode
+ *   'a' the mode of this SP-1: 0 = simple, 1 = full, 2 = band
+ *   'x' an option: 1 = the loudest volume, 2 = when it turns off while a song plays; and its
+ *       value, see core_option() in core.c
  *   'B' "oot!": restart in the updater
  */
 
@@ -49,7 +53,7 @@
 #include <stdint.h>
 
 #define SL_NAME		"Stemless"
-#define SL_VERSION	"0.14.0"
+#define SL_VERSION	"0.15.0"
 
 struct link_info {		/* from the control loop */
 	uint16_t pos[4];	/* faders, 0..1023 */

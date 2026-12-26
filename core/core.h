@@ -11,6 +11,7 @@
 #define CORE_MASTER 5                        /* the volume in core_globals */
 void     core_init(float rate);
 int      core_boot(void);                    /* read the permanent memory, once, after core_init */
+void     core_give(void);                    /* the sample songs of a new SP-1, once, after core_boot */
 void     core_off(void);                     /* write the present settings, before the power goes off */
 void     core_work(void);                    /* the slow side: write songs, wipe a page */
 void     core_render(int32_t *out, int n);   /* left and right in turn, 2^31 = full scale */
@@ -30,7 +31,12 @@ int32_t *core_globals(void);                 /* 7 */
 int8_t  *core_hist(void);                    /* 256 */
 int16_t *core_moves(void);                   /* CORE_MOVES numbers: the loops that play now */
 void     core_version(int c, int what);      /* the versions of a sound. what: 0 to 3 = this one, 4 and 5 = the next one and the one before, 6 = one more, 7 = the present one goes away */
-void     core_easy(int on, int parts);       /* the easy mode; parts: -1 = as before */
+void     core_easy(int on, int parts);       /* the band mode; parts: -1 = as before */
+void     core_kind(int k);                   /* the mode: 0 = simple, 1 = full, 2 = band */
+void     core_option(int which, int v);      /* 1 = the loudest volume, 2 = when it turns off, see core.c */
+void     core_volume(int v);                 /* 0 to 16, but not above the loudest volume */
+int      core_off_after(void);               /* with music and without a touch: 0 = 1 hour, 1 = 30 minutes, 2 = never */
+void     core_wish(int n, int kind, int loud, int off);   /* the choice from the firmware file, after core_boot */
 void     core_still(int mask);               /* one bit for each channel that is silent from the next bar on; 0 = all play again */
 int      core_obj_now(const uint16_t *o, int n, int mark); /* this song plays now; mark: undo takes it back. 0 = it is not a song */
 int      core_obj_get(int n, uint16_t *o);    /* n = -1: the present song as a row of numbers. Returns its length */

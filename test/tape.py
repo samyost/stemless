@@ -1,4 +1,4 @@
-"""A long song: parts of 8 bars that follow each other. Its notes, the rhythm that follows the notes, what a person changes, undo, saved songs, the easy mode."""
+"""A long song: parts of 8 bars that follow each other. Its notes, the rhythm that follows the notes, what a person changes, undo, saved songs, the band mode."""
 import sys; sys.path.insert(0,'test'); from h import *
 good=bad=0
 def check(n,ok,*i):
@@ -41,8 +41,8 @@ c=core(T); c.tap(PLAY); c.run(.5); c.btn(T2,1); c.run(.4); c.fad(2,.2); c.btn(T2
 c=core(T); c.tap(PLAY); c.run(.6); c.tap(T3,.05); c.run(.08); c.btn(T3,1); c.run(.3); c.fad(1,.1); c.run(.4); c.fad(1,.8); c.run(.6); c.fad(1,.3); c.run(.5); c.btn(T3,0); c.run(.2); l=c.loops().get((2,1)); check("a take of the chord",l and l!=(128,[(0,4),(64,5)]),l); c.run(17.); check("it goes on in the next part, and the root notes are those of the part",place(c)==(4,1) and c.loops().get((2,1))==l and c.loops()[(2,0)]==(16,[(0,41)]),place(c),c.loops().get((2,1)),c.loops().get((2,0)))
 # save, another song, and back
 c=core(T); c.tap(PLAY); c.run(.5); check("saved",c.L.core_save(1)==1 or True); size=c.L.core_tape_size(1); check("the saved place has the long song",size==len(T),size,len(T)); c.load(*WALK); check("a normal song has no parts",place(c)==(0,0),place(c)); c.tap(PLAY); c.run(.3); c.tap(PLAY) if c.st()[0] else None; c.run(.3); c.tap(FUNC); c.run(.1); c.tap(T2); c.run(.2); check("song 2 is the long song again",place(c)==(4,0),place(c)); c.tap(PLAY); x=bar(c); check("and it plays",sorted(at(x,1))==[0,6],at(x,1)); c.tap(PLAY); c.run(.3); c.btn(FUNC,1); c.run(.4); c.tap(VDN); c.btn(FUNC,0); c.run(.1); check("undo: the normal song",place(c)==(0,0) and int(c.P[0][SOUND])==0,place(c)); c.btn(FUNC,1); c.run(.4); c.tap(VUP); c.btn(FUNC,0); c.run(.1); check("redo: the long one",place(c)==(4,0),place(c))
-# the easy mode comes and goes
-c=core(T); c.tap(PLAY); c.run(1.); c.easy(1); c.tap(PLAY); c.run(20.); check("the easy mode does not know parts",(c.loops()=={}),c.loops()); c.easy(0); check("the long song is back",place(c)[0]==4 and (1,0) in c.loops(),place(c)); c.tap(PLAY); x=bar(c); check("and plays",len(at(x,1))>0)
+# the band mode comes and goes
+c=core(T); c.tap(PLAY); c.run(1.); c.easy(1); c.tap(PLAY); c.run(20.); check("the band mode does not know parts",(c.loops()=={}),c.loops()); c.easy(0); check("the long song is back",place(c)[0]==4 and (1,0) in c.loops(),place(c)); c.tap(PLAY); x=bar(c); check("and plays",len(at(x,1))>0)
 # wrong numbers
 for n,t in (("no id",[1]+T[1:]),("a part that is not there",[ID,1,3]+A),("too long",tape([0],[[4000]+A[1:]])),("too many changes",tape([0],[A[:13]+[255|255<<8,255|255<<8]+A[15:]])),("no parts",[ID,0]),("too many places",[ID,65]+[0]*65+A),("nothing",[])): c=core(t); check("wrong numbers: "+n,c.ok==0 and place(c)==(0,0),c.ok)
 r=np.random.default_rng(1)

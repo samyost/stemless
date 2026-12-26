@@ -55,7 +55,7 @@ with sync_playwright() as pw:
     # the four songs of the page
     v.guide(False); v.tap(FN); v.wait(200); v.down(1); v.wait(1300); v.up(1); v.wait(200); check("a message has the place of the lyrics for a short time", not shown() and v.say() == 'You saved song A2.', v.say()); v.wait(2900); check("and then the lyrics come back", shown()); v.start('Night walk'); check("another song has no lyrics", not shown() and not v.p.locator('#lyr').is_visible())
     v.tap(FN); v.wait(150); v.tap(1); v.wait(3200); check("open the saved song: its lyrics are there", shown() and v.p.locator('#lyr').is_visible() and v.p.locator('#sing p').count() > 9)
-    v.p.locator('#easy').tap(); v.wait(500); check("the easy mode has no lyrics", not shown() and not v.p.locator('#lyr').is_visible()); v.p.locator('#easy').tap(); v.wait(500); check("and they come back after it", shown())
+    v.mode(2); v.wait(500); check("the band mode has no lyrics", not shown() and not v.p.locator('#lyr').is_visible()); v.mode(1); v.wait(500); check("and they come back after it", shown())
     # no search without a permission or a name
     v.new(); v.p.locator('#lyrAuto').tap(); n = len(asked); give(SONG); check("the search is off", len(asked) == n and said() == "the page did not look for the lyrics. push search to do it.", said()); v.shut(); v.new(); v.p.locator('#lyrAuto').tap(); give(WAV); check("a file without names", len(asked) == n and said() == "the file does not say which song this is. write the artist and the title, and push search." and v.p.locator('#lyrT').input_value() == 'lyrics plain', said(), v.p.locator('#lyrT').input_value())
     # lyrics in the sound file. Words with times from LRCLIB are better than words without times from the file

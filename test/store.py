@@ -57,7 +57,7 @@ print("songs from version 0.5:",good,"of",len(Q))
 def core2(chip=None):
     c=Core(walk=chip is None); L=c.L; c.all=c.chip; L.core_io.restype=ct.c_void_p
     for n in ('core_tape','core_tape_data'): getattr(L,n).restype=ct.POINTER(ct.c_uint16)
-    if chip is not None: (c.all[-8192:] if len(chip)==8192 else c.all)[:]=chip; L.core_boot()
+    if chip is not None: (c.all[-8192:] if len(chip)==8192 else c.all)[:]=chip; L.core_boot(); L.core_plain(0)
     return c
 def rand_tape(r,big=False):
     n=int(r.integers(1,20)); parts=[]; k=int(r.integers(1,n+1)); room=2040-2-n
@@ -100,6 +100,6 @@ print(f'{N} saves of long songs with random power cuts: {torn} were cut, songs l
 # the memory of an SP-1 with version 0.10: four songs, also long ones, and the last settings. After a save with this version, the older version still finds its songs
 good=0; Q=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'memory-0.10.json')))
 for q in Q:
-    old=np.frombuffer(zlib.decompress(base64.b64decode(q['chip'])),np.uint32); d=core2(old); ok=[list(x) if x else None for x in songs(d)]==q['songs'] and tapes(d)==q['tapes'] and now(d)==q['now'] and d.P.tolist()==q['p']
+    old=np.frombuffer(zlib.decompress(base64.b64decode(q['chip'])),np.uint32); d=core2(old); ok=[list(x) if x else None for x in songs(d)]==q['songs'] and tapes(d)==q['tapes'] and now(d)==q['now'] and all(d.P[c][i]==q['p'][c][i] or i<5 and d.M[4*c+(0,0,1,2,3)[i]]>0 for c in range(4) for i in range(12))   # a loop moves its settings
     rand(d); play(d,None); d.L.core_save(2); w=songs(d); d.run(3.3); e=core2(d.all.copy()); ok&=songs(e)==w; f=core2(d.all[-8192:].copy()); ok&=[list(x) if x else None for x in songs(f)]==q['songs'] and tapes(f)==q['tapes']; good+=ok
 print('songs from version 0.10:',good,'of',len(Q))
