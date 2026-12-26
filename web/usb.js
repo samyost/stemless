@@ -340,7 +340,7 @@ async function bytes() {                     /* inside the page, or a file besid
 }
 async function official() {
   const b = await bytes(), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('');
-  if (h !== FW.sha) throw new Stop('the firmware file did not arrive correctly. load this page again.', 1); return look(b);
+  if (h !== FW.sha) throw new Stop('the firmware file does not fit this page. load this page again.', 1); return look(b);
 }
 const file = async () => other || wished(await official());
 $('uFlash').onclick = async () => {

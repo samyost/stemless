@@ -430,7 +430,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <li><h3>it turns off by itself</h3><p>an SP-1 does this when nobody touches it for 10 minutes. while a song plays, it waits for 1 hour. you can change this in the menu of the modes.</p></li>
     </ul>
   </details>
-  <p class="fine_">this is test version 21 of stemless, a private project. teenage engineering did not make it. some goofball did. the <a href="https://github.com/samyost/stemless" style="color:inherit">source code</a> is open, and it uses <a href="https://github.com/samyost/stemless/blob/main/NOTICE.md" style="color:inherit">the work of others</a>.</p>
+  <p class="fine_">this is test version 22 of stemless, a private project. teenage engineering did not make it. some goofball did. the <a href="https://github.com/samyost/stemless" style="color:inherit">source code</a> is open, and it uses <a href="https://github.com/samyost/stemless/blob/main/NOTICE.md" style="color:inherit">the work of others</a>.</p>
 </aside>
 </div>
 
@@ -455,11 +455,11 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
   <button type="button" class="act" id="dotUndo" hidden>put it back</button>
 </div>
 
-<script src="core-wasm.js"></script>
-<script src="engine.js"></script>
-<script src="sounds.js"></script>
-<script src="samples.js"></script>
-<script src="lyrics.js"></script>
+<script src="files/core-wasm-6cb966f3.js"></script>
+<script src="files/engine-1ca6c685.js"></script>
+<script src="files/sounds-dd04a543.js"></script>
+<script src="files/samples-9e3d0172.js"></script>
+<script src="files/lyrics-7be40d36.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id), body = document.body, dev = $('dev');
@@ -565,7 +565,7 @@ let ctx, node, send, queue = [], page, frames = [], last, sketch, tapeNo = 0, ro
 const tell = e => { if (!live) send ? send(e) : (queue.push(e), sound()); };
 const take = (d, t) => { const s = last = d.s; s.next = d.n; if (d.o) { const v = fromRow(d.o); if (v) for (const k of DATA) patch[k] = v[k]; if (d.row !== rowNo) { rowNo = d.row; tapeNo++; } } s.tape = tapeNo; if (d.m !== undefined && !(s[165] & 15)) patch.m = d.m;   /* the band mode has no loops of the song */
   frames.push({ s, t }); if (frames.length > 90) frames.splice(0, 60); };
-async function worklet(a) { try { await a.audioWorklet.addModule('engine.js'); } catch (e) { const src = $('engine')?.textContent || await (await fetch('engine.js')).text(); await a.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); } }
+async function worklet(a) { const u = URL.createObjectURL(new Blob([ENGINE()], { type: 'text/javascript' })); try { await a.audioWorklet.addModule(u); } catch (e) { await a.audioWorklet.addModule('files/engine-1ca6c685.js'); } URL.revokeObjectURL(u); }   /* ENGINE() is the text of engine.js, as this page has it */
 async function sound() {
   if (live) return;
   if (ctx) { if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); return; }
@@ -1093,7 +1093,7 @@ function loop(now) {
     if (send && !live && tick - kindT > 500) opt.kind = kindOf(last);   /* Function and Play for 3 s change the mode too */
     if (!live && opt.kind < 2) opt.was = opt.kind;   /* after the band */
     if ((send || live) && !easy) { patch.p = [...last.subarray(24, 72)]; patch.g = [...last.subarray(72, 79)]; patch.r = [...last.subarray(150, 154)]; patch.s = [...last.subarray(154, 158)]; } else if (!live) patch.g[5] = Math.min(patch.g[5], TOP[loudOf(last)]);
-    news(last); lookTips(); if (last[13] !== voices.n) { voices.n = last[13]; voices(); } if (!!last[0] !== playsNow) { playsNow = !!last[0]; $('recNew').setAttribute('aria-pressed', playsNow); if (playsNow) quietOld(); }
+    news(last); lookTips(); if (last[13] !== voices.n) { voices.n = last[13]; voices(); } if (!!last[0] !== playsNow) { playsNow = !!last[0]; if (playsNow) quietOld(); } const its = playsNow && !!cur && itemOf(nowK) === cur; if (its !== itsNow) $('recNew').setAttribute('aria-pressed', itsNow = its);
     if (!last[0] && last[3] < 0 && !live) { const k = easy ? [last[165] >> 8, last[166] & 65535, phys.map(v => Math.round(v * 12)), opt.keep].join() : patch.p.filter((v, i) => [CH, RHY, MOD, DIR, SHP, RT].includes(i % 12)).concat(patch.r, last[164]).join(); if (k !== lastPatch) { lastPatch = k; preview(); } }
     paint(last, heard || last);
   }
@@ -1129,7 +1129,7 @@ const hum = { on: '', c: -1, id: 0, got: false, sent: null };   /* on: 'pick' = 
 const LONGEST = 8, LEAK = .0025;             /* bars; if the music is louder than this in the microphone, it gets silent */
 function humFace() { cls(body, 'hum', !!hum.on); const e = $('hum'); e.innerHTML = hum.on ? NOMIC : MIC; e.setAttribute('aria-label', hum.on ? 'Stop without a recording' : 'Record one sound with the microphone'); }
 humFace();
-const needEar = async () => { if (!window.Ear) await new Promise((ok, no) => { const s = $('ear'), e = document.createElement('script'); if (s) { e.textContent = s.textContent; document.head.append(e); return ok(); } e.src = 'ear.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); }); };
+const needEar = async () => { if (!window.Ear) await new Promise((ok, no) => { const s = $('ear'), e = document.createElement('script'); if (s) { e.textContent = s.textContent; document.head.append(e); return ok(); } e.src = 'files/ear-2d65a9f5.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); }); };
 const session = type => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} };   /* an iPhone needs this for the microphone */
 function humOff() {                          /* the end, or the person does not want it any more */
   const h = hum; if (!h.on) return; h.id++; if (h.hushed) { h.hushed = false; live ? live.hush?.(0) : send?.(['hush', 0, 0]); } h.from?.getTracks().forEach(t => t.stop()); for (const e of h.graph || []) try { e.disconnect(); } catch (x) {} if (h.own) h.own.close().catch(() => {}); if (h.from) session('playback');
@@ -1336,7 +1336,7 @@ const tryOf = q => { const v = { ...copyOf(q), f: [0, 1, 2, 3].map(c => q.p[c * 
 let tries = (window.SAMPLES || []).map(tryOf);
 const isTry = it => (window.SAMPLES || []).some(q => q.id === it.id), sortTries = () => { tries = (window.SAMPLES || []).map(q => items.some(i => i.id === q.id) ? null : tries.find(i => i.id === q.id) || tryOf(q)).filter(Boolean); };
 /* ---------- the songs from recordings. Each one is an item with its notes, its lyrics, its sections and its versions. The browser keeps them all, but not the recordings. listen.js does the work, and the page loads it only for this ---------- */
-let items = [], cur = null, shelf = 'new', job = null, busyRec = false, playsNow = false, kept = true, gone = null;   /* cur: the item on the screen for songs; view: what this screen shows; job: the recording that the page listens to now; kept: the browser keeps the items; gone: the item that the person has just removed */
+let items = [], cur = null, shelf = 'new', job = null, busyRec = false, playsNow = false, itsNow = false, kept = true, gone = null;   /* cur: the item on the screen for songs; view: what this screen shows; job: the recording that the page listens to now; kept: the browser keeps the items; gone: the item that the person has just removed */
 const TABS = 8, MOST = 200, talk = t => put($('recSaid'), t), sleepy = () => new Promise(r => setTimeout(r)), itemOf = k => k ? items.find(i => i.k.includes(k)) || tries.find(i => i.k.includes(k)) : undefined;
 const KEEP = (() => {                        /* two lists: the small things of all songs, and the notes of each song */
   let db; const open = () => db = db || new Promise((ok, no) => { const r = indexedDB.open('stemless', 1); r.onupgradeneeded = () => { for (const n of ['songs', 'notes']) r.result.createObjectStore(n, { keyPath: 'id' }); }; r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error); });
@@ -1442,8 +1442,8 @@ addEventListener('keydown', e => { if (!dots || e.metaKey || e.ctrlKey || e.altK
 $('songs').addEventListener('scroll', () => { if (dots && dots.from !== 'tab') dotsOff(); }); addEventListener('resize', () => dots && dotsShown());
 async function showItem(it) { await bigOf(it); cur = it; shelf = 'song'; panel('songs'); }
 async function openItem(it, first) {         /* first: the song comes to the first tab, because the person took it from the history */
-  if (!await bigOf(it)) return note('The browser does not have', 'this song', 'It has lost the notes of it.', 'Make the song from its recording again.'); quietOld(); const own = !live && !easyOn() && !itemOf(nowK); if (own && !send) await sound(); cur = it; if (tries.includes(it)) ours(it); else if (first) { it.used = Date.now(); items = [it, ...items.filter(i => i !== it)]; remember(it); }
-  if (it.big.found && !texts.some(t => t.k === hash(it.big.now.l))) { await needRec().then(() => attach(it)).catch(() => {}); } const t = newSong(dress(it), it.name); if (wide.matches) { shelf = 'song'; body.classList.add('songs'); } if (own && !t && send) note('This is', it.name.length > 22 ? 'your song' : it.name, 'To go back to the song before it,', 'hold {hfn} and push {-}.'); screen(); tabs();
+  if (!await bigOf(it)) { note('The browser does not have', 'this song', 'It has lost the notes of it.', 'Make the song from its recording again.'); return false; } quietOld(); const own = !live && !easyOn() && !itemOf(nowK); if (own && !send) await sound(); cur = it; if (tries.includes(it)) ours(it); else if (first) { it.used = Date.now(); items = [it, ...items.filter(i => i !== it)]; remember(it); }
+  if (it.big.found && !texts.some(t => t.k === hash(it.big.now.l))) { await needRec().then(() => attach(it)).catch(() => {}); } const t = newSong(dress(it), it.name); if (wide.matches) { shelf = 'song'; body.classList.add('songs'); } if (own && !t && send) note('This is', it.name.length > 22 ? 'your song' : it.name, 'To go back to the song before it,', 'hold {hfn} and push {-}.'); screen(); tabs(); return true;
 }
 /* ---------- the history: all songs ---------- */
 const CROSS = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>';
@@ -1507,7 +1507,7 @@ let nowT = ''; function changes() {          /* a tab keeps what the person chan
   const it = itemOf(nowK); if (it && !it.big && !it.asked) { it.asked = true; bigOf(it); } if (!it?.big?.now || tries.includes(it) || easyOn() || (live ? !certain() || nowK !== hash(it.big.now.l) : !send || it.big.now.l !== patch.l)) return; const v = { p: [...patch.p], g: [...patch.g], r: [...patch.r], s: patch.s && [...patch.s], m: patch.m, l: patch.l, ...ownOf(patch), f: [...phys] }, t = it.id + JSON.stringify([signs(v), v.f]); if (t === nowT) return; const first = !nowT.startsWith(it.id); nowT = t; if (first) return; const w = carry(it.big.now, v); w.f = live ? [0, 1, 2, 3].map(c => v.p[c * 12 + VOL] / 1000) : v.f; remember(it, true); if (cur === it && shelf === 'song') about(); if (dots?.it === it) dotsShown();
 }
 /* ---------- the page listens to a recording ---------- */
-const needRec = async () => { if (!window.Rec) await new Promise((ok, no) => { const s = $('listen'); if (s) { const e = document.createElement('script'); e.textContent = s.textContent; document.head.append(e); return ok(); } const e = document.createElement('script'); e.src = 'listen.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); }); };
+const needRec = async () => { if (!window.Rec) await new Promise((ok, no) => { const s = $('listen'); if (s) { const e = document.createElement('script'); e.textContent = s.textContent; document.head.append(e); return ok(); } const e = document.createElement('script'); e.src = 'files/listen-68a466d0.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); }); };
 /* The file must come into the page at once. A recorder app on a phone gives a file that the browser can read only for a short time, or not at all */
 async function bytesOf(file) { for (let k = 0; ; k++) try { return await file.arrayBuffer(); } catch (e) { if (k > 3) throw new Error('unread'); await new Promise(r => setTimeout(r, 250 * (k + 1))); } }
 async function listen(file, early = bytesOf(file)) {
@@ -1521,7 +1521,7 @@ async function listen(file, early = bytesOf(file)) {
     const it = { id: same?.id || newId(), name: tag.guess ? file.name.replace(/\.[^.]*$/, '') : Lyrics.short(tag.title) || tag.title, artist: tag.artist, file: file.name, seconds: a.duration, full: (R.to - R.from) * 240 / R.bpm, made: Date.now(), used: Date.now(), k: same ? same.k : [], ends: same ? same.ends : {}, cut: false, want: 110, parts: q.parts, bpm: q.g[0], q: names, old: { m, file, j: 0, lag: .06 } };
     it.big = { R, full: asSong(q), found: null }; it.big.now = version(it); R.x = null; Rec.notes && (R.notes = Rec.notes(R)); R.B = R.F.X = R.D.X = null; arrange(it); const was = last?.[0] && shelf !== 'new'; addItem(it); cur = it; const t = was ? 'push its tab to hear it.' : newSong(it.big.now, it.name);
     it.said = `your song is ready. ${!sing_ ? 'there is no clear melody in this recording. ' : R.sure < .6 ? 'its melody is not clear, so some notes can be wrong. ' : ''}${t || 'play both to compare them.'}`; talk(''); if (shelf === 'new') shelf = 'song'; await lyrics(it, ask); if (opt.cut && !was) { it.cut = true; await apply(it); } else remember(it, true);
-  } catch (e) { talk(({ open: `this browser cannot open ${file.name}. choose an mp3 or a wav file.`, short: 'this recording is too short. it must have 8 seconds or more.', long: 'this recording is too long. it can have 12 minutes at most.', silent: 'this recording is silent.', unread: 'the browser cannot read this file. push record now, or save the recording in its app first.', load: 'you are offline. go online, and try again.' })[e.message] || `the page cannot use this recording. the browser says \u201c${e.message}\u201d.`); }
+  } catch (e) { talk(({ open: `this browser cannot open ${file.name}. choose an mp3 or a wav file.`, short: 'this recording is too short. it must have 8 seconds or more.', long: 'this recording is too long. it can have 12 minutes at most.', silent: 'this recording is silent.', unread: 'the browser cannot read this file. push record now, or save the recording in its app first.', load: 'the page cannot load one of its parts. go online, or load this page again, and then try again.' })[e.message] || `the page cannot use this recording. the browser says \u201c${e.message}\u201d.`); }
   job = null; $('recBar').hidden = true; $('recGo').disabled = $('recMic').disabled = false; busyRec = false; screen(); tabs();
 }
 function fromFile(v, name, end) { const k = hash(v.l), was = itemOf(k), it = was || { id: newId(), name, artist: '', file: '', seconds: 0, made: Date.now(), used: Date.now(), k: [k], ends: { [k]: end }, cut: false, want: 110, parts: asNumbers(v.l)[1], bpm: v.g[0] }; if (was) return; it.seconds = it.len = end ? end / 16 * 240 / it.bpm : it.parts * 8 * 240 / it.bpm; it.big = { R: null, full: v, now: structuredClone(v) }; addItem(it); cur = it; remember(it, true); }   /* a song from a file has only its notes */
@@ -1584,7 +1584,10 @@ $('recOld').onclick = () => {
   const it = cur, o = it?.old; if (!o) return; if (!o.m.paused) return quietOld(); if (last?.[0] && !live) { press(PLAY); lift(PLAY); } const { R, map } = it.big; let x = itemOf(nowK) === it && last ? (last[145] >> 16 & 255) * 128 : 0; if (map) { o.j = Math.max(0, map.findIndex(p => x < p.at + p.z - p.a)); const p = map[o.j]; x = x > p.at ? x - p.at + p.a : p.a - p.pick; }
   o.m.volume = 1; o.m.currentTime = Math.max(0, Rec.when(R, x)); o.m.play().then(() => $('recOld').setAttribute('aria-pressed', 'true')).catch(() => put($('songSaid'), 'this browser cannot play the recording.'));
 };
-$('recNew').onclick = async () => { const it = cur; quietOld(); if (it && itemOf(nowK) !== it) await openItem(it); press(PLAY); lift(PLAY); };
+$('recNew').onclick = async () => {         /* this song plays, or it stops. Another song that plays now goes away */
+  const it = cur; quietOld(); if (!it || itemOf(nowK) === it) { press(PLAY); return lift(PLAY); }
+  if (await openItem(it) && !(last?.[0] && !live)) { press(PLAY); lift(PLAY); }
+};
 $('recUse').onclick = async () => {          /* the person's chords correct what the page heard */
   const it = cur, R = it?.big.R, tell_ = t => put($('songSaid'), it.said = t), l = R && !R.lite ? Rec.chordList($('recChords').value) : []; if (!l.length) return put($('songSaid'), 'there are no chords in this text. write them like this, Am F C G.');
   if (!it.big.first) { it.big.first = { full: it.big.full, notes: R.notes || Rec.notes(R) }; it.heard = { near: R.near, like: R.like, ch: R.ch, chords: R.chords }; } const up = Rec.fit(R, l), q = Rec.song(R); R.parts = q.parts; it.big.full = asSong(q); await apply(it); $('recChords').value = Rec.chordText(R); tell_(up ? `the song has your chords now. the page moved them ${up > 6 ? 'down' : 'up'} by ${up === 1 || up === 11 ? 'one semitone' : Math.min(up, 12 - up) + ' semitones'}, to the key of the recording.` : 'the song has your chords now.');
@@ -1646,6 +1649,6 @@ const hot = window.claude?.hot; hot?.snapshot?.(() => ({ ...patch, f: phys, o: o
 if (hot?.ready) hot.ready(begin); else begin(hot?.data);
 }
 </script>
-<script src="usb.js"></script>
+<script src="files/usb-1dae4627.js"></script>
 </body>
 </html>

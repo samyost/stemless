@@ -12,7 +12,7 @@ One C file is the synth. The browser runs it as WebAssembly, and the SP-1 runs t
 | `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/bt.c` is the Bluetooth part, and `src/link.h` describes the USB protocol. |
 | `listen/` | The part of the page that listens to a recording: the note network of Basic Pitch in C, small networks for the drums, the bass, the chords, the singer and the melody, and the programs that trained them. |
 | `web/` | The page. `ear.js` listens to the microphone for one sound. `sounds.js` has more sounds and drum kits. `lyrics.js` finds the lyrics and the time of each word. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
-| `docs/` | The finished website. `site.sh` makes it, and also `stemless-sp1.html`, which is the same page in one file. |
+| `docs/` | The finished website. `site.sh` makes it, and also `stemless-sp1.html`, which is the same page in one file. The parts of the page are in `docs/files/`, and the number in each name comes from its content. The parts of older versions stay there for some weeks, because a page that is open can still ask for them. For the same reason, `docs/` has the `.js` files of version 21. |
 | `test/` | The tests of the core, of the page, and of the firmware on a simulated SP-1. They are in [their own README](test/README.md). |
 
 ## Build it

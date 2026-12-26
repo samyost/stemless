@@ -1,3 +1,4 @@
+/* Only for pages of the versions 18 to 21 that somebody still has open. They ask for this file at the first sound. Newer pages have files/engine-....js, and this file can go away in spring 2027. */
 /* Shared by the page and the audio thread: starts the synth core (WebAssembly, made from core.c) and passes controls to it.
    A song is a row of numbers here, see obj_make() in core.c. The page makes it with Song.make() and reads it with Song.read(). */
 const Song = {                               /* p, g, s, r: the settings; m: the loops; l: the row of parts; x: the own sounds, for each channel [kind, the sound that it replaces, its numbers] or null; w: two own waves, each with 24 overtones, or null; v: the versions of the sounds that do not play now, as in core.c, and u: which ones play; end: the last step; name; more: pieces that only a page knows */
@@ -63,13 +64,15 @@ function wrapCore(x, rate) {
       if (e[0] === 'b') x.core_button(e[1], e[2]);
       else if (e[0] === 'f') x.core_fader(e[1], e[2]);
       else if (e[0] === 'catch') x.core_catch(e[1]);
-      else if (e[0] === 'load') { const d = e[1]; F.set(d.f); x.core_volume(d.v); O.set(d.o); x.core_obj_now(at, d.o.length, e[2] ? 1 : 0); data = -1; }   /* a full song: its numbers, the faders and the volume */
+      else if (e[0] === 'load') { const d = e[1]; F.set(d.f); x.core_volume ? x.core_volume(d.v) : G[5] = d.v; O.set(d.o); x.core_obj_now(at, d.o.length, e[2] ? 1 : 0); data = -1; }   /* a full song: its numbers, the faders and the volume */
       else if (e[0] === 'add') { O.set(e[1]); x.core_obj_now(at, e[1].length, 1); data = -1; }   /* only another sound, and the music goes on */
       else if (e[0] === 'songs') { const b = bank(); e[1].forEach((o, k) => { if (o ? shelf[k] && same(o, shelf[k]) : !shelf[k]) return; shelf[k] = o; if (k >> 2 === b >> 2) lay(k); }); used(); saves = more()[5]; }
       else if (e[0] === 'ver') x.core_version(e[1], e[2]);
       else if (e[0] === 'late') x.core_late(e[1]);
       else if (e[0] === 'menu') x.core_menu();
       else if (e[0] === 'band') { const on = more()[22] & 15 ? 1 : 0; x.core_easy_keep(); K.set(e[1]); K[0] = K[0] & ~1 | on; x.core_easy_back(K.byteOffset); }   /* what the person has tapped in the band, from the last visit. The mode stays */
+      else if (e[0] === 'plain') x.core_plain?.(e[1]);
+      else if (e[0] === 'easy') { if (e[2]) { K.set(e[2]); K[0] = K[0] & ~1 | e[1]; x.core_easy_back(K.byteOffset); } else x.core_easy(e[1], -1); }
       else if (e[0] === 'kind') x.core_kind(e[1]);          /* the mode: 0 = simple, 1 = full, 2 = band */
       else if (e[0] === 'option') x.core_option(e[1], e[2]);   /* 1 = the loudest volume, 2 = when it turns off */
     }
@@ -100,7 +103,7 @@ class Hush {
 if (typeof AudioWorkletProcessor === 'function') registerProcessor('stemless', class extends AudioWorkletProcessor {
   constructor(o) {
     super(); const p = o.processorOptions; this.c = makeCore(p.wasm, sampleRate); this.k = 0; this.h = new Hush();
-    this.told = false; this.port.onmessage = e => { if (e.data[0] === 'kind') this.told = true; e.data[0] === 'hush' ? this.h.ask(e.data[1], currentTime, e.data[2], this.c) : this.c.on(e.data); };   /* told: the synth has the song and the mode of the page. Before that, the page does not want to see it */
+    this.told = false; this.port.onmessage = e => { if (e.data[0] === 'catch' || e.data[0] === 'kind') this.told = true; e.data[0] === 'hush' ? this.h.ask(e.data[1], currentTime, e.data[2], this.c) : this.c.on(e.data); };   /* told: the synth has the song and the mode of the page. Before that, the page does not want to see it */
   }
   process(_, [out]) {
     const n = out[0].length; this.c.render(n); const w = this.h.run(this.c, n, currentTime, sampleRate); out[0].set(this.c.L.subarray(0, n)); if (out[1]) out[1].set(this.c.R.subarray(0, n)); if (w) this.port.postMessage(w);

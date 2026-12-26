@@ -27,6 +27,7 @@
 | Its sound against the core in the browser, sample by sample | `python3 device/sim/third.py`, `easysound.py` | the same |
 | The firmware loader of the website, byte by byte against `flash_firmware.py` | `python3 site/flash_test.py` (add `one` for the one-file page, or `android` for a phone) | Playwright, copies of two other projects (see `site/boot.py`) |
 | The website with the simulated SP-1 | `python3 site/live_test.py` (add `one`, or `android` for WebUSB, or `old` with an older firmware file in `OLD_FIRMWARE`, and `OLD_VERSION=0.6` for version 0.6) | Playwright, Renode |
+| The site gets a new version while the page is open; and a new song while another one plays | `python3 site/update_test.py` | Playwright |
 | The website with a new SP-1: the simple mode, and the menu of the modes | `python3 site/live_few.py` | the same |
 | The same with the microphone of the page, and with simulated Bluetooth headphones | `python3 site/live_voice.py`, `python3 site/live_blue.py` | the same, and the recordings of `mouth.py` |
 

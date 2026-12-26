@@ -97,22 +97,27 @@ class Hush {
     for (let i = 0; i < n; i++) { this.g = to > this.g ? Math.min(1, this.g + d) : Math.max(0, this.g - d); c.L[i] *= this.g; c.R[i] *= this.g; } return news;
   }
 }
-if (typeof AudioWorkletProcessor === 'function') registerProcessor('stemless', class extends AudioWorkletProcessor {
-  constructor(o) {
-    super(); const p = o.processorOptions; this.c = makeCore(p.wasm, sampleRate); this.k = 0; this.h = new Hush();
-    this.told = false; this.port.onmessage = e => { if (e.data[0] === 'kind') this.told = true; e.data[0] === 'hush' ? this.h.ask(e.data[1], currentTime, e.data[2], this.c) : this.c.on(e.data); };   /* told: the synth has the song and the mode of the page. Before that, the page does not want to see it */
-  }
-  process(_, [out]) {
-    const n = out[0].length; this.c.render(n); const w = this.h.run(this.c, n, currentTime, sampleRate); out[0].set(this.c.L.subarray(0, n)); if (out[1]) out[1].set(this.c.R.subarray(0, n)); if (w) this.port.postMessage(w);
-    if (this.told && (this.k = (this.k + 1) % 6) === 0) { const d = this.c.post(); d.t = currentTime; this.port.postMessage(d, [d.s.buffer]); }
-    return true;
-  }
-});
-/* the microphone, as it is, with the time of each piece */
-if (typeof AudioWorkletProcessor === 'function') registerProcessor('stemless-ear', class extends AudioWorkletProcessor {
-  constructor() { super(); this.b = new Float32Array(1024); this.n = 0; this.t = 0; }
-  process([i]) {
-    const x = i[0]; if (!x) return true; if (!this.n) this.t = currentTime; this.b.set(x, this.n); this.n += x.length;
-    if (this.n >= this.b.length) { this.port.postMessage([this.t, this.b], [this.b.buffer]); this.b = new Float32Array(1024); this.n = 0; } return true;
-  }
-});
+function processors() {                       /* only for the audio thread */
+  registerProcessor('stemless', class extends AudioWorkletProcessor {
+    constructor(o) {
+      super(); const p = o.processorOptions; this.c = makeCore(p.wasm, sampleRate); this.k = 0; this.h = new Hush();
+      this.told = false; this.port.onmessage = e => { if (e.data[0] === 'kind') this.told = true; e.data[0] === 'hush' ? this.h.ask(e.data[1], currentTime, e.data[2], this.c) : this.c.on(e.data); };   /* told: the synth has the song and the mode of the page. Before that, the page does not want to see it */
+    }
+    process(_, [out]) {
+      const n = out[0].length; this.c.render(n); const w = this.h.run(this.c, n, currentTime, sampleRate); out[0].set(this.c.L.subarray(0, n)); if (out[1]) out[1].set(this.c.R.subarray(0, n)); if (w) this.port.postMessage(w);
+      if (this.told && (this.k = (this.k + 1) % 6) === 0) { const d = this.c.post(); d.t = currentTime; this.port.postMessage(d, [d.s.buffer]); }
+      return true;
+    }
+  });
+  /* the microphone, as it is, with the time of each piece */
+  registerProcessor('stemless-ear', class extends AudioWorkletProcessor {
+    constructor() { super(); this.b = new Float32Array(1024); this.n = 0; this.t = 0; }
+    process([i]) {
+      const x = i[0]; if (!x) return true; if (!this.n) this.t = currentTime; this.b.set(x, this.n); this.n += x.length;
+      if (this.n >= this.b.length) { this.port.postMessage([this.t, this.b], [this.b.buffer]); this.b = new Float32Array(1024); this.n = 0; } return true;
+    }
+  });
+}
+if (typeof AudioWorkletProcessor === 'function') processors();
+/* The program for the audio thread, as text. The page makes it from what it has already, and does not ask the server for it a second time: the site can change while the page is open, and then a newer file came, which did not understand the page. The synth then played its first song, and not the song of the page */
+const ENGINE = () => `${wrapCore}\nconst makeCore = ${makeCore};\n${Hush}\n(${processors})();`;
