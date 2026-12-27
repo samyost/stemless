@@ -29,6 +29,8 @@ int store_answer(void);
 int store_get(int place);
 /* See core_place_info(). 1 = filled, 0 = empty, below 0 = try again later. */
 int store_info(int place, uint8_t *info, int16_t *settings);
+/* The file with the recordings of this saved song, 0 = it has none: see core_place_real(). False = the memory is busy for too long */
+bool store_real(int place, uint32_t *id);
 /* One bit for each place that has changed since the last call. */
 uint32_t store_changed(void);
 

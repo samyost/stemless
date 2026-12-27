@@ -1,12 +1,12 @@
 /* Shared by the page and the audio thread: starts the synth core (WebAssembly, made from core.c) and passes controls to it.
    A song is a row of numbers here, see obj_make() in core.c. The page makes it with Song.make() and reads it with Song.read(). */
-const Song = {                               /* p, g, s, r: the settings; m: the loops; l: the row of parts; x: the own sounds, for each channel [kind, the sound that it replaces, its numbers] or null; w: two own waves, each with 24 overtones, or null; v: the versions of the sounds that do not play now, as in core.c, and u: which ones play; end: the last step; name; more: pieces that only a page knows */
+const Song = {                               /* p, g, s, r: the settings; m: the loops; l: the row of parts; x: the own sounds, for each channel [kind, the sound that it replaces, its numbers] or null; w: two own waves, each with 24 overtones, or null; v: the versions of the sounds that do not play now, as in core.c, and u: which ones play; real: the number of the file with its recordings, 0 = none; end: the last step; name; more: pieces that only a page knows */
   parts(v) {
     const o = [], put = (k, d) => o.push(k, d.length, ...d.map(n => n & 65535));
     (v.x || []).forEach((a, c) => { if (a && a.length > 2) put(4, [c | a[0] << 8, ...a.slice(1)]); }); if (v.end) put(5, [v.end]);
     if (v.name) { let b = [], t = [...v.name]; do { b = [...new TextEncoder().encode(t.join(''))]; t.pop(); } while (b.length > 40); if (b.length % 2) b.push(0); put(6, b.flatMap((n, i) => i % 2 ? [] : [n | b[i + 1] << 8])); }
     (v.w || []).forEach((h, i) => { if (h && h.some(Boolean)) put(7, [i, ...Array.from({ length: 12 }, (_, k) => (h[2 * k] || 0) | (h[2 * k + 1] || 0) << 8)]); });
-    for (const a of v.v || []) put(9, a); if (v.u && v.u.some(Boolean)) put(10, v.u);
+    for (const a of v.v || []) put(9, a); if (v.u && v.u.some(Boolean)) put(10, v.u); if (v.real) put(11, [v.real, v.real >>> 16]);
     for (const [k, d] of v.more || []) put(k, d); return o;
   },
   make(v) {
@@ -15,13 +15,13 @@ const Song = {                               /* p, g, s, r: the settings; m: the
     const e = Song.parts(v); return o.length + e.length > 4080 ? [...o, ...Song.parts({ ...v, more: null })] : [...o, ...e];
   },
   read(a) {
-    const v = { p: null, g: null, s: [1, 2, 3, 4], r: [0, 0, 0, 0], m: null, l: null, x: [null, null, null, null], w: [null, null], end: 0, name: '', v: [], u: null, more: [] }, i16 = n => n << 16 >> 16;
+    const v = { p: null, g: null, s: [1, 2, 3, 4], r: [0, 0, 0, 0], m: null, l: null, x: [null, null, null, null], w: [null, null], end: 0, name: '', v: [], u: null, real: 0, more: [] }, i16 = n => n << 16 >> 16;
     for (let i = 0; i + 2 <= a.length && a[i]; i += 2 + a[i + 1]) {
       const k = a[i], d = [...a.slice(i + 2, i + 2 + a[i + 1])]; if (d.length < a[i + 1]) return null;
       if (k === 1 && d.length > 54) { v.p = d.slice(0, 48).map(i16); v.g = d.slice(48, 55).map(i16); if (d.length > 64) { v.s = d.slice(57, 61); v.r = d.slice(61, 65); } }
       else if (k === 2) v.m = d; else if (k === 3) v.l = d; else if (k === 4 && d.length > 2 && (d[0] & 255) < 4) v.x[d[0] & 255] = [d[0] >> 8, ...d.slice(1).map(i16)]; else if (k === 5) v.end = d[0] || 0;
       else if (k === 6) { const b = d.flatMap(n => [n & 255, n >> 8]); while (b.length && !b.at(-1)) b.pop(); v.name = new TextDecoder().decode(new Uint8Array(b)); }
-      else if (k === 7 && d[0] < 2) v.w[d[0]] = d.slice(1, 13).flatMap(n => [n & 255, n >> 8]); else if (k === 9 && d.length > 16) v.v.push(d); else if (k === 10 && d.length > 2) v.u = d.slice(0, 3); else if (k > 31) v.more.push([k, d]);
+      else if (k === 7 && d[0] < 2) v.w[d[0]] = d.slice(1, 13).flatMap(n => [n & 255, n >> 8]); else if (k === 9 && d.length > 16) v.v.push(d); else if (k === 10 && d.length > 2) v.u = d.slice(0, 3); else if (k === 11 && d.length > 1) v.real = (d[0] | d[1] << 16) >>> 0; else if (k > 31) v.more.push([k, d]);
     }
     return v.p ? v : null;
   }
@@ -30,7 +30,7 @@ function wrapCore(x, rate) {
   const m = x.memory.buffer;
   x.core_init(rate);
   const P = new Int32Array(m, x.core_params(), 48), G = new Int32Array(m, x.core_globals(), 7), F = new Float32Array(m, x.core_faders(), 4), H = new Int32Array(m, x.core_hist(), 64), M = new Int16Array(m, x.core_moves(), 264), at = x.core_obj(), O = new Uint16Array(m, at, 4080), K = new Int16Array(m, x.core_easy_keep(), 64);
-  const get = n => [...O.subarray(0, x.core_obj_get(n, at))], more = () => new Int32Array(m, x.core_more(), 29), same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const get = n => [...O.subarray(0, x.core_obj_get(n, at))], more = () => new Int32Array(m, x.core_more(), 30), same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
   const u = v => v & 65535, loops = a => { const n = 20 + a[16] + a[17] + a[18] + a[19]; return a.slice(0, 16).some(Boolean) ? [...a.slice(0, n)].map(u) : null; };   /* 16 lengths, 4 counts, the changes */
   const all = new Uint8Array(m), copy = new Uint8Array(m.byteLength), Hb = new Int8Array(m, x.core_hist(), 256);
   /* the 16 songs: what the page gave, and the same as the synth gives it back. The synth has only the four of the present bank */
@@ -44,14 +44,21 @@ function wrapCore(x, rate) {
     for (let k = 0; k < 16; k++) if (!(has >> k & 1)) { if (shelf[k]) q[k] = shelf[k] = seen[k] = null; } else if (k >> 2 === b >> 2) { const o = get(k & 3); if (o.length && !(seen[k] && same(o, seen[k]))) q[k] = shelf[k] = seen[k] = o; }
     return q;
   }
+  /* the recordings of the songs: the synth says which piece of which file it needs next */
+  const real = new Map(), bring = () => {
+    const bad = x.core_real_bad() >>> 0; if (bad) real.delete(bad); const id = x.core_real_id() >>> 0; if (!id) return; const f = real.get(id);
+    if (x.core_real_here() >>> 0 !== id) { if (!f) return x.core_real_none(id); const at = x.core_real_room(); if (!at) return; all.set(f.subarray(0, 1536), at); if (!x.core_real_open()) { real.delete(id); return x.core_real_none(id); } }
+    for (let b; (b = x.core_real_need()) >= 0;) { all.set(f.subarray(512 * b, 512 * (b + x.core_real_blocks())), x.core_real_slot(b)); x.core_real_done(b); }
+  };
   return {
     P, G, F, L: new Float32Array(m, x.core_left(), 1024), R: new Float32Array(m, x.core_right(), 1024),
-    render: n => { if (x.core_waits()) fill(); x.core_block(n); },
-    /* 24 state numbers, 48 channel settings, 7 global settings, 64 words of played notes, and 28 more: songs, tapping, tapped rhythms, loop numbers, loops, the band mode, the bank and the filled places, own sounds and the end, the place of the song, its data */
-    snap() { const o = new Int32Array(172); o.set(new Int32Array(m, x.core_state(), 24)); o.set(P, 24); o.set(G, 72); o.set(H, 79); o.set(more(), 143); return o; },
+    render: n => { if (x.core_waits()) fill(); bring(); x.core_block(n); },
+    /* 24 state numbers, 48 channel settings, 7 global settings, 64 words of played notes, and 30 more: songs, tapping, tapped rhythms, loop numbers, loops, the band mode, the bank and the filled places, own sounds and the end, the place of the song, its data, the versions, the recordings */
+    snap() { const o = new Int32Array(173); o.set(new Int32Array(m, x.core_state(), 24)); o.set(P, 24); o.set(G, 72); o.set(H, 79); o.set(more(), 143); return o; },
     moves: () => loops(M),
     beat: () => new Int32Array(m, x.core_state(), 2),   /* does it play, and the step in the bar */
     bar: () => more()[24] >> 4 & 7,          /* which bar of the loops is it? */
+    real: () => x.core_real_state(),         /* see there */
     still: mask => x.core_still(mask),       /* these sounds are silent from the next bar on, one bit for each */
     /* the notes of the next 15 steps, for the display: the synth goes on without sound, and then it gets its old memory back */
     ahead() { if (!x.core_state || !new Int32Array(m, x.core_state(), 1)[0]) return null; copy.set(all); x.core_ahead(15); const n = Hb.slice(); all.set(copy); return n; },
@@ -65,6 +72,7 @@ function wrapCore(x, rate) {
       else if (e[0] === 'catch') x.core_catch(e[1]);
       else if (e[0] === 'load') { const d = e[1]; F.set(d.f); x.core_volume(d.v); O.set(d.o); x.core_obj_now(at, d.o.length, e[2] ? 1 : 0); data = -1; }   /* a full song: its numbers, the faders and the volume */
       else if (e[0] === 'add') { O.set(e[1]); x.core_obj_now(at, e[1].length, 1); data = -1; }   /* only another sound, and the music goes on */
+      else if (e[0] === 'real') { if (e[2]) { real.delete(e[1]); real.set(e[1], e[2]); x.core_real_none(0); for (const k of real.keys()) if (real.size > 3 && k !== x.core_real_id() >>> 0) real.delete(k); } else { real.delete(e[1]); x.core_real_none(e[1]); } }   /* the file with the recordings of a song, or nothing: then the synth forgets it */
       else if (e[0] === 'songs') { const b = bank(); e[1].forEach((o, k) => { if (o ? shelf[k] && same(o, shelf[k]) : !shelf[k]) return; shelf[k] = o; if (k >> 2 === b >> 2) lay(k); }); used(); saves = more()[5]; }
       else if (e[0] === 'ver') x.core_version(e[1], e[2]);
       else if (e[0] === 'late') x.core_late(e[1]);

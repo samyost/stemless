@@ -10,7 +10,7 @@ sed -e "s/@VERSION@/$V/g" -e "s/'@SIZE@'/$(wc -c < "$BIN" | tr -d ' ')/" -e "s/@
 touch docs/.nojekyll; cp web/picture.png web/modes.png web/lyrics.png web/voice.png docs/
 python3 - <<'P'
 import base64, hashlib, os, re
-PART = {n: open(os.environ['USB'] if n == 'usb' else f'web/{n}.js', newline='').read() for n in ('core-wasm', 'engine', 'sounds', 'samples', 'lyrics', 'listen', 'ear', 'usb')}
+PART = {n: open(os.environ['USB'] if n == 'usb' else f'web/{n}.js', newline='').read() for n in ('core-wasm', 'engine', 'sounds', 'samples', 'lyrics', 'listen', 'ear', 'split', 'usb')}
 s = open('web/index.html').read()
 def change(a, b):                            # each text must be there exactly once
     global s; assert s.count(a) == 1, (s.count(a), a); s = s.replace(a, b)
@@ -23,12 +23,14 @@ change('some goofball did.</p>', 'some goofball did. the <a href="https://github
 change('\n</body>', '\n<script src="usb.js"></script>\n</body>')
 page = s
 for n, t in PART.items():
-    f = f"files/{n}-{hashlib.sha256(t.encode()).hexdigest()[:8]}.js"; open('docs/' + f, 'w', newline='').write(t); q = "'" if n in ('listen', 'ear') else '"'; change(f'src = {q}{n}.js{q}' if q == "'" else f'src="{n}.js"', f'src = {q}{f}{q}' if q == "'" else f'src="{f}"')
+    f = f"files/{n}-{hashlib.sha256(t.encode()).hexdigest()[:8]}.js"; open('docs/' + f, 'w', newline='').write(t); q = "'" if n in ('listen', 'ear', 'split') else '"'; change(f'src = {q}{n}.js{q}' if q == "'" else f'src="{n}.js"', f'src = {q}{f}{q}' if q == "'" else f'src="{f}"')
     if n == 'engine': change("addModule('engine.js')", f"addModule('{f}')")
 open('docs/index.html', 'w').write(s); s = page; now = set(re.findall(r'files/[\w-]+\.js', open('docs/index.html').read())); print('parts of older versions:', ' '.join(sorted(f for f in os.listdir('docs/files') if 'files/' + f not in now)) or 'none')
+split = next(f for f in now if '/split-' in f)
 r = lambda f: PART[f[:-3]].replace('</script', '<\\/script')
 change('<script src="core-wasm.js"></script>', '<script>' + r('core-wasm.js') + '</script>'); change('<script src="engine.js"></script>', '<script>' + r('engine.js') + '</script>')
 for f in ('sounds.js', 'samples.js', 'lyrics.js'): change(f'<script src="{f}"></script>', '<script>' + r(f) + '</script>')
 change('<script src="usb.js"></script>', '<script>window.FIRMWARE = "' + base64.b64encode(open('docs/stemless-sp1.bin', 'rb').read()).decode() + '";</script>\n<script id="listen" type="text/plain">' + r('listen.js') + '</script>\n<script id="ear" type="text/plain">' + r('ear.js') + '</script>\n<script>' + r('usb.js') + '</script>')
+change("src = 'split.js'", f"src = 'https://samyost.github.io/stemless/{split}'")   # 14 MB: the one file gets this part from the website when somebody needs it
 open('stemless-sp1.html', 'w').write(s); print('version', PART['usb'].split("version: '")[1].split("'")[0], '| one file:', len(s), 'bytes | firmware:', len(open('docs/stemless-sp1.bin', 'rb').read()), 'bytes')
 P

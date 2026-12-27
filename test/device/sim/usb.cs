@@ -86,6 +86,7 @@ namespace Antmicro.Renode.Peripherals.SP1
     public void OpenPort() { todo.Enqueue(Port(3)); } public void ClosePort() { todo.Enqueue(Port(0)); }
     IEnumerable<double> Port(int lines) { if (lines != 0) { foreach (var w in Control(0x21, 0x20, 0, iface, 7, new byte[] { 0, 0xC2, 1, 0, 0, 0, 8 })) yield return w; if (bad != null) Say("line coding: " + bad); open = true; } foreach (var w in Control(0x21, 0x22, lines, iface, 0)) yield return w; if (bad != null) Say("line state: " + bad); if (lines == 0) open = false; }
     public void Send(string hex) { for (int i = 0; i + 1 < hex.Length; i += 2) tx.Enqueue(Convert.ToByte(hex.Substring(i, 2), 16)); }
+    public void SendFile(string path) { foreach (var b in System.IO.File.ReadAllBytes(path)) tx.Enqueue(b); } public int Left => tx.Count;
     public string Take() { var s = BitConverter.ToString(rx.ToArray()).Replace("-", ""); rx.Clear(); return s; }
     public string History() { return log.ToString(); }
     public void Suspend() { r[0x400] = R(0x400) | 1u << 8; Event(22); } public void ResumeBus() { r[0x52C] = 0; r[0x400] = R(0x400) | 1u << 9; Event(22); }

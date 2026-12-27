@@ -57,6 +57,8 @@ const choose = async id => wrap(await (can === 'serial' ? navigator.serial.reque
 
 /* ---------- COBS: no zero inside a frame, and a zero at its end ---------- */
 function pack(d) { const o = [0]; let at = 0; for (const b of d) if (b) o.push(b); else { o[at] = o.length - at; at = o.length; o.push(0); } o[at] = o.length - at; o.push(0); return o; }
+/* the same for a frame with a block of a file: after 254 bytes without a zero, a new group begins */
+function packLong(d) { const o = new Uint8Array(d.length + Math.ceil(d.length / 254) + 2); let at = 0, n = 1; for (const b of d) { if (b) { o[n++] = b; if (n - at < 255) continue; } o[at] = n - at; at = n++; } o[at] = n - at; o[n++] = 0; return o.subarray(0, n); }
 function unpack(d) { const o = []; for (let i = 0; i < d.length;) { const n = d[i]; for (let k = 1; k < n && i + k < d.length; k++) o.push(d[i + k]); i += n; if (n < 255 && i < d.length) o.push(0); } return o; }
 
 /* ---------- the updater that is built into each SP-1. The same steps as solderless.engineering, rome and flash_firmware.py ----------
@@ -112,7 +114,7 @@ function look(fw) {                          /* is this a firmware for the SP-1?
 /* ---------- the live link: see firmware/src/link.h ---------- */
 const crc = d => { let c = 0; for (const b of d) { c ^= b; for (let i = 0; i < 8; i++) c = c & 128 ? (c << 1 ^ 7) & 255 : c << 1; } return c; };
 class Player {
-  constructor(link) { this.link = link; this.s = new Int32Array(172); this.parts = {}; this.notes = new Int8Array(256); this.songs = []; this.got = 0; this.tapes = {}; this.rest = []; this.text = []; this.want = new Set(); this.waits = {}; this.sets = {}; this.data = 0; }
+  constructor(link) { this.link = link; this.s = new Int32Array(173); this.parts = {}; this.notes = new Int8Array(256); this.songs = []; this.got = 0; this.tapes = {}; this.rest = []; this.text = []; this.want = new Set(); this.waits = {}; this.sets = {}; this.data = 0; }
   async start() {
     await open(this.link);
     const hello = new Promise((ok, no) => { this.hello = ok; setTimeout(() => no(new Stop('this device does not answer like an SP-1 with stemless. ')), 3000); });
@@ -125,7 +127,22 @@ class Player {
   next() {                                   /* the page asks for one full song after the other. 255 = the one that plays now */
     if (this.asks && performance.now() - this.asks.t < 2500) return; if (this.asks) this.want.add(this.asks.p); const p = this.want.has(255) ? 255 : [...this.want][0]; if (p === undefined) { this.asks = null; return; } this.want.delete(p); this.asks = { p, t: performance.now(), o: [], data: this.s[170] }; this.send('o', [p]).catch(() => {});
   }
-  send(type, d = []) { const f = [type.charCodeAt(0), ...d]; f.push(crc(f)); const go = () => this.link.send(new Uint8Array([0, ...pack(f)])); return this.last = (this.last || Promise.resolve()).then(go, go); }   /* one after the other: the port takes only one at a time. The first zero ends a broken frame */
+  /* since version 0.16: a file with the recordings of single sounds, for example the voice of a singer. It goes to the large memory chip of the SP-1. Returns a sentence if this did not work */
+  until(ok, ms) { return new Promise(r => { const t = setTimeout(() => { this.heard = null; r(null); }, ms); this.heard = v => { if (!ok(v)) return; clearTimeout(t); this.heard = null; r(v); }; }); }
+  async file(id, b, tell) {
+    const n = b.length / 512; for (let k = 0; k < 3; k++) {
+      const first = this.until(r => r.id === id && r.load, 5000); await this.send('F', [0, ...le32(id), ...le32(n)]); let r = await first; if (!r) return 'the SP-1 does not answer. '; if (r.load === 2) return ''; if (r.load === 4) return 'the memory chip of the SP-1 is full. ';
+      if (r.load === 1) {
+        let stuck = false, over = false; const end = this.until(r => r.id === id && r.load !== 1, 900000).then(v => { over = true; return v; }), go = async o => { let t; try { await Promise.race([this.raw(o), new Promise((_, no) => { t = setTimeout(() => no(new Error('late')), 10000); })]); } catch (e) { stuck = true; } clearTimeout(t); };
+        for (let i = 1; i <= n && !stuck && !over;) { const l = []; for (; l.length < 8 && i <= n; i++) { const q = i % n, f = new Uint8Array(519); f.set([70, 1, ...le32(q)]); f.set(b.subarray(512 * q, 512 * q + 512), 6); f[518] = crc(f.subarray(0, 518)); l.push(packLong(f)); } const o = new Uint8Array(l.reduce((s, x) => s + x.length, 0)); let at = 0; for (const x of l) { o.set(x, at); at += x.length; } await go(o); tell(Math.min(1, i / n)); }
+        if (stuck) return 'the SP-1 does not take the file. '; r = await Promise.race([end, sleep(9000)]); if (r?.load === 2) return '';
+      }
+      await sleep(300);
+    }
+    return 'the SP-1 did not keep the voice. ';
+  }
+  raw(o) { const go = () => this.link.send(o); return this.last = (this.last || Promise.resolve()).then(go, go); }
+  send(type, d = []) { const f = [type.charCodeAt(0), ...d]; f.push(crc(f)); return this.raw(new Uint8Array([0, ...pack(f)])); }   /* one after the other: the port takes only one at a time. The first zero ends a broken frame */
   take(b) {
     for (const x of b) { if (x) { if (this.rest.length < 1024) this.rest.push(x); continue; } const f = unpack(this.rest); this.rest = []; if (f.length > 1 && f.pop() === crc(f)) this.frame(String.fromCharCode(f[0]), new Uint8Array(f)); }
   }
@@ -158,14 +175,15 @@ class Player {
     else if (type === 'A' && f.length === 3) { this.waits[f[1]]?.(f[2]); delete this.waits[f[1]]; }
     else if (type === 'E' && f.length === 9) { s[165] = v.getInt32(1, true); s[166] = v.getInt32(5, true); }   /* the band mode */
     else if (type === 'Z' && f.length === 23) { const n = f.subarray(3), z = n.indexOf(0); this.bt = { is: f[1], known: !!(f[2] & 1), changed: !!(f[2] & 2), dead: f[1] === 4 || !f[1] && !!this.bt?.dead, name: new TextDecoder().decode(z < 0 ? n : n.subarray(0, z)).trim() || 'your headphones' }; this.blue?.(); }   /* Bluetooth, since version 0.13 */
+    else if (type === 'R' && f.length >= 12) { this.real = { chip: f[1], load: f[2], id: v.getUint32(4, true), next: v.getUint32(8, true), ids: new Set(Array.from({ length: f[3] }, (_, i) => v.getUint32(12 + 4 * i, true))) }; this.heard?.(this.real); this.chip?.(); }   /* the recordings: see enum real_chip and enum real_load in firmware/src/real.h */
     else if (type === 'T') this.text.push(new TextDecoder().decode(f.subarray(1)));
-    else if (type === 'S' && (f.length === 53 || f.length === 56 || f.length === 65 || f.length === 69) && this.set) {   /* before version 0.10, there were no long songs, before 0.11 only four songs, and before 0.12 only one version of each sound */
+    else if (type === 'S' && (f.length === 53 || f.length === 56 || f.length === 65 || f.length === 69 || f.length === 71) && this.set) {   /* before version 0.10, there were no long songs, before 0.11 only four songs, and before 0.12 only one version of each sound */
       for (let i = 0; i < 13; i++) s[i] = v.getInt8(2 + i);
       s[13] = u(15); s[14] = v.getInt8(17); s[15] = f[18]; for (let i = 0; i < 8; i++) s[16 + i] = f[19 + i];
       for (let i = 0; i < 5; i++) s[143 + i] = v.getInt8(27 + i);
       if (f.length > 53) s[145] = f[29] | f[53] << 8 | f[54] << 16 | f[55] << 24;
       if (f.length > 56) { s[167] = f[56] | u(57) << 8; s[168] = f[59] | u(60) << 8; s[169] = v.getInt8(62); s[170] = u(63); if (s[170] !== this.data) { this.data = s[170]; if (this.data) this.want.add(255); } this.next(); }
-      if (f.length > 65) s[171] = v.getInt32(65, true);
+      if (f.length > 65) s[171] = v.getInt32(65, true); if (f.length > 69) s[172] = u(69);
       s[148] = f[32]; s[149] = u(33); s[158] = f[35] & 15; const t = f[35] >> 4; s[163] = t ? (s[3] >= 0 ? s[3] : s[2]) + 1 | (t === 1 ? 4 : t === 2 ? 8 : 16 * (t - 2)) << 3 : 0;
       const o = new Int32Array(s); new Int8Array(o.buffer).set(this.notes, 79 * 4);
       this.now = { load: f[46], peak: f[47], mv: u(48), flags: f[50], gaps: u(51) };
@@ -177,6 +195,7 @@ const OLDER = ['Your SP-1 has', 'an old version', 'It cannot do this.', 'Load th
 const words = q => { const a = [...q.p.map((x, i) => i % 12 === 5 ? x & 15 : x), ...q.g, -1, 0, ...(q.s || [1, 2, 3, 4]), ...(q.r || [0, 0, 0, 0])], b = new Uint8Array(130), v = new DataView(b.buffer); a.forEach((x, i) => v.setUint16(2 * i, x & 65535, true)); return b; };
 const whole = t => { let i = 2 + t[1], top = Math.max(...t.slice(2, i)); for (; top >= 0; top--) i += t[i] || 1; return t.slice(0, i); };   /* a long song without the zeros at its end */
 const before = (me, n) => { const m = /^\S+ 0\.(\d+)\./.exec(me.name || ''); return !!m && +m[1] < n; };
+const asRow = (me, q) => page.asRow(before(me, 16) ? { ...q, real: 0, p: q.p.map((x, i) => i % 12 === 10 ? x & 1 : x) } : q);   /* an older version cannot play a recording. For it, "the notes" would be "off" */
 const tooOld = (me, q) => {                  /* the loops came with version 0.6, the drums with 0.7, songs from a recording with 0.10, and the versions of a sound with 0.12 */
   const no = q?.v?.length && before(me, 12) ? 'cannot keep more than one version of a sound' : q?.m?.length > 198 && before(me, 12) ? 'does not have enough space for this song' : (q?.l || q?.p.some((x, i) => i % 12 === 3 && x === 13)) && before(me, 10) ? 'cannot play a song from a recording' : q?.p.some((x, i) => i % 12 === 5 && (x & 15) === 8) && before(me, 7) ? 'does not have drums' : q?.m && before(me, 6) ? 'cannot repeat what you do' : '';
   return no && `this SP-1 has an old version that ${no}. load version ${FW.version} first.`;
@@ -190,10 +209,10 @@ async function sendSong(me, to, q) {         /* for a version before 0.11. to: 0
 
 async function give(me, n, q) {              /* one song for one place. Returns a sentence if this did not work */
   const no = tooOld(me, q); if (no) return no; const old = me.songs[n], bad = 'the SP-1 did not keep the song. try again.';
-  if (me.places > 4) return await me.put(n, page.asRow(q)) ? '' : bad;
+  if (me.places > 4) return await me.put(n, asRow(me, q)) ? '' : bad;
   await sendSong(me, n, q); await sleep(120); await me.send('h'); for (let k = 0; k < 50; k++) { await sleep(80); if (me.songs[n] && me.songs[n] !== old && me.songs[n].l === (q.l || null)) return ''; } return bad;
 }
-const now = (me, q) => me.places > 4 ? me.row(255, page.asRow(q)) : sendSong(me, 4, q);   /* it plays now */
+const now = (me, q) => me.places > 4 ? me.row(255, asRow(me, q)) : sendSong(me, 4, q);   /* it plays now */
 
 /* ---------- what the person sees ---------- */
 const css = document.createElement('style'); css.textContent = `
@@ -222,6 +241,7 @@ const box = document.createElement('section'); box.id = 'sp1'; box.innerHTML = `
 <p id="uState" role="status"></p>
 <p id="uNow" hidden></p>
 <div id="uCan"><button type="button" class="do" id="uGo">connect my SP-1</button></div>
+<div id="uChip" hidden><p class="warn">the memory chip of your SP-1 has data of another program in the part that stemless uses for voices. this can be music. if you use this part, that data cannot come back.</p><button type="button" class="do" data-u="chip">use this part for voices</button></div>
 <details id="uLoad"><summary>put stemless on your SP-1</summary>
   <p class="warn">after this, the original firmware of the SP-1 cannot come back.</p>
   <p>this is an early version. only one person has tested it on a real SP-1 until now.</p>
@@ -285,6 +305,7 @@ async function connect(link, quiet) {
   try {
     await me.start(); sp1 = me; const info = { rule: r => me.send('r', [r]), play: q => { now(me, q); return tooOld(me, q) && OLDER; }, modes: !before(me, 15), kind: k => before(me, 15) ? before(me, k ? 8 : 15) ? OLDER : void me.send('e', [k - 1]) : void me.send('a', [k]), option: (n, v) => before(me, 15) ? OLDER : void me.send('x', [n, v]), places: me.places, ties: !before(me, 14), songs: () => me.songs, ready: () => me.ready, save: (n, q) => give(me, n, q),
       old: before(me, 12) ? OLDER : null, add: o => me.row(255, o), ver: (c, what) => before(me, 12) ? OLDER : void me.send('v', [c, what]), hush: v => before(me, 12) ? OLDER : void me.send('q', [before(me, 13) && v ? 1 : v]), near: () => !before(me, 13) && !!(me.now?.flags & 132), far: () => !!(me.now?.flags & 128),   /* near: only this person hears the SP-1, in headphones. far: they are Bluetooth headphones */
+      files: before(me, 16) ? null : { has: id => !!me.real?.ids.has(id), chip: () => me.real?.chip ?? 0, async send(id, b, tell) { try { return await me.file(id, b, p => { me.sends = p; tell(p); }); } finally { me.sends = null; } }, ask() { me.needs = true; chip(); }, yes: () => me.send('F', [2]) },   /* the recordings of single sounds */
       async clear(n) { const done = new Promise(ok => { me.waits['c' + n] = ok; setTimeout(() => ok(0), 5000); }); await me.send('c', [n]); return await done ? '' : 'the SP-1 did not clear this place. try again.'; } };
     page.begin(info);
     me.changed = () => { songsShown(); page.slots(); }; me.state = (s, mask, pos, m) => {
@@ -292,15 +313,17 @@ async function connect(link, quiet) {
       if (performance.now() - told > 1000) { told = performance.now(); page.ruleShown(n.flags >> 5 & 1); put('uState', state(n)); put('uNow', `its battery is ${battery(mv)}% full, and its processor is ${n.load}% busy.`); $('uNow').hidden = false; }
     };
     link.lost = () => over('the connection to the SP-1 ended. the page makes its own sound again.');
-    me.blue = blue; blue(); songsShown(); for (const i of ['uSongs', 'uHelp']) $(i).hidden = false; $('uLoad').hidden = true; $('uGo').textContent = 'disconnect my SP-1'; await me.send('h');
+    me.blue = blue; blue(); me.chip = () => { chip(); page.files(); }; chip(); songsShown(); for (const i of ['uSongs', 'uHelp']) $(i).hidden = false; $('uLoad').hidden = true; $('uGo').textContent = 'disconnect my SP-1'; await me.send('h');
     if ($('close').offsetParent) $('close').click();   /* on a phone, the guide is over the display */
   } catch (e) { await link.close(); put('uState', quiet ? NOT : why(e, 'live')); }
   busy = false; $('uGo').disabled = false;
 }
 function state(n) {
   const v = sp1.name.split(' ')[1]?.replace(',', '') || '?';
-  return `your SP-1 is connected. it has version ${v}.` + (n.flags & 16 ? '' : ' a sound chip in it does not answer. copy the fault text below.') + (n.flags & 64 ? ' its processor is at its limit, so some chords have fewer notes.' : '') + (v !== FW.version ? ` this page has version ${FW.version}. to load it, restart the SP-1 in its updater.` : '') + (before(sp1, 15) ? '' : ' you can change its mode at the top of the page.') + (n.flags & 128 ? ` the sound goes to ${sp1.bt?.name || 'your headphones'} over bluetooth.` : n.flags & 4 ? ' the sound comes from the headphones.' : '');
+  return `your SP-1 is connected. it has version ${v}.` + (n.flags & 16 ? '' : ' a sound chip in it does not answer. copy the fault text below.') + (n.flags & 64 ? ' its processor is at its limit, so some chords have fewer notes.' : '') + (sp1.sends != null ? ` a voice goes to it now, ${Math.round(100 * sp1.sends)}% is there.` : sp1.real?.chip === 1 ? ' its memory chip does not answer, so it cannot keep a voice.' : '') + (v !== FW.version ? ` this page has version ${FW.version}. to load it, restart the SP-1 in its updater.` : '') + (before(sp1, 15) ? '' : ' you can change its mode at the top of the page.') + (n.flags & 128 ? ` the sound goes to ${sp1.bt?.name || 'your headphones'} over bluetooth.` : n.flags & 4 ? ' the sound comes from the headphones.' : '');
 }
+/* the place for the voices can have data of another program. Only the person can say that it may go */
+function chip() { const no = sp1?.needs && sp1.real?.chip === 4; $('uChip').hidden = !no; }
 /* the same as minus + plus on the SP-1. is: 0 = off, 1 = it calls the headphones, 2 = it searches, 3 = they play, 4 = the chip does not answer, 5 = it has found new ones. After 4, the sentence stays until the next push */
 function blue() {
   const b = sp1?.bt; $('uBlue').hidden = !b; if (!b) return; const [go, other] = $('uBlue').querySelectorAll('button');
@@ -308,7 +331,7 @@ function blue() {
   go.textContent = b.is === 3 ? 'disconnect' : b.is === 1 || b.is === 2 || b.is === 5 ? 'stop' : b.known ? 'connect' : 'search'; other.hidden = !b.known || b.is === 2 || b.is === 5;
 }
 async function over(text) {
-  if (!sp1) return; const l = sp1.link; sp1 = null; mv = 0; ask(null); page.end(); $('uNow').hidden = true; for (const i of ['uSongs', 'uBlue', 'uHelp']) { $(i).hidden = true; $(i).open = false; } $('uLoad').hidden = false; $('uGo').textContent = 'connect my SP-1'; put('uState', text); await l.close();
+  if (!sp1) return; const l = sp1.link; sp1 = null; mv = 0; ask(null); page.end(); $('uNow').hidden = $('uChip').hidden = true; for (const i of ['uSongs', 'uBlue', 'uHelp']) { $(i).hidden = true; $(i).open = false; } $('uLoad').hidden = false; $('uGo').textContent = 'connect my SP-1'; put('uState', text); await l.close();
 }
 function why(e, what) {
   if (e.choosing && e.name === 'NotFoundError' && android && can === 'serial') { second(); return 'you did not choose an SP-1. if the list was empty, this phone cannot do it. use chrome or edge on a computer.'; }
@@ -386,6 +409,7 @@ const DO = {
     try { await navigator.clipboard.writeText(t); put('uTold', 'ready. paste it into your report.'); }
     catch (e) { let a = $('uText'); if (!a) { a = document.createElement('textarea'); a.id = 'uText'; a.setAttribute('aria-label', 'Fault text to copy'); $('uTold').after(a); } a.value = t; a.select(); put('uTold', 'copy the text from the field below.'); }
   },
+  chip() { return sp1.send('F', [2]); },
   async boot() { await sp1.send('B', [...'oot!'].map(c => c.charCodeAt(0))); await sleep(300); await over('the SP-1 is in its updater now.'); $('uLoad').open = true; put('uSaid', 'the SP-1 is in its updater now. go directly to step 3.'); }
 };
 box.addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (b && (sp1 || b.dataset.u === 'no')) { if (!['yes', 'no'].includes(b.dataset.u)) { ask(null); put('uDid', ''); } Promise.resolve(DO[b.dataset.u]()).catch(x => put('uState', why(x, 'live'))); } });

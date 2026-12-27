@@ -102,3 +102,50 @@ EXPORT void voice_run(void) {
   { const float *k = TAKE(3 * 64 * 24), *b = TAKE(24); conv(g0, 64, VH, 1, g1, 24, VH, 1, 3, 1, 1, 1, 1, 1, 0, k, b); relu(g1, 24 * VH); }
   { const float *k = TAKE(24 * 2), *b = TAKE(2); conv(g1, 24, VH, 1, g2, 2, VH, 1, 1, 1, 1, 1, 1, 0, 0, k, b); for (int t = 0; t < VH; t++) { vout[VH * VK * 6 + 2 * t] = g2[t]; vout[VH * VK * 6 + 2 * t + 1] = g2[VH + t]; } }
 }
+
+/* ---------- real sounds: the recording of one sound, packed for the SP-1 ----------
+   See "real sounds" in core.c. The packing is that of QOA, the "Quite OK Audio Format" of Dominic Szablewski: each sample is guessed from the four samples before it with four weights that learn, and only the error stays, with 3 bits.
+   For each group of 20 samples, the program tries all 16 sizes and takes the best one. */
+enum { RL = 1240, RT = 32, RP = 512 };
+static float rin[3 * RL + 2 * RT], rx[RL], rtab[(RP + 1) * RT]; static unsigned rout[128]; static int rh[4], rw[4], rlast, rq[16][8];
+EXPORT float *real_in(void) { return rin; }
+EXPORT float *real_x(void) { return rx; }
+EXPORT float *real_table(void) { return rtab; }   /* 513 rows of 32 numbers: the filter between two samples */
+EXPORT unsigned *real_out(void) { return rout; }
+EXPORT void real_start(void) {
+  static const int size[16] = { 1, 7, 21, 45, 84, 138, 211, 304, 421, 562, 731, 928, 1157, 1419, 1715, 2048 }, step[4] = { 3, 10, 18, 28 };   /* .75, 2.5, 4.5 and 7 times the size */
+  for (int s = 0; s < 16; s++) for (int k = 0; k < 4; k++) { const int v = (size[s] * step[k] + 2) / 4; rq[s][2 * k] = v; rq[s][2 * k + 1] = -v; }
+  for (int i = 0; i < 4; i++) rh[i] = rw[i] = 0; rw[2] = -8192; rw[3] = 16384; rlast = 0;
+}
+EXPORT void real_take(double at, double step) {   /* rx: 1240 samples at other places of rin. Place 0 is rin[15] */
+  for (int i = 0; i < RL; i++) { const int k = (int)at; const float f = (float)(at - k) * RP; const int r = (int)f; const float g = f - (float)r, *a = rtab + r * RT, *b = a + RT, *x = rin + k; float s = 0, t = 0; for (int j = 0; j < RT; j++) { s += x[j] * a[j]; t += x[j] * b[j]; } rx[i] = s + (t - s) * g; at += step; }
+}
+static int near16(int v) { return v < -32768 ? -32768 : v > 32767 ? 32767 : v; }
+EXPORT float real_pack(float gain) {         /* rx goes into one block. Returns the sum of the squares of the errors, or -1: then start again with this block */
+  float all = 0; for (int i = 0; i < 2; i++) { rout[i] = (unsigned)(rh[2 * i] & 0xFFFF) | (unsigned)rh[2 * i + 1] << 16; rout[2 + i] = (unsigned)(rw[2 * i] & 0xFFFF) | (unsigned)rw[2 * i + 1] << 16; }
+  for (int g = 0; g < RL / 20; g++) {
+    int x[20], bh[4], bw[4], bs = 0; unsigned long long best = ~0ull; unsigned b0 = 0, b1 = 0; for (int i = 0; i < 20; i++) { const float v = rx[20 * g + i] * gain; x[i] = near16((int)(v < 0 ? v - .5f : v + .5f)); }
+    for (int z = 0; z < 16; z++) {
+      const int s = (z + rlast) & 15, *q = rq[s]; int h0 = rh[0], h1 = rh[1], h2 = rh[2], h3 = rh[3], w0 = rw[0], w1 = rw[1], w2 = rw[2], w3 = rw[3]; unsigned long long e = 0; unsigned c0 = 0, c1 = 0; int i = 0;
+      for (; i < 20; i++) {
+        const int p = (w0 * h0 + w1 * h1 + w2 * h2 + w3 * h3) >> 13, d = x[i] - p, m = d < 0 ? -d : d; int k = 2 * m < q[0] + q[2] ? 0 : 2 * m < q[2] + q[4] ? 2 : 2 * m < q[4] + q[6] ? 4 : 6; k |= d < 0;
+        const int r = q[k], v = near16(p + r), n = r >> 4; const long long y = x[i] - v; e += (unsigned long long)(y * y); if (e >= best) break;
+        w0 += h0 < 0 ? -n : n; w1 += h1 < 0 ? -n : n; w2 += h2 < 0 ? -n : n; w3 += h3 < 0 ? -n : n; h0 = h1; h1 = h2; h2 = h3; h3 = v; if (i < 10) c0 |= (unsigned)k << (2 + 3 * i); else c1 |= (unsigned)k << (3 * i - 28);
+        const int a0 = w0 < 0 ? -w0 : w0, a1 = w1 < 0 ? -w1 : w1, a2 = w2 < 0 ? -w2 : w2, a3 = w3 < 0 ? -w3 : w3; if (a0 > 32767 || a1 > 32767 || a2 > 32767 || a3 > 32767 || a0 + a1 + a2 + a3 > 65535) break;   /* so they always fit into 16 bits, and the guess into 32 */
+      }
+      if (i < 20) continue;
+      const double w = (double)w0 * w0 + (double)w1 * w1 + (double)w2 * w2 + (double)w3 * w3, over = w * (1. / 262144.) - 2303.; if (over > 0) { e += (unsigned long long)(over * over); if (e >= best) continue; }   /* large weights can get out of control */
+      best = e; bs = s; b0 = c0 | (unsigned)(s & 3); b1 = c1 | (unsigned)(s >> 2); bh[0] = h0; bh[1] = h1; bh[2] = h2; bh[3] = h3; bw[0] = w0; bw[1] = w1; bw[2] = w2; bw[3] = w3;
+    }
+    if (best == ~0ull) return -1.f;          /* it cannot go on from here */
+    rlast = bs; rout[4 + 2 * g] = b0; rout[5 + 2 * g] = b1; for (int i = 0; i < 4; i++) { rh[i] = bh[i]; rw[i] = bw[i]; } all += (float)best;
+  }
+  return all;
+}
+EXPORT void real_unpack(void) {              /* one block, from rout, goes to rx, as whole numbers of 16 bits */
+  int h[4], w[4], n = 0; for (int i = 0; i < 4; i++) { h[i] = (short)(rout[i >> 1] >> 16 * (i & 1)); w[i] = (short)(rout[2 + (i >> 1)] >> 16 * (i & 1)); }
+  for (int g = 0; g < RL / 20; g++) {
+    const unsigned a = rout[4 + 2 * g], b = rout[5 + 2 * g]; const int *q = rq[(a & 3) | (b & 3) << 2];
+    for (int i = 0; i < 20; i++) { const int r = q[(i < 10 ? a >> (2 + 3 * i) : b >> (3 * i - 28)) & 7], v = near16(((w[0] * h[0] + w[1] * h[1] + w[2] * h[2] + w[3] * h[3]) >> 13) + r), d = r >> 4; for (int k = 0; k < 4; k++) w[k] += h[k] < 0 ? -d : d; h[0] = h[1]; h[1] = h[2]; h[2] = h[3]; h[3] = v; rx[n++] = (float)v; }
+  }
+}

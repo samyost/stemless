@@ -224,6 +224,16 @@ int store_info(int place, uint8_t *info, int16_t *settings)
 	return filled;
 }
 
+bool store_real(int place, uint32_t *id)
+{
+	if (k_mutex_lock(&lock, K_MSEC(1000)) != 0) {
+		return false;
+	}
+	*id = core_place_real(place);
+	k_mutex_unlock(&lock);
+	return true;
+}
+
 uint32_t store_changed(void)
 {
 	uint32_t m;

@@ -15,7 +15,7 @@ class SP1:
         s.few = few; s.binary = binary; songs = songs or (None if few or binary != FW else all_controls())
         s.dir = tempfile.mkdtemp(prefix='sp1-'); s.show = show; port = free_port(); s.t = 0.0
         # Renode compiles each file by itself, so the parts go into one file
-        src = [open(os.path.join(HERE, f)).read() for f in ('sp1.cs', 'usb.cs', 'boot.cs')]; use = sorted({u.strip() + ';' for x in src for l in x.splitlines() if l.startswith('using ') for u in l.split(';') if u.strip()})
+        src = [open(os.path.join(HERE, f)).read() for f in ('sp1.cs', 'usb.cs', 'boot.cs', 'emmc.cs')]; use = sorted({u.strip() + ';' for x in src for l in x.splitlines() if l.startswith('using ') for u in l.split(';') if u.strip()})
         allcs = os.path.join(s.dir, 'sp1all.cs'); open(allcs, 'w').write('\n'.join(use) + '\n' + '\n'.join('\n'.join(l for l in x.splitlines() if not l.startswith('using ')) for x in src))
         script = open(os.path.join(HERE, 'sp1.resc')).read().replace('ALLCS', allcs).replace('SIM', HERE).replace('BIN', os.path.abspath(binary)).replace('PerformanceInMips 48', f'PerformanceInMips {mips}')
         rs = os.path.join(s.dir, 'run.resc'); open(rs, 'w').write(script)
@@ -76,16 +76,18 @@ def crc8(d):
 def cobs(d):
     out = bytearray(); block = bytearray()
     for b in d + b'\0':
-        if b: block.append(b)
+        if b:
+            block.append(b)
+            if len(block) == 254: out.append(255); out += block; block = bytearray()
         else: out.append(len(block) + 1); out += block; block = bytearray()
     return bytes(out)
 def uncobs(d):
     out = bytearray(); i = 0
-    while i < len(d): n = d[i]; out += d[i + 1:i + n]; i += n; out += b'\0' if i < len(d) else b''
+    while i < len(d): n = d[i]; out += d[i + 1:i + n]; i += n; out += b'\0' if i < len(d) and n < 255 else b''
     return bytes(out)
 def frame(d): return cobs(d + bytes([crc8(d)])) + b'\0'
 import struct
-STATE = struct.Struct('<BB13bHbB8B5bBHBH4HBBHBH3BBHBHbHI'); assert STATE.size == 69
+STATE = struct.Struct('<BB13bHbB8B5bBHBH4HBBHBH3BBHBHbHIH'); assert STATE.size == 71
 class Link:
     def __init__(s, d, new=True): s.d = d; s.rest = b''; s.bad = 0; s.raw = b''; s.new = new; s.pieces = {}; s.extra = []
     def open(s): s.d.cmd('usbd OpenPort')
@@ -104,6 +106,18 @@ class Link:
     def song(s, place, o):                   # a full song: place 0 to 15, or 255 = play it now
         n = -(-len(o) // 66)
         for k in range(n): s.raw_send(b'p' + bytes([place, k, n]) + struct.pack('<H66H', len(o), *(list(o[66 * k:66 * k + 66]) + [0] * 66)[:66]))
+    def files(s, fr):                        # the last message about the recordings: the chip, the file that comes, its number, its next block, and all files that are there
+        l = [f for f in fr if f[0] == ord('R')]; f = l[-1] if l else None
+        return f and dict(chip=f[1], load=f[2], id=struct.unpack('<I', f[4:8])[0], next=struct.unpack('<I', f[8:12])[0], ids=list(struct.unpack(f'<{f[3]}I', f[12:12 + 4 * f[3]])))
+    def file(s, b, sec=60, cut=None):        # a file with recordings goes to the SP-1, as the page does it. cut: stop after so many blocks. Returns the last message, and the time
+        n = len(b) // 512; t0 = s.d.t; s.raw_send(b'F\0' + b[4:8] + struct.pack('<I', n)); r = None
+        while s.d.t - t0 < 8 and not (r and r['load'] and r['id'] == struct.unpack('<I', b[4:8])[0]): s.d.run(.03); fr = s.take(); s.extra += fr; r = s.files(fr) or r
+        if not r or r['load'] != 1: return r, s.d.t - t0
+        p = os.path.join(s.d.dir, 'send.bin'); open(p, 'wb').write(b''.join(frame(b'F\1' + struct.pack('<I', k) + b[512 * k:512 * k + 512]) for k in [*range(1, n), 0][:cut])); t0 = s.d.t; s.d.cmd(f'usbd SendFile "{p}"')
+        while s.d.t - t0 < sec:
+            s.d.run(.05); fr = s.take(); s.extra += fr; r = s.files(fr) or r
+            if r['load'] != 1 or cut and s.d.cmd('usbd Left').strip() in ('0', '0x0', '0x00000000'): break
+        return r, s.d.t - t0
     def ask(s, place, sec=3):                # the full song of a place, as numbers. The frames that come meanwhile are in s.extra
         s.raw_send(b'o' + bytes([place])); got = {}; t0 = s.d.t
         while s.d.t - t0 < sec:
@@ -128,7 +142,7 @@ def pieces(o):                               # {kind: numbers} of a full song; o
     while i + 2 <= len(o) and o[i]: d = list(o[i + 2:i + 2 + o[i + 1]]); q.setdefault(o[i], []).append(d) if o[i] in (4, 7, 9) else q.__setitem__(o[i], d); i += 2 + o[i + 1]
     return q
 def state(f):
-    v = STATE.unpack(f.ljust(69, b'\0')); k = dict(seq=v[1], state=v[2:15], undo=v[15], turn=v[16], active=v[17], led=v[18:26], more=v[26:31], saves=v[31], events=v[32], recnew=v[33], down=v[34], pos=v[35:39], load=v[39], peak=v[40], mv=v[41], flags=v[42], gaps=v[43], long=v[44:47], bank=v[47] & 15, bar=v[47] >> 4, used=v[48], own=v[49], end=v[50], song=v[51], data=v[52], vers=v[53]); return k
+    v = STATE.unpack(f.ljust(71, b'\0')); k = dict(seq=v[1], state=v[2:15], undo=v[15], turn=v[16], active=v[17], led=v[18:26], more=v[26:31], saves=v[31], events=v[32], recnew=v[33], down=v[34], pos=v[35:39], load=v[39], peak=v[40], mv=v[41], flags=v[42], gaps=v[43], long=v[44:47], bank=v[47] & 15, bar=v[47] >> 4, used=v[48], own=v[49], end=v[50], song=v[51], data=v[52], vers=v[53], real=v[54]); return k
 def song(ch, g=(100, 160, 420, 450, 0, 13, 0), seed=(1, 2, 3, 4), own=(0, 0, 0, 0)):
     return struct.pack('<65h', *[x for c in ch for x in c], *g, -1, 0, *seed, *own)
 R = lambda snd, chord, rhy, mode=0, octv=3: [0, octv, chord, rhy, 500, snd, mode, 1, 0, 0, 0, 800]

@@ -9,7 +9,7 @@
  *
  * From the SP-1:
  *   'H' version of this protocol (1), then text: name, version, build
- *   'S' the state, 69 bytes, 40 times each second: see struct wire_state. Before version 0.12 it had 65 bytes, before 0.11 56, and before 0.10 53
+ *   'S' the state, 71 bytes, 40 times each second: see struct wire_state. Before version 0.16 it had 69 bytes, before 0.12 65, before 0.11 56, and before 0.10 53
  *   'P' settings: 48 + 7 + 4 + 4 numbers of 16 bits, after each change
  *   'N' notes: 5 bytes for each changed step: channel * 16 + step, 4 notes
  *   'M' the loops of the present settings: 4, this part, from 0, how many parts, 0 = no
@@ -26,6 +26,9 @@
  *   'Z' the Bluetooth headphones, after each change: enum bt_view in bt.h; 1 = it knows a pair of
  *       headphones, + 2 = the Bluetooth chip works, but it does not have its original program;
  *       and their name (20 letters)
+ *   'R' the recordings of single sounds, after each change: the memory chip, enum real_chip in real.h; the file that comes,
+ *       enum real_load; how many files are there; the number of the file that comes, or of the last one, and its next block; and the
+ *       numbers of all files that are there. Each number has 32 bits
  *   'T' text for a fault report
  * From the page (versions before 0.11 had 'm', 'k', 'w' and 'l' for songs, see usb.js):
  *   'h' hello: send everything again      'd' send the text for a fault report
@@ -43,6 +46,9 @@
  *   'a' the mode of this SP-1: 0 = simple, 1 = full, 2 = band
  *   'x' an option: 1 = the loudest volume, 2 = when it turns off while a song plays; and its
  *       value, see core_option() in core.c
+ *   'F' a file with recordings, see "real sounds" in core.c. 0: a new file, its number and how many blocks it has. The SP-1 answers with 'R'.
+ *       1: a block, its number and 512 bytes: first 1, 2, 3 and so on, and 0 at the end. 2: the data of another program in the
+ *       memory chip can go. 3: the page does not send the rest
  *   'B' "oot!": restart in the updater
  */
 
@@ -53,7 +59,7 @@
 #include <stdint.h>
 
 #define SL_NAME		"Stemless"
-#define SL_VERSION	"0.15.0"
+#define SL_VERSION	"0.16.0"
 
 struct link_info {		/* from the control loop */
 	uint16_t pos[4];	/* faders, 0..1023 */

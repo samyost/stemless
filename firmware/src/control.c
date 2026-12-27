@@ -17,6 +17,7 @@
 #include "inputs.h"
 #include "leds.h"
 #include "link.h"
+#include "real.h"
 #include "safety.h"
 #include "store.h"
 #include "synth.h"
@@ -186,6 +187,8 @@ static void quiet(void)
 	codec_power_down();
 	bt_save(true);
 	bt_down();
+	safety_wdt_feed();
+	real_stop();
 	safety_wdt_feed();
 	store_last();
 }
@@ -563,6 +566,7 @@ FUNC_NORETURN void control_run(void)
 	k_msleep(10);
 	codec_headphones_mute(false);
 	store_start();
+	real_start();
 	bt_start();
 	safety_wdt_feed();
 

@@ -25,12 +25,12 @@ void     core_late(float s);
 void     core_ease(int n);                    /* 0..3: play fewer notes, because the processor is late */
 int      core_down(void);
 int32_t *core_state(void);                   /* 24 numbers */
-int32_t *core_more(void);                    /* 29 numbers */
+int32_t *core_more(void);                    /* 30 numbers */
 int32_t *core_params(void);                  /* 48 */
 int32_t *core_globals(void);                 /* 7 */
 int8_t  *core_hist(void);                    /* 256 */
 int16_t *core_moves(void);                   /* CORE_MOVES numbers: the loops that play now */
-void     core_version(int c, int what);      /* the versions of a sound. what: 0 to 3 = this one, 4 and 5 = the next one and the one before, 6 = one more, 7 = the present one goes away */
+void     core_version(int c, int what);      /* the versions of a sound. what: 0 to 3 = this one, 4 and 5 = the next one and the one before, 6 = one more, 7 = the present one goes away, 8 = the recording */
 void     core_easy(int on, int parts);       /* the band mode; parts: -1 = as before */
 void     core_kind(int k);                   /* the mode: 0 = simple, 1 = full, 2 = band */
 void     core_option(int which, int v);      /* 1 = the loudest volume, 2 = when it turns off, see core.c */
@@ -46,6 +46,18 @@ void     core_clear(int k);                  /* empty a place */
 int      core_place_put(int k, const uint16_t *o, int n); /* write a song to a place. 0 = it is not a song, or the memory does not work */
 int      core_place_get(int k, uint16_t *o); /* returns its length, 0 = empty */
 int      core_place_info(int k, uint8_t *b, int16_t *set); /* CORE_INFO bytes and CORE_BASE numbers; 0 = empty */
+uint32_t core_place_real(int k);             /* the file with its recordings, 0 = none */
+/* the recordings of single sounds, for the thread that reads them from the large memory chip: see "real sounds" in core.c */
+uint32_t core_real_id(void);                 /* the file that the present song needs, 0 = none */
+uint32_t core_real_here(void);               /* the file that is open */
+void    *core_real_room(void);               /* the first three blocks go here. 0 = wait */
+int      core_real_open(void);               /* and then this. 0 = it is not the right file */
+void     core_real_none(uint32_t id);        /* this file is not there, or it cannot be read */
+uint32_t core_real_bad(void);                /* this file is broken, 0 = all is good */
+int      core_real_blocks(void);             /* the blocks of one piece */
+int      core_real_need(void);               /* the first block of the piece that is needed next, below 0 = none */
+void    *core_real_slot(int block);          /* it goes here, and then: */
+void     core_real_done(int block);
 uint32_t core_changed(void);                 /* one bit for each place with a change since the last call; bit 16: the present song, at power-off */
 /* The host gives these three. 56 pages of 4096 bytes, one after the other, empty = 0xFFFFFFFF */
 const uint32_t *chip_map(void);

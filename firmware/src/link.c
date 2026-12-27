@@ -17,13 +17,16 @@
 #include "bt.h"
 #include "control.h"
 #include "inputs.h"
+#include "emmc.h"
 #include "link.h"
+#include "real.h"
 #include "safety.h"
 #include "store.h"
 #include "synth.h"
 
 #define PERIOD_MS	25		/* 40 states each second */
-#define FRAME_MAX	200		/* the longest frame before COBS */
+#define FRAME_MAX	200		/* the longest frame before COBS that goes to the page ... */
+#define FRAME_IN	(6 + EMMC_BLOCK + 1)	/* ... and that comes from it */
 #define HOST_QUIET_MS	3000
 
 struct wire_state {
@@ -51,8 +54,9 @@ struct wire_state {
 	int8_t song;			/* its place, -1 = none */
 	uint16_t data;			/* another number for each song with parts, own sounds or versions, and after each change of these. 0 = it has no data */
 	uint32_t vers;			/* the versions of each sound: core_more() 28 */
+	uint16_t real;			/* the recordings of the song: core_more() 29 */
 } __packed;
-BUILD_ASSERT(sizeof(struct wire_state) == 69);
+BUILD_ASSERT(sizeof(struct wire_state) == 71);
 
 static const struct device *const cdc = DEVICE_DT_GET(DT_NODELABEL(cdc_acm_uart0));
 
@@ -102,13 +106,15 @@ static uint32_t rx_bad;
 
 static uint8_t crc8(const uint8_t *d, size_t n)
 {
+	static const uint8_t half[16] = {	/* four bits at a time */
+		0x00, 0x07, 0x0e, 0x09, 0x1c, 0x1b, 0x12, 0x15, 0x38, 0x3f, 0x36, 0x31, 0x24, 0x23, 0x2a, 0x2d,
+	};
 	uint8_t c = 0;
 
 	while (n--) {
 		c ^= *d++;
-		for (int i = 0; i < 8; i++) {
-			c = (uint8_t)(c & 0x80 ? c << 1 ^ 0x07 : c << 1);
-		}
+		c = (uint8_t)(c << 4) ^ half[c >> 4];
+		c = (uint8_t)(c << 4) ^ half[c >> 4];
 	}
 	return c;
 }
@@ -265,6 +271,7 @@ static void send_state(void)
 	w.song = (int8_t)snap.more[26];
 	w.data = (uint16_t)snap.more[27];
 	w.vers = (uint32_t)snap.more[28];
+	w.real = (uint16_t)snap.more[29];
 	key = k_spin_lock(&info_lock);
 	memcpy(w.pos, info.pos, sizeof(w.pos));
 	w.batt_mv = info.batt_mv;
@@ -344,6 +351,30 @@ static void send_bt(void)
 	f[2] = (uint8_t)(bt_known((char *)f + 3) | bt_changed() << 1);
 	if ((known.all || memcmp(told, f + 1, sizeof(told))) && send(f, 3 + BT_NAME)) {
 		memcpy(told, f + 1, sizeof(told));
+	}
+}
+
+static void send_real(void)
+{
+	static uint32_t told;
+	uint8_t f[12 + 4 * REAL_PLACES + 1] = { 'R' };
+	struct real_view v;
+
+	real_view(&v);
+	if (!known.all && told == v.changes) {
+		return;
+	}
+	f[1] = v.chip;
+	f[2] = v.load;
+	sys_put_le32(v.id, f + 4);
+	sys_put_le32(v.next, f + 8);
+	for (int k = 0; k < REAL_PLACES; k++) {
+		if (v.ids[k]) {
+			sys_put_le32(v.ids[k], f + 12 + 4 * f[3]++);
+		}
+	}
+	if (send(f, 12 + 4 * (size_t)f[3])) {
+		told = v.changes;
 	}
 }
 
@@ -533,6 +564,10 @@ static void send_text(void)
 	if (n) {
 		(void)send(f, 1 + (size_t)n);
 	}
+
+	f[0] = 'T';
+	n = real_tell((char *)f + 1, sizeof(f) - 3);
+	(void)send(f, 1 + (size_t)MIN(n, (int)sizeof(f) - 4));
 }
 
 /* The song that was on its way does not come */
@@ -644,8 +679,19 @@ static bool take(const uint8_t *f, size_t n)
 		}
 		break;
 	case 'v':
-		if (n == 3 && f[1] < 4 && f[2] < 8) {
+		if (n == 3 && f[1] < 4 && f[2] < 9) {
 			(void)synth_post(M_VERSION, f[1], f[2]);
+		}
+		break;
+	case 'F':
+		if (n == 10 && f[1] == 0) {
+			real_begin(sys_get_le32(f + 2), sys_get_le32(f + 6));
+		} else if (n == 6 + EMMC_BLOCK && f[1] == 1) {
+			return real_block(sys_get_le32(f + 2), f + 6);
+		} else if (n == 2 && f[1] == 2) {
+			real_yes();
+		} else if (n == 2 && f[1] == 3) {
+			real_end();
 		}
 		break;
 	case 'q':
@@ -681,11 +727,14 @@ static bool take(const uint8_t *f, size_t n)
 
 static void receive(void)
 {
-	static uint8_t f[FRAME_MAX];
-	static size_t n, waits;		/* a full frame that waits for its turn */
-	static uint8_t code, left;	/* COBS: this block, and its bytes that are still to come */
+	static uint8_t room[2 + FRAME_IN] __aligned(4);
+	uint8_t *const f = room + 2;	/* the data of a block starts at f + 6, and there it must be possible to read words */
+	static size_t was_n, waits;	/* waits: a full frame that waits for its turn */
+	static uint8_t was_code, was_left;	/* COBS: this block, and its bytes that are still to come */
 	static bool bad;
-	uint8_t b;
+	k_spinlock_key_t key;
+	size_t n = was_n;		/* in registers this is much faster */
+	uint32_t code = was_code, left = was_left;
 
 	if (waits) {
 		if (!take(f, waits)) {
@@ -694,43 +743,52 @@ static void receive(void)
 		waits = 0;
 	}
 	for (;;) {
-		k_spinlock_key_t key = k_spin_lock(&rx_lock);
-		uint32_t got = ring_buf_get(&rx_rb, &b, 1);
+		uint8_t *d;
+		uint32_t got, at = 0;
 
+		key = k_spin_lock(&rx_lock);
+		got = ring_buf_get_claim(&rx_rb, &d, 512);
 		k_spin_unlock(&rx_lock, key);
-		if (!got) {
-			if (atomic_cas(&rx_full, 1, 0)) {
-				uart_irq_rx_enable(cdc);	/* now the rest can come */
+		while (at < got && !waits) {
+			uint32_t b = d[at++];
+
+			if (left && b && n < FRAME_IN) {	/* nearly all bytes come this way */
+				f[n++] = (uint8_t)b;
+				left--;
+			} else if (b == 0) {		/* the end of a frame */
+				if (!bad && left == 0 && n >= 2 && crc8(f, n - 1) == f[n - 1]) {
+					waits = take(f, n - 1) ? 0 : n - 1;
+				} else if (n) {
+					rx_bad++;
+				}
+				n = 0;
+				code = left = 0;
+				bad = false;
+			} else if (left == 0) {
+				if (code && code < 255 && n < FRAME_IN) {
+					f[n++] = 0;
+				}
+				code = b;
+				left = b - 1;
+			} else {
+				bad = true;		/* too long: skip to the next zero */
+				left = 1;
 			}
-			return;
 		}
-		if (b == 0) {			/* the end of a frame */
-			if (!bad && left == 0 && n >= 2 && crc8(f, n - 1) == f[n - 1]) {
-				waits = take(f, n - 1) ? 0 : n - 1;
-			} else if (n) {
-				rx_bad++;
-			}
-			n = 0;
-			code = left = 0;
-			bad = false;
-			if (waits) {
-				return;
-			}
+		key = k_spin_lock(&rx_lock);
+		(void)ring_buf_get_finish(&rx_rb, at);
+		k_spin_unlock(&rx_lock, key);
+		if (got && !waits) {
 			continue;
 		}
-		if (left == 0) {
-			if (code && code < 255 && n < sizeof(f)) {
-				f[n++] = 0;
-			}
-			code = b;
-			left = (uint8_t)(b - 1);
-		} else if (n < sizeof(f)) {
-			f[n++] = b;
-			left--;
-		} else {
-			bad = true;		/* too long: skip to the next zero */
-			left = 1;
+		was_n = n;
+		was_code = (uint8_t)code;
+		was_left = (uint8_t)left;
+		/* The buffer has space again: now the rest can come */
+		if (!got && atomic_cas(&rx_full, 1, 0)) {
+			uart_irq_rx_enable(cdc);
 		}
+		return;
 	}
 }
 
@@ -743,10 +801,17 @@ static void link_thread(void *a, void *b, void *c)
 	for (;;) {
 		k_msleep(PERIOD_MS);
 		receive();
+		for (int i = 0; i < PERIOD_MS && real_loads(); i++) {
+			k_msleep(1);		/* a file comes: take it as fast as it can come */
+			receive();
+		}
 		if (quiet_till && (!atomic_get(&dtr) || k_uptime_get() > quiet_till)) {
 			quiet(0);		/* the page is gone: the sound must come back */
 		}
 		if (!atomic_get(&dtr)) {
+			if (real_loads()) {
+				real_end();
+			}
 			continue;
 		}
 		if (atomic_cas(&fresh, 1, 0)) {
@@ -773,6 +838,7 @@ static void link_thread(void *a, void *b, void *c)
 		send_notes();
 		send_easy();
 		send_bt();
+		send_real();
 		known.all = false;
 		send_state();
 		send_list();

@@ -9,7 +9,7 @@ The parts below come from other projects or use facts that they measured. Their 
 | [SP-Mix](https://github.com/chillingartist/sp-mix) | (c) 2026 chillingartist | Copied with small changes: `firmware/src/safety.*`, `board_io.*`, `codec.*`, `inputs.*`, `fader.*`, the start of `usb.c`, and the board files in `firmware/boards`. Followed: the I2S set-up in `synth.c`, which part of the memory stays after an update, and the messages for the Bluetooth chip, their order and its pins in `bt.c`. |
 | [SP-1-dev](https://github.com/timknapen/SP-1-dev) | (c) 2026 Tim Knapen | The pins of the SP-1, the start-up of the headphone chip, the rules of the bootloader. |
 | [sp1-tape-looper](https://github.com/chattock/sp1-tape-looper) | (c) 2026 chattock | The levels of the button ladders, the set-up of the speaker chip, the way to turn off without a pop. |
-| [Wakes](https://github.com/worldwave/wakes) | (c) 2026 Adara Barami, Worldwave | The safety rules, the battery divider. |
+| [Wakes](https://github.com/worldwave/wakes) | (c) 2026 Adara Barami, Worldwave | The safety rules, the battery divider, and how to use the memory chip: `firmware/src/emmc.c` follows its driver, which comes from sp1-tape-looper and SP-1-dev. |
 | [feldd-sp1-firmware](https://github.com/bnjreece/feldd-sp1-firmware) | (c) 2026 Benjamin Reece | Through SP-Mix: the watchdog that the bootloader starts, and the power-up rules. |
 | [rome](https://github.com/jackiscool123123121/rome) | (c) 2024 rome contributors | The packets of the updater and their check numbers, in `web/usb.js`. |
 
@@ -42,6 +42,16 @@ The part of the page that listens to a recording uses this:
 | [Basic Pitch](https://github.com/spotify/basic-pitch) 0.4.0 | Copyright 2022 Spotify AB, Apache License 2.0. The licence and the notices are in `listen/basic-pitch-LICENSE.txt` and `listen/basic-pitch-NOTICE.txt`. |
 
 `listen/weights.h` has the numbers of its network, rounded to 16 bits. `listen/notes.c` runs the network and is a new program in C. Both are also inside `web/listen.js`, `docs/listen.js` and `stemless-sp1.html`.
+
+The part of the page that takes the voice out of a recording uses this:
+
+| Project | Copyright and licence |
+|---|---|
+| [SCNet](https://github.com/starrytong/SCNet), the network of the paper "SCNet: Sparse Compression Network for Music Source Separation" by W. Tong, J. Zhu, J. Chen, S. Kang, T. Jiang, Y. Li, Z. Wu and H. Meng, 2024 | Copyright (c) 2024 starrytong, MIT License, as above. The author says in [issue 35](https://github.com/starrytong/SCNet/issues/35) that this is also the licence of the trained numbers. |
+
+`split/numbers.bin` has the numbers of this network, rounded to 8 and 16 bits. They come from the file `scnet.int8.onnx` of [audiojs](https://huggingface.co/audiojs/scnet). `split/split.c` runs the network and is a new program in C. Both are also inside `web/split.js`. The network learned from the songs of [MUSDB18-HQ](https://zenodo.org/records/3338373). No sound from them is in this project.
+
+A voice in a song is packed in the way of the [Quite OK Audio format](https://qoaformat.org) by Dominic Szablewski, Copyright (c) 2023, MIT License. The two programs for this, in `core/core.c` and `listen/notes.c`, are new.
 
 The other networks, in `listen/nets.js` and in `web/ear.js`, learned from music that the programs in `listen/train` made up. These programs used the sound fonts FluidR3 GM, TimGM6mb and MuseScore General, the voices of eSpeak NG, Flite and SVOX Pico, the singing engine Sinsy with the voice of the Nagoya Institute of Technology (CC BY 3.0), the 40 recordings of singers and their notes in [Vocadito](https://zenodo.org/record/5578807) by R. M. Bittner, K. Pasalo, J. J. Bosch, G. Meseguer-Brocal and D. Rubinstein (CC BY 4.0), and the WORLD vocoder. No sound from them is in this project.
 

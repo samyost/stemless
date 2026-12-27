@@ -7,7 +7,7 @@ namespace Antmicro.Renode.Peripherals.SP1
 {
   // what all parts can see
   public static class Board {
-    public static Panel panel; public static Gpio gpio; public static Codecs codecs; public static PowerClock power; public static Nvmc nvmc; public static I2s i2s; public static Usbd usb; public static Wdt wdt; public static Pwm[] pwm = new Pwm[4]; public static Saadc adc; public static Uarte uart; public static Radio radio; public static Counter counter; public static Ppi ppi;
+    public static Panel panel; public static Gpio gpio; public static Codecs codecs; public static PowerClock power; public static Nvmc nvmc; public static I2s i2s; public static Usbd usb; public static Wdt wdt; public static Pwm[] pwm = new Pwm[4]; public static Saadc adc; public static Uarte uart; public static Radio radio; public static Counter counter; public static Ppi ppi; public static Emmc emmc;
     public static IMachine machine;
     public static void Sync() { if (machine.SystemBus.TryGetCurrentCPU(out var c) && c is BaseCPU b) b.SyncTime(); }   // the exact time inside a piece of code
     public static List<string> faults = new List<string>();
@@ -84,7 +84,8 @@ namespace Antmicro.Renode.Peripherals.SP1
     public Gpio(IMachine m) : base(m) { Board.gpio = this; }
     readonly uint[] o = new uint[2]; readonly uint[,] cnf = new uint[2, 32];
     public override void Reset() { }         // a soft reset resets the pins, but the levels then only matter for a moment
-    public void PowerOn() { Array.Clear(o, 0, 2); for (int p = 0; p < 2; p++) for (int i = 0; i < 32; i++) cnf[p, i] = 2; }
+    public void PowerOn() { Array.Clear(o, 0, 2); for (int p = 0; p < 2; p++) for (int i = 0; i < 32; i++) cnf[p, i] = 2; Board.emmc?.Pins(); }
+    public bool Level(int i) => (cnf[0, i] & 1) == 0 || (o[0] >> i & 1) != 0;   // a line of the memory chip: what the SP-1 puts on it, or up
     public bool High(int p, int i) => (cnf[p, i] & 1) != 0 && (o[p] >> i & 1) != 0;
     public uint Conf(int p, int i) => cnf[p, i];
     public new uint ReadDoubleWord(long a) => Read(a);
@@ -92,6 +93,7 @@ namespace Antmicro.Renode.Peripherals.SP1
       uint v = 0;
       for (int i = 0; i < 32; i++) { uint c = cnf[p, i]; bool h = (c & 1) != 0 ? (o[p] >> i & 1) != 0 : (c >> 2 & 3) == 3;
         if (p == 0 && (c & 1) == 0) { if (i == 27 && Board.panel.Function) h = false; if (i == 22 && Board.panel.Usb && !Board.panel.Full && !High(0, 21)) h = false; if (i == 24 && Board.panel.Usb) h = false; }
+        if (p == 0 && (c & 1) == 0 && (i == 7 && !Board.emmc.Dat || i == 8 && !Board.emmc.Cmd)) h = false;
         if ((c & 1) == 0 && (c & 2) != 0) h = false; if (h) v |= 1u << i; }
       return v;
     }
@@ -100,6 +102,7 @@ namespace Antmicro.Renode.Peripherals.SP1
       int p = a >= 0x800 ? 1 : 0; long b = a - p * 0x300;
       if (b == 0x504) o[p] = v; else if (b == 0x508) o[p] |= v; else if (b == 0x50C) o[p] &= ~v; else if (b == 0x518) { for (int i = 0; i < 32; i++) if ((v >> i & 1) != 0) cnf[p, i] |= 1; } else if (b == 0x51C) { for (int i = 0; i < 32; i++) if ((v >> i & 1) != 0) cnf[p, i] &= ~1u; }
       else if (b >= 0x700 && b < 0x780) cnf[p, (b - 0x700) / 4] = v;
+      Board.emmc?.Pins(); if (p == 0 && (b == 0x508 || b == 0x50C) && (v & ~0x1C0u) == 0) return;   // only the lines of the memory chip
       Board.codecs?.Pins(); Board.radio?.Pins();
     }
   }

@@ -1,5 +1,5 @@
 /* From a recording to a Stemless song: it finds the beat, the drums, the bass, the chords and the melody. Everything happens on this device. */
-const Rec = (() => {
+const REC_CODE = () => {
 'use strict';
 const SR = 22050, HOP = 256, FPS = SR / HOP;
 /* ---------- a fast Fourier transform for real numbers ---------- */
@@ -76,10 +76,10 @@ function tuning(x, wasm) {                   /* how many semitones is the music 
 function stretch(x, r) {                     /* the same sound r times faster in the file: all notes move */
   const n = Math.floor((x.length - 3) / r), o = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i * r, k = Math.floor(t), f = t - k, a = x[k - 1] || 0, b = x[k], c = x[k + 1] || 0, d = x[k + 2] || 0; o[i] = b + .5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); } return o;
 }
-async function listen(x, wasm, tell, side, W) {   /* side: half the difference of left and right, or nothing. W: the numbers of the second network */
+async function listen(x, wasm, tell, side, W, rests) {   /* side: half the difference of left and right, or nothing. W: the numbers of the second network. rests: do not listen where it is silent */
   const e = wasm.exports, T = Math.floor(x.length / HOP) + 1, A = new Float32Array(T * 88), O = new Float32Array(T * 88), at = p => new Float32Array(e.memory.buffer, p, 172 * 88), T2 = (T + 1) >> 1, M = new Float32Array(T2 * MB).fill(-80), S = new Float32Array(T2 * SB).fill(-80), Q = W && new Uint8Array(T * NL); let top = 1e-6; for (const v of x) if (Math.abs(v) > top) top = Math.abs(v); const g = -20 * Math.log10(top), dB = v => Math.min(20, Math.max(-80, v + g));
   for (let t = 0; t < T; t += STEP) {
-    const from = (t - 15) * HOP, m = Math.min(STEP, T - t);
+    const from = (t - 15) * HOP, m = Math.min(STEP, T - t); if (rests) { let v = 0; for (let i = Math.max(0, from); i < Math.min(x.length, from + NS); i++) if (Math.abs(x[i]) > v) v = Math.abs(x[i]); if (v < top * .004) { if (tell) await tell(.8 * Math.min(1, (t + STEP) / T)); continue; } }
     if (side && W) { const r = spectrum(e, side, from); for (let i = 0; i < m; i += 2) for (let b = 0; b < SB; b++) S[(t + i >> 1) * SB + b] = dB(r[(15 + i) * 309 + 56 + b]); }
     const a = new Float32Array(e.memory.buffer, e.notes_in(), NS); for (let i = 0; i < NS; i++) a[i] = x[from + i] || 0;
     e.notes_run(); A.set(at(e.notes_note()).subarray(15 * 88, (15 + m) * 88), t * 88); O.set(at(e.notes_onset()).subarray(15 * 88, (15 + m) * 88), t * 88); if (W) { const r = new Float32Array(e.memory.buffer, e.notes_raw(), 172 * 309); for (let i = 0; i < m; i += 2) for (let b = 0; b < MB; b++) M[(t + i >> 1) * MB + b] = dB(r[(15 + i) * 309 + 20 + b]); lines(Q, t, m, r, g); } if (tell) await tell(.8 * Math.min(1, (t + STEP) / T));
@@ -300,6 +300,19 @@ async function analyze(x, wasm, N, tell = async () => {}, heard, side) {   /* he
   R.chords = played(R);
   const busy = b => { let n = 0; for (let i = phase + b * 16; i < phase + b * 16 + 16; i++) n += (D.kick[i] > 0) + (D.snare[i] > 0) + (D.hat[i] > 0) * .5 + (R.bass[i]?.on ? 1 : 0) + (R.mel[i]?.on ? 1 : 0); return n + (R.chords.act[b * 2] > .4 * R.chords.mid ? 1 : 0) > 1.5; }; let a = 0, z = bars; while (a < z - 1 && !busy(a)) a++; while (z > a + 1 && !busy(z - 1)) z--; R.from = a; R.to = z; R.voices = voices(R); R.look = look(R); return R;
 }
+function half(x) {                           /* every second sample, and no sound above a quarter of the old rate */
+  const h = new Float32Array(48), o = new Float32Array(x.length >> 1); let sum = 0; for (let i = 0; i < 48; i++) { const t = i - 23.5, w = .42 + .5 * Math.cos(Math.PI * t / 24) + .08 * Math.cos(2 * Math.PI * t / 24); sum += h[i] = w * Math.sin(Math.PI * t * .47) / (Math.PI * t); }
+  for (let i = 0; i < o.length; i++) { let v = 0; const a = 2 * i - 23; for (let k = 0; k < 48; k++) v += h[k] * (x[a + k] || 0); o[i] = v / sum; } return o;
+}
+/* The page has taken the voice out of the recording. x: only the voice, 22050 samples in one second. Without the band around him, the page hears the singer better, so R gets new notes for the melody. Where nobody sings for 3 bars or more, the melody stays as it is: there another instrument plays it */
+async function alone(R, x, wasm, tell = async () => {}) {
+  const N = R.N, st = R.st, S = R.S; if (R.slow !== 1) x = stretch(x, R.slow); const L = await listen(x, wasm, v => tell(.9 * v), undefined, N.voice, true), F = slices(L, st), Y = L.V && sung(L.V, st); if (!Y || !N.mel_u) return false;
+  const ml = melody(N, F, Y, LOW, HIGH); if (L.Q && N.ho_a) await held(N, ml, Y, L.Q, st, v => tell(.9 + .1 * v));
+  const at = s => s < S ? st[Math.max(0, s)] * HOP : st[S - 1] * HOP + (s - S + 1) * (st[S - 1] - st[S - 17]) / 16 * HOP, rest = restBars(x, SR, b => at(R.phase + 16 * b), R.bars), old = R.ml, sings = Float32Array.from({ length: S }, (_, i) => 1 - Y.Z[2 * i]);
+  for (let s = 0; s < S; s++) { const b = Math.floor((s - R.phase) / 16); if (b >= 0 && b < R.bars ? !rest[b] : false) continue; for (const k of ['sounds', 'starts']) ml[k].set(old[k].subarray(s * 89, s * 89 + 89), s * 89); sings[s] = Math.min(sings[s], R.sings[s]); }
+  R.ml = ml; R.sings = sings; R.way = habits(ml, 0, S); R.mel = pick(ml, 0, S, LOW, HIGH, { ...R.way, again: AGAIN }); { let n = 0, v = 0; R.mel.forEach((q, i) => { if (q.p >= 0) { n++; v += Math.exp(ml.sounds[i * 89 + q.p - 21]); } }); R.sure = n ? v / n : 1; }
+  if (R.sure >= .6 && R.mel.filter((v, i) => v.p >= 0 && sings[i] > .5).length > .5 * R.mel.filter(v => v.p >= 0).length) R.voices = { ...R.voices, mel: 6, sung: true }; R.notes = null; return true;
+}
 /* ---------- a Stemless song from it: the drums, the bass, the chords and the melody are the four sounds. Each part has 8 bars ---------- */
 const REST = 127, FREE = 13, OWNR = 12, TAPE = 0x5354, NTAPE = 2040, PART = 128;   /* 2040: a long song has one page of the SP-1's memory */
 const TONES = [0, 3, 4, 7, 10, 11];
@@ -467,6 +480,102 @@ function short(R, list, keep) {              /* a song from the sections that st
   const line = (v, k) => Array.from(v.subarray(k * PART, k * PART + PART), c => ({ p: (c >> 1) - 1, on: !!(c & 1) })), plan = Array.from({ length: total / PART }, (_, k) => ({ bass: line(o.bass, k), mel: line(o.mel, k), beat: Array.from(o.drum.subarray(k * PART, k * PART + PART)), chord: { row: Array.from({ length: 16 }, (_, h) => ({ root: Math.max(0, o.root[k * 16 + h]), type: o.type[k * 16 + h] })), on: Array.from({ length: 16 }, (_, h) => o.root[k * 16 + h] >= 0), where: Array.from({ length: 8 }, (_, b) => Array.from({ length: 16 }, (_, i) => !!(o.hits[k * 8 + b] >> i & 1))) } }));
   const song = tape(R, () => plan, plan.length); return { ...song, map, end: end + 20, count };
 }
-return { SR, HOP, FPS, NB, EDGE, fine, fresh, held, joined, spectrum, singer, tuning, stretch, sung, melody, swing, part, played, voices, fft, bands, onsets, tempo, tempos, beats, smooth, grid, peaks, caught, pulse, sixteenths, listen, nets, drums, slices, line, chords, follow, pick, pooled, habits, loop, harmony, chordOf, chordList, fit, chordText, where, when, moved, lite, full, profile, novelty, sig, analyze, song, tape, beatOf, shape, look, blocks, sections, sectionsByEar, choose, head, notes, short };
-})();
+/* ---------- real sounds: the recording of a sound becomes a file that the synth can play in time with the song. See "real sounds" in core.c ---------- */
+const RL = 1240, RS = 48000, RBARS = 512;
+const crc = b => { let c = ~0; for (let i = 0; i < b.length; i++) { c ^= b[i]; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xEDB88320 : 0); } return ~c >>> 0; };
+function cuts(map, steps) {                  /* the pieces of the recording that the song has: from this step of the song to that one, and the step of the recording is so many steps later */
+  if (!map) return [{ from: 0, to: steps, by: 0 }]; let at = 0;
+  return map.map((p, j) => { const n = map[j + 1], to = n ? p.at + p.z - p.a - Math.max(n.pick, p.away || 0) : Math.max(steps, at), o = { from: at, to, by: p.a - p.at }; at = to; return o; }).filter(o => o.to > o.from);
+}
+function timing(R, map, steps) {             /* where each step of the song is in the file, in samples, and where that is in the recording, in seconds */
+  const time = i => when(R, i) / R.slow * RS, l = cuts(map, steps); let at = 0; for (const c of l) { c.at = at; c.t = time(c.from + c.by); at += time(c.to + c.by) - c.t; }
+  const place = s => { const c = l.find(c => s < c.to) || l.at(-1); return c.at + time(s + c.by) - c.t; }; return { list: l, place, end: at };
+}
+function filter(step) {                      /* the numbers between two samples: 512 places with 32 samples each */
+  const o = new Float32Array(513 * 32), cut = Math.min(1, 1 / step) * .96; for (let p = 0; p <= 512; p++) { let sum = 0; for (let j = 0; j < 32; j++) { const x = j - 15 - p / 512, w = Math.abs(x) >= 16 ? 0 : .42 + .5 * Math.cos(Math.PI * x / 16) + .08 * Math.cos(2 * Math.PI * x / 16), v = x === 0 ? cut : Math.sin(Math.PI * x * cut) / (Math.PI * x); sum += o[p * 32 + j] = v * w; } for (let j = 0; j < 32; j++) o[p * 32 + j] /= sum; } return o;
+}
+function tuned(x, rate, slow, wasm) {         /* a recording in the key of the synth, with 48000 samples in one second. Its start stays at the start */
+  const e = wasm.exports || wasm, m = e.memory.buffer, I = new Float32Array(m, e.real_in(), 3 * RL + 64), X = new Float32Array(m, e.real_x(), RL), step = slow * rate / RS, o = new Float32Array(Math.floor(x.length / step)); new Float32Array(m, e.real_table(), 513 * 32).set(filter(step));
+  for (let i = 0; i < o.length; i += RL) { const p = i * step, from = Math.floor(p) - 15, n = Math.ceil(RL * step) + 40, s = Math.max(0, from), t = Math.min(x.length, from + n); I.fill(0, 0, n); if (t > s) I.set(x.subarray(s, t), s - from); e.real_take(p - Math.floor(p), step); o.set(i + RL > o.length ? X.subarray(0, o.length - i) : X, i); }
+  return o;
+}
+function inTime(R, map, steps, x) {          /* x, from tuned(), as the song has it: from its first bar, and only with its sections. Two pieces overlap for 10 ms */
+  const T = timing(R, map, steps), o = new Float32Array(Math.ceil(T.place(16 * Math.ceil(steps / 16))) + 2400), F = 480;
+  T.list.forEach((c, k) => {
+    const more = k + 1 < T.list.length, a = Math.max(0, Math.round(c.at) - (k ? F : 0)), z = more ? Math.round(T.list[k + 1].at) : o.length, by = Math.round(c.t - c.at);
+    for (let i = a; i < z; i++) { let v = x[i + by] || 0; if (k && i < a + F) v *= (i - a) / F; if (more && i >= z - F) v *= (z - i) / F; o[i] += v; }
+  });
+  return o;
+}
+const loudest = x => { let top = 1e-4; for (const v of x) if (v > top) top = v; else if (-v > top) top = -v; return top; };
+function pack(x, wasm) {                     /* one recording in blocks of 512 bytes. The page keeps a voice like this */
+  const e = wasm.exports || wasm, m = e.memory.buffer, X = new Float32Array(m, e.real_x(), RL), O = new Uint8Array(m, e.real_out(), 512), n = Math.ceil(x.length / RL), b = new Uint8Array(512 * n), scale = 31000 / loudest(x);
+  e.real_start(); for (let i = 0; i < n; i++) { X.fill(0); X.set(x.subarray(i * RL, (i + 1) * RL)); if (e.real_pack(scale) < 0) { e.real_start(); e.real_pack(scale); } b.set(O, 512 * i); } return { b, n: x.length, scale };
+}
+function unpack({ b, n, scale }, wasm) {
+  const e = wasm.exports || wasm, m = e.memory.buffer, X = new Float32Array(m, e.real_x(), RL), O = new Uint8Array(m, e.real_out(), 512), o = new Float32Array(n); e.real_start();
+  for (let i = 0; i * RL < n; i++) { O.set(b.subarray(512 * i, 512 * (i + 1))); e.real_unpack(); const k = Math.min(RL, n - i * RL); for (let j = 0; j < k; j++) o[i * RL + j] = X[j] / scale; } return o;
+}
+/* How loud is it for a person? The standard way (ITU-R BS.1770), one value for each tenth of a second */
+function parts10(x, rate) {
+  const K = Math.tan(Math.PI * 1681.974 / rate), V = 10 ** (3.999844 / 20), Q = .7071752, a = 1 + K / Q + K * K, W = Math.tan(Math.PI * 38.13547 / rate), q = .5003270, d = 1 + W / q + W * W, vb = V ** .4996668;
+  const b0 = (V + vb * K / Q + K * K) / a, b1 = 2 * (K * K - V) / a, b2 = (V - vb * K / Q + K * K) / a, a1 = 2 * (K * K - 1) / a, a2 = (1 - K / Q + K * K) / a, c1 = 2 * (W * W - 1) / d, c2 = (1 - W / q + W * W) / d, n = Math.floor(rate / 10), o = new Float32Array(Math.floor(x.length / n));
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0; for (let i = 0, k = 0; k < o.length; k++) { let s = 0; for (let j = 0; j < n; j++, i++) { const u = x[i], y = b0 * u + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2, z = y - 2 * y1 + y2 - c1 * z1 - c2 * z2; x2 = x1; x1 = u; y2 = y1; y1 = y; z2 = z1; z1 = z; s += z * z; } o[k] = s / n; } return o;
+}
+const dB = v => 10 * Math.log10(v + 1e-12);
+function loudness(p, when_) {                /* of these tenths; when_: only these ones. Quiet tenths do not count */
+  let l = [...p].filter((v, i) => (!when_ || when_[i]) && v > 1e-7); const mean = l => l.reduce((s, v) => s + v, 0) / (l.length || 1); const m = mean(l) / 10; l = l.filter(v => v > m); return dB(mean(l));
+}
+function balance(voice, all, rate) {         /* how much louder than the band is the singer, where he sings? */
+  const v = parts10(voice, rate), rest = new Float32Array(all.length); for (let i = 0; i < rest.length; i++) rest[i] = all[i] - voice[i]; const r = parts10(rest, rate), top = Math.max(...v) / 30, on = v.map(x => x > top ? 1 : 0); return loudness(v, on) - loudness(r, on);
+}
+function restBars(x, rate, start, n) {       /* x: only the voice. start(b): where bar b begins, in samples. Which bars belong to a rest of 3 bars or more, where nobody sings? */
+  const p = parts10(x, rate), k = Math.floor(rate / 10), l = [...p].sort((a, b) => a - b), top = l[Math.floor(l.length * .95)] || 0, gate = Math.max(top / 500, 1e-9), o = new Uint8Array(n); if (!top) return o;
+  const on = b => { let c = 0; for (let i = Math.floor(start(b) / k); i < Math.min(p.length, Math.ceil(start(b + 1) / k)); i++) if (p[i] > gate) c++; return c > 1; };   /* a tenth of a second can be a rest of the drums */
+  for (let b = 0; b < n;) { if (on(b)) { b++; continue; } let e = b; while (e < n && !on(e)) e++; if (e - b > 2) o.fill(1, b, e); b = e; } return o;
+}
+function real(R, map, steps, tracks, o, wasm) {   /* tracks: [{ c: the channel, x: from inTime(), gain, tone }]. o: { bpm, key } of the song. Returns the file */
+  const e = wasm.exports || wasm, m = e.memory.buffer, X = new Float32Array(m, e.real_x(), RL), O = new Uint8Array(m, e.real_out(), 512), T = timing(R, map, steps), bars = Math.min(RBARS - 1, Math.ceil(steps / 16)), l = [...tracks].sort((a, b) => a.c - b.c), pieces = Math.ceil(Math.max(...l.map(t => t.x.length)) / RL), f = new Uint8Array(512 * (3 + pieces * l.length));
+  const len = Math.round(T.place(16 * bars) / bars * 256), w = new Uint32Array(f.buffer, 0, 12), late = new Int16Array(f.buffer, 512, RBARS), g = [0, 0, 0, 0], tone = [0, 0, 0, 0]; for (let b = 0; b <= bars; b++) late[b] = Math.max(-32768, Math.min(32767, Math.round((T.place(16 * b) - Math.floor(len * b / 256)) / 8)));
+  l.forEach((t, k) => {
+    const scale = 31000 / loudest(t.x); g[t.c] = Math.min(65535, Math.round((t.gain ?? 1) * 32768 / scale * 4096)); tone[t.c] = t.tone ?? 0;
+    e.real_start(); for (let i = 0; i < pieces; i++) { X.fill(0); X.set(t.x.subarray(i * RL, (i + 1) * RL)); if (e.real_pack(scale) < 0) { e.real_start(); e.real_pack(scale); } f.set(O, 512 * (3 + i * l.length + k)); }
+  });
+  w[0] = 0x31525353; w[2] = pieces; w[3] = 0; w[4] = len; w[5] = bars | l.reduce((q, t) => q | 1 << t.c, 0) << 16; w[6] = o.bpm | (o.key & 255) << 16; w[7] = g[0] | g[1] << 16; w[8] = g[2] | g[3] << 16; w[9] = tone[0] | tone[1] << 16; w[10] = tone[2] | tone[3] << 16;
+  { const t = l.find(t => t.c === 3), free = new Uint32Array(f.buffer, 64, RBARS / 32); if (t) restBars(t.x, RS, b => T.place(16 * b), bars).forEach((v, b) => { if (v) free[b >> 5] |= 1 << (b & 31); }); }   /* there the synth plays its notes: a solo, for example */
+  new Uint32Array(f.buffer, 48, 1)[0] = crc(f.subarray(64, 64 + RBARS / 8)) >>> 0;
+  let h = 0x811C9DC5; for (const [a, z] of [[512, f.length], [8, 44], [48, 512]]) for (let i = a; i < z; i++) h = Math.imul(h ^ f[i], 0x01000193);   /* the number of the file comes from all that is in it. The SP-1 counts it again when the file arrives, and the first block comes last */
+  w[1] = h >>> 0 || 1; w[11] = (crc(f.subarray(0, 44)) ^ crc(f.subarray(512, 1536))) >>> 0; return f;
+}
+/* ---------- work for another thread, so that the page stays fast. The thread keeps the voice for the next job ---------- */
+const jobs = {
+  async read({ x, side, raw }, w, tell) {    /* a recording, and the song from it. raw: the numbers in nets.js */
+    const R = await analyze(x, w, nets(raw), (v, what) => tell([v, what]), undefined, side), q = song(R); R.x = null; R.notes = notes(R); R.B = R.F.X = R.D.X = null; const { N, ...r } = R; return { q, R: r };
+  },
+  async voice({ v, all, slow }, w, tell, own) {   /* v: only the voice, all: the recording, if it is there. The voice gets small, for the memory of the browser */
+    const over = all ? balance(v, all, 44100) : 0; own.v = v; return { ...pack(tuned(v, 44100, slow, w), w), over };
+  },
+  async file({ R, map, steps, kept, band, level, tone, bpm, key }, w) {   /* the file for the synth, for one version of the song. band: how loud the other sounds are; level: of the fader */
+    const x = inTime(R, map, steps, unpack(kept, w)), one = level * level * .7 * (13 / 16) ** 2 * 1.15; return real(R, map, steps, [{ c: 3, x, gain: Math.min(8, Math.max(.1, 10 ** ((band + kept.over - loudness(parts10(x, RS))) / 20) / one)), tone }], { bpm, key }, w);
+  },
+  async notes({ R }, w, tell, own) {         /* better notes for the voice, and the song with them */
+    if (!await alone(R, half(own.v), w, tell)) return null; const q = song(R); R.notes = notes(R); const { N, ...r } = R; return { q, R: r };
+  }
+};
+function thread(bytes) {                     /* bytes: the program from notes.c. A browser without threads does the work in the page */
+  const own = {}, wait = new Map(), start = () => WebAssembly.instantiate(bytes, { m: { log: Math.log, exp: Math.exp } }).then(w => w.instance); let one = null, url = '', n = 0, w = null, ends = null; const gone = new Promise((_, no) => { ends = no; }); gone.catch(() => {});
+  try {
+    url = URL.createObjectURL(new Blob([`const REC_CODE = ${REC_CODE};\nconst Rec = REC_CODE(), own = {}; let w = null; onmessage = async e => { const { id, name, d, bytes } = e.data; try { if (bytes) w = WebAssembly.instantiate(bytes, { m: { log: Math.log, exp: Math.exp } }); if (!name) return postMessage({ id }); const r = await Rec.jobs[name](d, (await w).instance, async p => postMessage({ id, p }), own), b = r && (r.b || r).buffer; postMessage({ id, r }, b ? [b] : []); } catch (x) { postMessage({ id, bad: String(x && x.message || x) }); } };`], { type: 'text/javascript' }));
+    one = new Worker(url); one.onmessage = e => { const { id, p, r, bad } = e.data, q = wait.get(id); if (!q) return; if (p !== undefined) return q.tell?.(p); wait.delete(id); bad ? q.no(new Error(bad)) : q.ok(r); }; one.onerror = e => { e.preventDefault?.(); one = null; const l = [...wait.values()]; wait.clear(); l.forEach(q => q.no(new Error('thread'))); };
+  } catch (e) { one = null; }
+  const ask = (m, move, tell) => new Promise((ok, no) => { const id = ++n; wait.set(id, { ok, no, tell }); one.postMessage({ id, ...m }, move); });
+  let first = one ? Promise.race([ask({ bytes }, []), new Promise((_, no) => setTimeout(() => no(new Error('late')), 8000))]).catch(() => { one?.terminate(); one = null; }) : null;
+  return {
+    async run(name, d, move = [], tell) { await first; if (one) return Promise.race([ask({ name, d }, move, tell), gone]); w ||= await start(); await new Promise(r => setTimeout(r, 20)); return jobs[name](d, w, async p => { tell?.(p); await new Promise(r => setTimeout(r)); }, own); },
+    end() { one?.terminate(); one = null; if (url) URL.revokeObjectURL(url); ends(new Error('stopped')); }
+  };
+}
+return { jobs, thread, half, alone, restBars, tuned, inTime, pack, unpack, parts10, loudness, balance, real, timing, SR, HOP, FPS, NB, EDGE, fine, fresh, held, joined, spectrum, singer, tuning, stretch, sung, melody, swing, part, played, voices, fft, bands, onsets, tempo, tempos, beats, smooth, grid, peaks, caught, pulse, sixteenths, listen, nets, drums, slices, line, chords, follow, pick, pooled, habits, loop, harmony, chordOf, chordList, fit, chordText, where, when, moved, lite, full, profile, novelty, sig, analyze, song, tape, beatOf, shape, look, blocks, sections, sectionsByEar, choose, head, notes, short };
+};
+const Rec = REC_CODE();
 if (typeof module !== 'undefined') module.exports = Rec;

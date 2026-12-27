@@ -55,4 +55,5 @@ boot: SP1.Bootloader @ sysbus 0x60001000
 pwm3: SP1.Pwm @ sysbus 0x4002D000
     id: 3
     IRQ -> nvic@45
+emmc: SP1.Emmc @ sysbus 0x4002F000
 hidden: SP1.Quiet @ sysbus 0x4006E000

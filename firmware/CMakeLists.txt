@@ -14,6 +14,8 @@ target_sources(app PRIVATE
   src/synth.c
   ../core/core.c
   src/store.c
+  src/real.c
+  src/emmc.c
   src/bt.c
   src/link.c
   src/usb.c

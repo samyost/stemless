@@ -9,8 +9,9 @@ One C file is the synth. The browser runs it as WebAssembly, and the SP-1 runs t
 | `core/core.c` | The synth, the sequencer, the controls and the song memory. It uses no other libraries. |
 | `core/styles.py` | The music of the band mode, with its chords, beats and parts. It writes `core/styles.h` and the words on the page. |
 | `core/samples.py` | The four sample songs. It writes `web/samples.js` for the page and `core/samples.h` for the SP-1. |
-| `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/bt.c` is the Bluetooth part, and `src/link.h` describes the USB protocol. |
+| `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/bt.c` is the Bluetooth part, `src/real.c` keeps the voices on the memory chip, and `src/link.h` describes the USB protocol. |
 | `listen/` | The part of the page that listens to a recording: the note network of Basic Pitch in C, small networks for the drums, the bass, the chords, the singer and the melody, and the programs that trained them. |
+| `split/` | The part of the page that takes the voice out of a song: the network SCNet in C, and its numbers. The page loads it only for this, because it has 14 MB. |
 | `web/` | The page. `ear.js` listens to the microphone for one sound. `sounds.js` has more sounds and drum kits. `lyrics.js` finds the lyrics and the time of each word. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
 | `docs/` | The finished website. `site.sh` makes it, and also `stemless-sp1.html`, which is the same page in one file. The parts of the page are in `docs/files/`, and the number in each name comes from its content. The parts of older versions stay there for some weeks, because a page that is open can still ask for them. For the same reason, `docs/` has the `.js` files of version 21. |
 | `test/` | The tests of the core, of the page, and of the firmware on a simulated SP-1. They are in [their own README](test/README.md). |
@@ -22,6 +23,7 @@ python3 core/styles.py    # only after a change of a style
 python3 core/samples.py   # only after a change of a sample song or of web/sounds.js
 ./build.sh                # core -> WebAssembly (clang) and a library for the tests (gcc)
 listen/build.sh           # only after a change in listen/: makes web/listen.js
+split/build.sh            # only after a change in split/: makes web/split.js
 firmware/build.sh         # needs Zephyr 4.3.1 and its SDK 0.17.4; see the top of the script
 ./site.sh                 # makes docs/ and stemless-sp1.html
 ```
@@ -39,11 +41,13 @@ There is one firmware file for all modes. The page writes the mode and the optio
 | Address | Use |
 |---|---|
 | `0x00000` to `0x1FFFF` | The updater of the SP-1. Stemless never writes here, so you can always load another firmware. |
-| `0x20000` to `0xC5FFF` | This firmware, with about 200 KB. |
+| `0x20000` to `0xC5FFF` | This firmware, with about 210 KB. |
 | `0xC6000` to `0xC6FFF` | Your Bluetooth headphones: their address, their name and their key. |
 | `0xC7000` to `0xF6FFF` | The 16 songs and the last settings, one or two pages for each. Nobody has measured yet if they stay there when you load a new version, so the page keeps a copy. |
 | `0xF7000` to `0xFEFFF` | The songs of the versions before 0.11, and the band mode. This part stays when you load a new version. |
 | `0xFF000` to `0xFFFFF` | It belongs to the updater. Stemless never writes here. |
+
+The SP-1 also has a memory chip with 4 GB. Stemless uses only its last 321 MB, for the voices of 20 songs. If another program has data there, the page asks you first. When this space is full, the oldest voice that none of your saved songs needs makes room for a new one.
 
 The Bluetooth chip has a memory of its own. Stemless uses the original program in it, and never changes it.
 
