@@ -1,6 +1,6 @@
 # How the small networks are made
 
-`../nets.js` has the numbers of nine small networks: the drums, the bass, the melody, the chords, the start of the bar, the usual beats, the start of a chord, the singer, and new syllables in a held note. They learned from made-up music only. No real song is in it.
+`../nets.js` has the numbers of nine small networks: the drums, the bass, the melody, the chords, the start of the bar, the usual beats, the start of a chord, the singer, and new syllables in a held note. They learned from made-up music only. No real song is in it. The last one learned a second time, from 40 recordings of people who sing alone.
 
 You need Python with numpy, scipy, jax and pyworld, and the programs fluidsynth (with the sound fonts FluidR3 and TimGM6mb), ffmpeg and espeak-ng.
 
@@ -45,6 +45,22 @@ python3 hold.py 20000 20320 a.npz; python3 hold.py 20320 20640 b.npz      # sing
 python3 holdnet.py hold.npz a.npz b.npz
 python3 exporthold.py hold.npz           # adds it to ../nets.js. Do this again after each exportnets.py
 ```
+
+Made-up singers have soft consonants, and real ones do not. So the network learns once more from real singers. [Vocadito](https://zenodo.org/record/5578807) has 40 short songs without music, and for each one the notes that two trained people wrote down. `singers.cjs` puts made-up music around them, with a room, an echo, a second voice and a limiter. `holdreal.cjs` takes only the moments where both people agree. First it shows how well the network does with songs that it does not know, and then it learns from all of them.
+
+```sh
+clang --target=wasm32 -Os -msimd128 -ffast-math -nostdlib -fno-builtin-memset -fno-builtin-memcpy -fvisibility=hidden -Wl,--no-entry -Wl,--export-dynamic -Wl,--strip-all -Wl,-z,stack-size=65536 -Wl,--export=__heap_base -o learn.wasm learn.c
+node holdreal.cjs vocadito.zip           # about half an hour. It writes the numbers into ../nets.js
+```
+
+For songs that the network does not know, it is right in this many of all pairs of a new syllable and a held note:
+
+| | only made-up singers | and real singers |
+|---|---|---|
+| the voice alone | 94.0 % | 96.7 % |
+| with music | 88.5 % | 92.9 % |
+| with music and effects | 86.0 % | 91.7 % |
+| the same, and the voice is 5 dB softer | 80.7 % | 87.7 % |
 
 ## The microphone of one sound
 

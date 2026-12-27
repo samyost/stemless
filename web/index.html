@@ -427,7 +427,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <li><h3>it turns off by itself</h3><p>an SP-1 does this when nobody touches it for 10 minutes. while a song plays, it waits for 1 hour. you can change this in the menu of the modes.</p></li>
     </ul>
   </details>
-  <p class="fine_">this is test version 22 of stemless, a private project. teenage engineering did not make it. some goofball did.</p>
+  <p class="fine_">this is test version 23 of stemless, a private project. teenage engineering did not make it. some goofball did.</p>
 </aside>
 </div>
 
@@ -1426,7 +1426,7 @@ async function savedAgain(n) {
   const { it, from } = dots, v = onButtons()[n], B = await bigOf(it); dotsOff(); if (!B || !v) return; const k = hash(v.l); it.cut = !!(B.R && it.ends[k]); if (it.cut) { await needRec(); if (!B.list) arrange(it); if (it.keeps?.[k]) B.keep = [...it.keeps[k]]; } version(it);
   B.now = { p: [...v.p], g: [...v.g], r: [...v.r || [0, 0, 0, 0]], s: v.s && [...v.s], m: movesOf(v.m), l: v.l, ...ownOf(v), f: [0, 1, 2, 3].map(c => v.p[c * 12 + VOL] / 1000) }; it.len = it.ends[k] ? it.ends[k] / 16 * 240 / it.bpm : it.len; it.said = `this is the version of song ${TITLE(n)} again.`; remember(it, true); await openItem(it, from === 'row'); if (from === 'row' && !wide.matches) panel('', $('more'));
 }
-const changed = it => !!it.big?.now && (!!it.big.first || signs(present(it)) !== signs(it.big.pure || it.big.full));
+const changed = it => !!it.big?.now && (!!it.big.first || signs(present(it)) !== signs({ ...it.big.full, ...it.big.pure }));
 async function original(it) {
   await needRec(); const B = it.big, R = B.R, here = itemOf(nowK) === it; if (B.first) { B.full = B.first.full; if (R) { if (it.heard) Object.assign(R, it.heard); R.notes = B.first.notes; R.parts = asNumbers(B.full.l)[1]; if (!R.lite && cur === it) $('recChords').value = Rec.chordText(R); } B.first = it.heard = null; }
   B.now = version(it); if (B.R) attach(it); const t = here ? newSong(B.now, it.name) : ''; it.said = 'this is the original again.' + (t ? ' ' + t : ''); nowT = ''; remember(it, true); screen(); tabs();

@@ -11,3 +11,4 @@ listen/train/data/
 listen/train/voice/
 *.npz
 *.pkl
+listen/train/learn.wasm
