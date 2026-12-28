@@ -239,9 +239,9 @@ static void to_time(const float *x, float *o) {
   dft(z, o, 1);
 }
 /* ----- the way back: x has the picture of the smaller level already added ----- */
-static void up(const Conv *h, const Strips *u, const float *x, int F, int C, int l, int M, float *o, int Fo, int from4, int to4, int add) {
-  rows_in(x, F, C, qa, sa);
-  for (int f = 0; f < F; f++) { conv_row(h, qa, sa, F, C, f, line, 2 * C); for (int t = 0; t < T; t++) for (int c = 0; c < C; c += 4) ST(temp + t * C + c, wasm_f32x4_mul(LD(line + t * 2 * C + c), vsig(LD(line + t * 2 * C + C + c)))); for (int t = 0; t < T; t++) sb[f * T + t] = finer(temp + t * C, C, qb + ((long)f * T + t) * C); }
+static void up(const Conv *h, const Strips *u, const float *x, int F, int C, int l, int M, float *o, int Fo, int from4, int to4, int add, int again) {   /* again: only the last part of the work, for other channels of the same picture */
+  if (!again) rows_in(x, F, C, qa, sa);
+  if (!again) for (int f = 0; f < F; f++) { conv_row(h, qa, sa, F, C, f, line, 2 * C); for (int t = 0; t < T; t++) for (int c = 0; c < C; c += 4) ST(temp + t * C + c, wasm_f32x4_mul(LD(line + t * 2 * C + c), vsig(LD(line + t * 2 * C + C + c)))); for (int t = 0; t < T; t++) sb[f * T + t] = finer(temp + t * C, C, qb + ((long)f * T + t) * C); }
   int row = 0; const int n4 = to4 - from4, W = 4 * n4; for (int b = 0; b < 3; b++) {
     const int a = b ? LOW[l][b - 1] : 0, z = b < 2 ? LOW[l][b] : Fo, n = KN[b], len = OF[l][b], cut = ((b ? len * n : len + 2) - (z - a)) / 2;
     for (int f = a; f < z; f++) { float *y = o + (long)f * T * W; const float *bias = u[b].b + 4 * from4;
@@ -277,8 +277,8 @@ E float *split_in(void) { return in; }       /* 486400 samples of the left side,
 E float *split_out(void) { return out; }
 static int step;
 E void split_begin(void) { circle(); picture(); step = 0; }
-/* the work in 12 steps, so that the page can show how far it is. which: 0 = drums, 1 = bass, 2 = the other instruments, 3 = the voice. Returns how many steps are left; at 0, the part is in split_out() */
-E int split_step(int which) {
+/* the work in 15 steps, so that the page can show how far it is. Returns how many steps are left. After the last four, one part after the other is in split_out(): the drums, the bass, the other instruments, the voice */
+E int split_step(void) {
   if (!ready) return -1;
   if (step == 0) {
     int row = 0; for (int b = 0; b < 3; b++) { const int from = b ? LOW[0][b - 1] : 0, to = b < 2 ? LOW[0][b] : BINS, n = KN[b], st = b ? n : 1, len = to - from, pad = (b ? (st - len % st) % st : 2) / 2;
@@ -295,8 +295,8 @@ E int split_step(int which) {
     const int l = step - 3; if (l & 1) { two_paths(P[l], freq, F3, TF, 256); for (int f = 0; f < F3; f++) to_time(freq + (long)f * TF * 256, x3 + (long)f * T * 128); } else { two_paths(P[l], x3, F3, T, 128); for (int f = 0; f < F3; f++) to_freq(x3 + (long)f * T * 128, freq + (long)f * TF * 256); }
   } else if (step == 9) {
     for (long i = 0; i < (long)F3 * T * 128; i += 4) ST(s3 + i, wasm_f32x4_add(LD(s3 + i), LD(x3 + i)));
-    up(&H3, U3, s3, F3, 128, 2, 64, s2, F2, 0, 16, 1);
-  } else if (step == 10) up(&H2, U2, s2, F2, 64, 1, 32, s1, F1, 0, 8, 1);
-  else { up(&H1, U1, s1, F1, 32, 0, 16, spec, BINS, which, which + 1, 0); sound(); }
-  return 11 - step++;
+    up(&H3, U3, s3, F3, 128, 2, 64, s2, F2, 0, 16, 1, 0);
+  } else if (step == 10) up(&H2, U2, s2, F2, 64, 1, 32, s1, F1, 0, 8, 1, 0);
+  else { up(&H1, U1, s1, F1, 32, 0, 16, spec, BINS, step - 11, step - 10, 0, step > 11); sound(); }
+  return 14 - step++;
 }

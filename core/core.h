@@ -30,7 +30,7 @@ int32_t *core_params(void);                  /* 48 */
 int32_t *core_globals(void);                 /* 7 */
 int8_t  *core_hist(void);                    /* 256 */
 int16_t *core_moves(void);                   /* CORE_MOVES numbers: the loops that play now */
-void     core_version(int c, int what);      /* the versions of a sound. what: 0 to 3 = this one, 4 and 5 = the next one and the one before, 6 = one more, 7 = the present one goes away, 8 = the recording */
+void     core_version(int c, int what);      /* the versions of a sound. what: 0 to 3 = this one, 4 and 5 = the next one and the one before, 6 = one more, 7 = the present one goes away, 8 = the recording, 9 = the synth again */
 void     core_easy(int on, int parts);       /* the band mode; parts: -1 = as before */
 void     core_kind(int k);                   /* the mode: 0 = simple, 1 = full, 2 = band */
 void     core_option(int which, int v);      /* 1 = the loudest volume, 2 = when it turns off, see core.c */

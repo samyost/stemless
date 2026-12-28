@@ -7,7 +7,7 @@ namespace Antmicro.Renode.Peripherals.SP1
   public class Emmc : Block {                // the chip sees the levels of the pins: the clock P0.06, the data P0.07, the orders P0.08, its power P0.14, its reset P1.08
     public Emmc(IMachine m) : base(m) { Board.emmc = this; t = new After(m, this, "spim3"); }
     readonly After t; bool spimOwns;
-    public const uint Blocks = 7471104; public uint Part { get; set; } = 2048 + 20 * 32768;   /* its size, and the last part, which is the only one that the firmware may change */
+    public const uint Blocks = 7471104; public uint Part { get; set; } = 2048 + 20 * 65536;   /* its size, and the last part, which is the only one that the firmware may change */
     readonly Dictionary<uint, byte[]> mem = new Dictionary<uint, byte[]>();
     enum St { Idle, Ready, Ident, Stby, Tran, Data, Rcv, Prg } St st;
     bool power, clk, cmdLine = true, datLine = true; double onAt;

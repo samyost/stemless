@@ -139,7 +139,7 @@ class Player {
       }
       await sleep(300);
     }
-    return 'the SP-1 did not keep the voice. ';
+    return 'the SP-1 did not keep the recording. ';
   }
   raw(o) { const go = () => this.link.send(o); return this.last = (this.last || Promise.resolve()).then(go, go); }
   send(type, d = []) { const f = [type.charCodeAt(0), ...d]; f.push(crc(f)); return this.raw(new Uint8Array([0, ...pack(f)])); }   /* one after the other: the port takes only one at a time. The first zero ends a broken frame */
@@ -241,7 +241,7 @@ const box = document.createElement('section'); box.id = 'sp1'; box.innerHTML = `
 <p id="uState" role="status"></p>
 <p id="uNow" hidden></p>
 <div id="uCan"><button type="button" class="do" id="uGo">connect my SP-1</button></div>
-<div id="uChip" hidden><p class="warn">the memory chip of your SP-1 has data of another program in the part that stemless uses for voices. this can be music. if you use this part, that data cannot come back.</p><button type="button" class="do" data-u="chip">use this part for voices</button></div>
+<div id="uChip" hidden><p class="warn">the memory chip of your SP-1 has data of another program in the part that stemless uses for recordings. this can be music. if you use this part, that data cannot come back.</p><button type="button" class="do" data-u="chip">use this part of the chip</button></div>
 <details id="uLoad"><summary>put stemless on your SP-1</summary>
   <p class="warn">after this, the original firmware of the SP-1 cannot come back.</p>
   <p>this is an early version. only one person has tested it on a real SP-1 until now.</p>
@@ -304,8 +304,8 @@ async function connect(link, quiet) {
   const me = new Player(link);
   try {
     await me.start(); sp1 = me; const info = { rule: r => me.send('r', [r]), play: q => { now(me, q); return tooOld(me, q) && OLDER; }, modes: !before(me, 15), kind: k => before(me, 15) ? before(me, k ? 8 : 15) ? OLDER : void me.send('e', [k - 1]) : void me.send('a', [k]), option: (n, v) => before(me, 15) ? OLDER : void me.send('x', [n, v]), places: me.places, ties: !before(me, 14), songs: () => me.songs, ready: () => me.ready, save: (n, q) => give(me, n, q),
-      old: before(me, 12) ? OLDER : null, add: o => me.row(255, o), ver: (c, what) => before(me, 12) ? OLDER : void me.send('v', [c, what]), hush: v => before(me, 12) ? OLDER : void me.send('q', [before(me, 13) && v ? 1 : v]), near: () => !before(me, 13) && !!(me.now?.flags & 132), far: () => !!(me.now?.flags & 128),   /* near: only this person hears the SP-1, in headphones. far: they are Bluetooth headphones */
-      files: before(me, 16) ? null : { has: id => !!me.real?.ids.has(id), chip: () => me.real?.chip ?? 0, async send(id, b, tell) { try { return await me.file(id, b, p => { me.sends = p; tell(p); }); } finally { me.sends = null; } }, ask() { me.needs = true; chip(); }, yes: () => me.send('F', [2]) },   /* the recordings of single sounds */
+      old: before(me, 12) ? OLDER : null, add: o => me.row(255, o), ver: (c, what, now) => before(me, 12) ? OLDER : void me.send('v', [c, what > 8 && before(me, 17) ? now : what]),   /* now: the present version of this sound */  hush: v => before(me, 12) ? OLDER : void me.send('q', [before(me, 13) && v ? 1 : v]), near: () => !before(me, 13) && !!(me.now?.flags & 132), far: () => !!(me.now?.flags & 128),   /* near: only this person hears the SP-1, in headphones. far: they are Bluetooth headphones */
+      files: before(me, 16) ? null : { takes: b => before(me, 17) && (b[22] & b[22] - 1) ? 'old' : b.length > (before(me, 17) ? 1 : 2) << 24 ? 'long' : '', has: id => !!me.real?.ids.has(id), chip: () => me.real?.chip ?? 0, async send(id, b, tell) { try { return await me.file(id, b, p => { me.sends = p; tell(p); }); } finally { me.sends = null; } }, ask() { me.needs = true; chip(); }, yes: () => me.send('F', [2]) },   /* the recordings of single sounds. takes: version 0.16 plays only one of them at the same time, and a file has 16 MB there, and 32 MB since version 0.17 */
       async clear(n) { const done = new Promise(ok => { me.waits['c' + n] = ok; setTimeout(() => ok(0), 5000); }); await me.send('c', [n]); return await done ? '' : 'the SP-1 did not clear this place. try again.'; } };
     page.begin(info);
     me.changed = () => { songsShown(); page.slots(); }; me.state = (s, mask, pos, m) => {
@@ -320,7 +320,7 @@ async function connect(link, quiet) {
 }
 function state(n) {
   const v = sp1.name.split(' ')[1]?.replace(',', '') || '?';
-  return `your SP-1 is connected. it has version ${v}.` + (n.flags & 16 ? '' : ' a sound chip in it does not answer. copy the fault text below.') + (n.flags & 64 ? ' its processor is at its limit, so some chords have fewer notes.' : '') + (sp1.sends != null ? ` a voice goes to it now, ${Math.round(100 * sp1.sends)}% is there.` : sp1.real?.chip === 1 ? ' its memory chip does not answer, so it cannot keep a voice.' : '') + (v !== FW.version ? ` this page has version ${FW.version}. to load it, restart the SP-1 in its updater.` : '') + (before(sp1, 15) ? '' : ' you can change its mode at the top of the page.') + (n.flags & 128 ? ` the sound goes to ${sp1.bt?.name || 'your headphones'} over bluetooth.` : n.flags & 4 ? ' the sound comes from the headphones.' : '');
+  return `your SP-1 is connected. it has version ${v}.` + (n.flags & 16 ? '' : ' a sound chip in it does not answer. copy the fault text below.') + (n.flags & 64 ? ' its processor is at its limit, so some chords have fewer notes.' : '') + (sp1.sends != null ? ` the real parts of a song go to it now, ${Math.round(100 * sp1.sends)}% is there.` : sp1.real?.chip === 1 ? ' its memory chip does not answer, so it cannot keep the real parts of a song.' : '') + (v !== FW.version ? ` this page has version ${FW.version}. to load it, restart the SP-1 in its updater.` : '') + (before(sp1, 15) ? '' : ' you can change its mode at the top of the page.') + (n.flags & 128 ? ` the sound goes to ${sp1.bt?.name || 'your headphones'} over bluetooth.` : n.flags & 4 ? ' the sound comes from the headphones.' : '');
 }
 /* the place for the voices can have data of another program. Only the person can say that it may go */
 function chip() { const no = sp1?.needs && sp1.real?.chip === 4; $('uChip').hidden = !no; }

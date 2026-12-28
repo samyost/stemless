@@ -9,9 +9,9 @@ One C file is the synth. The browser runs it as WebAssembly, and the SP-1 runs t
 | `core/core.c` | The synth, the sequencer, the controls and the song memory. It uses no other libraries. |
 | `core/styles.py` | The music of the band mode, with its chords, beats and parts. It writes `core/styles.h` and the words on the page. |
 | `core/samples.py` | The four sample songs. It writes `web/samples.js` for the page and `core/samples.h` for the SP-1. |
-| `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/bt.c` is the Bluetooth part, `src/real.c` keeps the voices on the memory chip, and `src/link.h` describes the USB protocol. |
+| `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/bt.c` is the Bluetooth part, `src/real.c` keeps the real parts of songs on the memory chip, and `src/link.h` describes the USB protocol. |
 | `listen/` | The part of the page that listens to a recording: the note network of Basic Pitch in C, small networks for the drums, the bass, the chords, the singer and the melody, and the programs that trained them. |
-| `split/` | The part of the page that takes the voice out of a song: the network SCNet in C, and its numbers. The page loads it only for this, because it has 14 MB. |
+| `split/` | The part of the page that takes a song apart into the drums, the bass, the singer and the other instruments: the network SCNet in C, and its numbers. The page loads it only for this, because it has 14 MB. |
 | `web/` | The page. `ear.js` listens to the microphone for one sound. `sounds.js` has more sounds and drum kits. `lyrics.js` finds the lyrics and the time of each word. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
 | `docs/` | The finished website. `site.sh` makes it, and also `stemless-sp1.html`, which is the same page in one file. The parts of the page are in `docs/files/`, and the number in each name comes from its content. The parts of older versions stay there for some weeks, because a page that is open can still ask for them. For the same reason, `docs/` has the `.js` files of version 21. |
 | `test/` | The tests of the core, of the page, and of the firmware on a simulated SP-1. They are in [their own README](test/README.md). |
@@ -47,13 +47,13 @@ There is one firmware file for all modes. The page writes the mode and the optio
 | `0xF7000` to `0xFEFFF` | The songs of the versions before 0.11, and the band mode. This part stays when you load a new version. |
 | `0xFF000` to `0xFFFFF` | It belongs to the updater. Stemless never writes here. |
 
-The SP-1 also has a memory chip with 4 GB. Stemless uses only its last 321 MB, for the voices of 20 songs. If another program has data there, the page asks you first. When this space is full, the oldest voice that none of your saved songs needs makes room for a new one.
+The SP-1 also has a memory chip with 4 GB. Stemless uses only its last 641 MB, for the real parts of 20 songs. If another program has data there, the page asks you first. When this space is full, the oldest song that is on none of your buttons makes room for a new one.
 
 The Bluetooth chip has a memory of its own. Stemless uses the original program in it, and never changes it.
 
 ## How well the page hears a recording
 
-In tests with made-up music, the page finds about 9 of 10 drum hits and chords, and 8 to 9 of 10 notes of the bass and the melody. Real recordings are harder. In four real songs with a singer, it found about 5 of 10 sung notes, and about half of the long notes stayed whole. If somebody raps, most notes of the melody are wrong.
+In tests with made-up music, the page first finds about 8 of 10 drum hits, 9 of 10 chords, and 8 to 9 of 10 notes of the bass and the melody. When it has taken the song apart, it listens to each part again, and then it finds 95 of 100 drum hits. Real recordings are harder. In four real songs with a singer, it found about 5 of 10 sung notes, and about half of the long notes stayed whole. If somebody raps, most notes of the melody are wrong.
 
 In tests with made-up voices at the microphone, about 9 of 10 hits and notes are right.
 

@@ -1,6 +1,6 @@
 """The guide and the screen of a song as a person finds them: short chapters, one open at a time, and a drawing for each action."""
 from look import *; import re; from recording import make
-check = Check("the guide"); WAV, _, _ = make('/tmp/small.wav', bars=8)
+check = Check("the guide"); WAV, _, _ = make('/tmp/guide_small.wav', bars=8)
 KEYS = {'fn': 'function', 'play': 'play', '-': 'minus', '+': 'plus'}
 with sync_playwright() as pw:
     for w, h, dark in ((390, 744, False), (320, 568, True), (1280, 800, False)):
@@ -24,7 +24,7 @@ with sync_playwright() as pw:
         if 'mic' in pushed and 'microphone' not in s or any(k in ('up', 'dn') for k in pushed + held) and 'rocker' not in s or any(k in ('-', '+') for k in pushed) and not ('minus' in s or 'plus' in s): bad.append((i['t'][:50], i['p'], s))
     check("the drawings show what the sentences say", not bad, bad); check("no errors", not v.errs, v.errs[:3]); v.close()
     # the screen of a song: the parts are closed, and their values are beside the names
-    v = Look(pw, real=True); v.new(); seen = v.p.evaluate("()=>document.querySelector('#vNew').innerText.split(/\\s+/).length"); check("the recording menu is short", seen <= 50, seen); v.give(WAV); heads = lambda: [t.replace('\n', ' ') for t in v.p.locator('#vSong .ch:visible>summary').all_inner_texts()]; check("the parts of a song, with their values", [re.sub(r'\d:\d\d', 'T', t) for t in heads()] == ['sounds', 'real voice none', 'length T', 'lyrics none', 'chords'], heads()); check("all are closed", v.p.evaluate("()=>[...document.querySelectorAll('#vSong .ch')].every(e=>!e.open)")); seen = v.p.evaluate("()=>document.querySelector('#vSong').innerText.split(/\\s+/).length"); check("the screen of a song is short", seen <= 50, seen)
+    v = Look(pw, real=True); v.new(); seen = v.p.evaluate("()=>document.querySelector('#vNew').innerText.split(/\\s+/).length"); check("the recording menu is short", seen <= 50, seen); v.give(WAV); heads = lambda: [t.replace('\n', ' ') for t in v.p.locator('#vSong .ch:visible>summary').all_inner_texts()]; check("the parts of a song, with their values", [re.sub(r'\d:\d\d', 'T', t) for t in heads()] == ['sounds', 'real parts none', 'length T', 'lyrics none', 'chords'], heads()); check("all are closed", v.p.evaluate("()=>[...document.querySelectorAll('#vSong .ch')].every(e=>!e.open)")); seen = v.p.evaluate("()=>document.querySelector('#vSong').innerText.split(/\\s+/).length"); check("the screen of a song is short", seen <= 50, seen)
     for q, inside in (('#cutBox', '#cutShort'), ('#lyrBox', '#lyrGo'), ('#recMore', '#recUse')): v.p.locator(q + ' summary').tap(); v.wait(80); check("a push opens " + q, v.p.locator(inside).is_visible())
     check("no errors", not v.errs, v.errs[:3]); v.close()
 check.end()

@@ -277,6 +277,11 @@ const sig = v => 1 / (1 + Math.exp(-v));
 function profile(D, F, Bs, phase, S) {       /* how a bar looks if it starts at this sixteenth note: 5 rows of 16 numbers */
   const o = new Float32Array(80), n = new Float32Array(16), no = novelty(F, S); for (let s = 0; s < S; s++) { const k = ((s - phase) % 16 + 16) % 16; n[k]++; o[k] += sig(D.kick[s]); o[16 + k] += sig(D.snare[s]); o[32 + k] += sig(D.hat[s]); o[48 + k] += no[s]; o[64 + k] += Bs[s]; } for (let i = 0; i < 80; i++) o[i] /= n[i % 16] || 1; return o;
 }
+function barStart(N, D, F, Bs, S) {          /* at which of the first 16 steps does a bar start? A small network has learned it from made-up songs, and from many usual ways to play the drums and the bass */
+  const q = profile(D, F, Bs, 0, S), x = new Float32Array(80), H = N.ph_b.length; let top = -1e9, best = 0;
+  for (let r = 0; r < 5; r++) { let m = 0, d = 0; for (let k = 0; k < 16; k++) m += q[r * 16 + k] / 16; for (let k = 0; k < 16; k++) d += (q[r * 16 + k] - m) ** 2 / 16; for (let k = 0; k < 16; k++) x[r * 16 + k] = (q[r * 16 + k] - m) / (Math.sqrt(d) + (r === 3 ? .004 : .06)); }
+  for (let p = 0; p < 16; p++) { const y = x.map((_, i) => x[(i & 112) + ((i + p) & 15)]); let v = 0; for (let i = 0; i < 80; i++) v += y[i] * N.ph_l[i]; for (let h = 0; h < H; h++) { let u = N.ph_b[h]; for (let i = 0; i < 80; i++) u += y[i] * N.ph_a[i * H + h]; if (u > 0) v += u * N.ph_c[h]; } if (v > top) { top = v; best = p; } } return best;
+}
 function novelty(F, S) {                     /* how much the notes change at each step: one half bar before it, compared with one after it */
   const C = new Float32Array(S * 12), o = new Float32Array(S); for (let s = 0; s < S; s++) for (let k = 0; k < 60; k++) C[s * 12 + (k + 21) % 12] += F.a[s * 88 + k];
   for (let s = 0; s < S; s++) { const a = new Float32Array(12), b = new Float32Array(12); for (let i = 0; i < 8; i++) for (let k = 0; k < 12; k++) { if (s - 1 - i >= 0) a[k] += C[(s - 1 - i) * 12 + k]; if (s + i < S) b[k] += C[(s + i) * 12 + k]; } let x = 0, y = 0, z = 0; for (let k = 0; k < 12; k++) { x += a[k] * b[k]; y += a[k] * a[k]; z += b[k] * b[k]; } o[s] = y > .01 && z > .01 ? 1 - x / Math.sqrt(y * z) : 0; } return o;
@@ -291,26 +296,37 @@ async function analyze(x, wasm, N, tell = async () => {}, heard, side) {   /* he
   let slow = 1; if (wasm && !heard) { const { off, clear } = tuning(x, wasm); if (Math.abs(off) > .17 && clear > .12) { slow = 2 ** (-off / 12); x = stretch(x, slow); if (side) side = stretch(side, slow); } }   /* slow: one second of x is so many seconds of the recording */
   const B = bands(x); await tell(.04, 'beat'); const on = onsets(B), g = pulse(on.all), st = sixteenths(g), S = st.length, sw = swing(peaks(on.all), st); if (sw) for (let i = 1; i < S; i += 2) st[i] += sw * (i + 1 < S ? st[i + 1] - st[i - 1] : 0) / 2; await tell(.08, 'notes');
   const L = heard || await listen(x, wasm, v => tell(.08 + .84 * v, 'notes'), side, N.voice), D = drums(N, B, st), F = slices(L, st); await tell(.94, 'notes'); const bs = line(N, 'bass', F, 3, 45, D); await tell(.96, 'notes'); const Y = L.V && sung(L.V, st), ml = Y && N.mel_u ? melody(N, F, Y, LOW, HIGH) : line(N, 'mel', F, LOW, HIGH); if (Y && L.Q && N.ho_a) await held(N, ml, Y, L.Q, st, v => tell(.96 + .02 * v, 'notes')); await tell(.98, 'chords');
-  const start = Float32Array.from({ length: S }, (_, i) => 1 - Math.exp(bs.starts[i * 89 + 88])); let best = [-1e9, 0];
-  for (let p = 0; p < 16; p++) { const q = profile(D, F, start, p, S); let v = 0; for (let r = 0; r < 5; r++) { let m = 0; for (let k = 0; k < 16; k++) m += q[r * 16 + k] / 16; for (let k = 0; k < 16; k++) v += (q[r * 16 + k] - m) * N.phase[r * 16 + k]; } if (v > best[0]) best = [v, p]; }
-  const phase = best[1], bars = Math.floor((S - phase) / 16), C = chords(N, F, phase, bars * 2), ch = harmony(C, bars * 2), bpm = 60 * FPS * (g.beats.length - 1) / (g.beats.at(-1) - g.beats[0]);
+  const start = Float32Array.from({ length: S }, (_, i) => 1 - Math.exp(bs.starts[i * 89 + 88]));
+  const phase = barStart(N, D, F, start, S), bars = Math.floor((S - phase) / 16), C = chords(N, F, phase, bars * 2), ch = harmony(C, bars * 2), bpm = 60 * FPS * (g.beats.length - 1) / (g.beats.at(-1) - g.beats[0]);
   const R = { x, N, slow, seconds: x.length / SR * slow, bpm: bpm / slow, one: g.one, st, S, phase, bars, D, F, bs, ml, C, ch, B, swing: Math.round(sw * 2000), bass: pick(bs, 0, S, 3, 45), way: habits(ml, 0, S) }; R.mel = pick(ml, 0, S, LOW, HIGH, { ...R.way, again: AGAIN }); R.sings = Float32Array.from({ length: S }, (_, i) => Y ? 1 - Y.Z[2 * i] : 0);
   if (L.V) { const { n, a, so } = L.V, on = new Float32Array(n), go = new Float32Array(2 * n); for (let t = 0; t < n; t++) on[t] = 1 - a[t * 46 + VK]; for (let t = 0; t < 2 * n; t++) for (let k = 0; k < VK; k++) if (so[t * VK + k] > go[t]) go[t] = so[t * VK + k]; R.ear = { on, go, fps: FPS / 4 / slow, seconds: R.seconds }; }   /* for the lyrics: how probable a singer is, and the start of a sung note, in the time of the recording */
-  { let n = 0, v = 0; R.mel.forEach((q, i) => { if (q.p >= 0) { n++; v += Math.exp(ml.sounds[i * 89 + q.p - 21]); } }); R.sure = n ? v / n : 1; }   /* how sure the melody is, 0 to 1. It is low if somebody raps */
+  R.sure = sureOf(R);
   R.chords = played(R);
   const busy = b => { let n = 0; for (let i = phase + b * 16; i < phase + b * 16 + 16; i++) n += (D.kick[i] > 0) + (D.snare[i] > 0) + (D.hat[i] > 0) * .5 + (R.bass[i]?.on ? 1 : 0) + (R.mel[i]?.on ? 1 : 0); return n + (R.chords.act[b * 2] > .4 * R.chords.mid ? 1 : 0) > 1.5; }; let a = 0, z = bars; while (a < z - 1 && !busy(a)) a++; while (z > a + 1 && !busy(z - 1)) z--; R.from = a; R.to = z; R.voices = voices(R); R.look = look(R); return R;
 }
+function halver() { const h = new Float64Array(48); let sum = 0; for (let i = 0; i < 48; i++) { const t = i - 23.5, w = .42 + .5 * Math.cos(Math.PI * t / 24) + .08 * Math.cos(2 * Math.PI * t / 24); sum += h[i] = w * Math.sin(Math.PI * t * .47) / (Math.PI * t); } return h.map(v => v / sum); }
 function half(x) {                           /* every second sample, and no sound above a quarter of the old rate */
-  const h = new Float32Array(48), o = new Float32Array(x.length >> 1); let sum = 0; for (let i = 0; i < 48; i++) { const t = i - 23.5, w = .42 + .5 * Math.cos(Math.PI * t / 24) + .08 * Math.cos(2 * Math.PI * t / 24); sum += h[i] = w * Math.sin(Math.PI * t * .47) / (Math.PI * t); }
-  for (let i = 0; i < o.length; i++) { let v = 0; const a = 2 * i - 23; for (let k = 0; k < 48; k++) v += h[k] * (x[a + k] || 0); o[i] = v / sum; } return o;
+  const h = halver(), o = new Float32Array(x.length >> 1); for (let i = 0; i < o.length; i++) { let v = 0; const a = 2 * i - 23; for (let k = 0; k < 48; k++) v += h[k] * (x[a + k] || 0); o[i] = v; } return o;
 }
-/* The page has taken the voice out of the recording. x: only the voice, 22050 samples in one second. Without the band around him, the page hears the singer better, so R gets new notes for the melody. Where nobody sings for 3 bars or more, the melody stays as it is: there another instrument plays it */
+/* The page has taken the recording apart. small(c): one of the parts, 22050 samples in one second: the drums, the bass, the other instruments, the voice. The page hears most of them better without the others, so R gets new notes. What it heard in the full recording still counts, because the networks learned from full recordings */
+function blend(S, a, b, g) {                 /* two opinions about the notes of a line become one. g: how much the second one counts */
+  const o = {}; for (const k of ['sounds', 'starts']) { const x = o[k] = new Float32Array(S * 89); for (let s = 0; s < S; s++) { let m = -1e9, e = 0; for (let i = s * 89; i < s * 89 + 89; i++) { x[i] = a[k][i] * (1 - g) + b[k][i] * g; m = Math.max(m, x[i]); } for (let i = s * 89; i < s * 89 + 89; i++) e += Math.exp(x[i] - m); e = m + Math.log(e); for (let i = s * 89; i < s * 89 + 89; i++) x[i] -= e; } } return o;
+}
+async function apart(R, small, sung_, wasm, tell = async () => {}) {
+  const { N, st, S } = R, part = c => { const x = small(c); return R.slow !== 1 ? stretch(x, R.slow) : x; }, plus = (a, b) => { for (let i = Math.min(a.length, b.length) - 1; i >= 0; i--) a[i] += b[i]; return a; };
+  let x = part(0); const D = drums(N, bands(x), st), full = drums(N, bands(plus(plus(plus(x, part(1)), part(2)), part(3))), st); x = null; for (const k of ['kick', 'snare', 'hat']) R.D[k] = R.D[k].map((v, i) => (v + D[k][i]) / 2); await tell(.05);
+  const F = slices(await listen(plus(part(1), part(2)), wasm, v => tell(.05 + .35 * v)), st); R.bs = blend(S, R.bs, line(N, 'bass', F, 3, 45, full), .7); R.bass = pick(R.bs, 0, S, 3, 45); { const C = chords(N, F, R.phase, R.bars * 2); R.C = R.C.map((v, i) => (v + C[i]) / 2); R.ch = harmony(R.C, R.bars * 2); }
+  if (sung_) await alone(R, small(3), wasm, v => tell(.4 + .6 * v)); else if (N.mel_u) { const L = await listen(plus(part(2), part(3)), wasm, v => tell(.4 + .6 * v), undefined, N.voice); R.ml = blend(S, R.ml, melody(N, slices(L, st), sung(L.V, st), LOW, HIGH), .5); R.way = habits(R.ml, 0, S); R.mel = pick(R.ml, 0, S, LOW, HIGH, { ...R.way, again: AGAIN }); R.sure = sureOf(R); }
+  R.chords = played(R); R.notes = null;
+}
+const sureOf = R => { let n = 0, v = 0; R.mel.forEach((q, i) => { if (q.p >= 0) { n++; v += Math.exp(R.ml.sounds[i * 89 + q.p - 21]); } }); return n ? v / n : 1; };   /* how sure the melody is, 0 to 1. It is low if somebody raps */
+/* x: only the voice, 22050 samples in one second. Without the band around him, the page hears the singer better, so R gets new notes for the melody. Where nobody sings for 3 bars or more, the melody stays as it is: there another instrument plays it */
 async function alone(R, x, wasm, tell = async () => {}) {
   const N = R.N, st = R.st, S = R.S; if (R.slow !== 1) x = stretch(x, R.slow); const L = await listen(x, wasm, v => tell(.9 * v), undefined, N.voice, true), F = slices(L, st), Y = L.V && sung(L.V, st); if (!Y || !N.mel_u) return false;
   const ml = melody(N, F, Y, LOW, HIGH); if (L.Q && N.ho_a) await held(N, ml, Y, L.Q, st, v => tell(.9 + .1 * v));
-  const at = s => s < S ? st[Math.max(0, s)] * HOP : st[S - 1] * HOP + (s - S + 1) * (st[S - 1] - st[S - 17]) / 16 * HOP, rest = restBars(x, SR, b => at(R.phase + 16 * b), R.bars), old = R.ml, sings = Float32Array.from({ length: S }, (_, i) => 1 - Y.Z[2 * i]);
+  const at = s => s < S ? st[Math.max(0, s)] * HOP : st[S - 1] * HOP + (s - S + 1) * (st[S - 1] - st[S - 17]) / 16 * HOP, rest = restBars(parts10(x, SR), SR, b => at(R.phase + 16 * b), R.bars), old = R.ml, sings = Float32Array.from({ length: S }, (_, i) => 1 - Y.Z[2 * i]);
   for (let s = 0; s < S; s++) { const b = Math.floor((s - R.phase) / 16); if (b >= 0 && b < R.bars ? !rest[b] : false) continue; for (const k of ['sounds', 'starts']) ml[k].set(old[k].subarray(s * 89, s * 89 + 89), s * 89); sings[s] = Math.min(sings[s], R.sings[s]); }
-  R.ml = ml; R.sings = sings; R.way = habits(ml, 0, S); R.mel = pick(ml, 0, S, LOW, HIGH, { ...R.way, again: AGAIN }); { let n = 0, v = 0; R.mel.forEach((q, i) => { if (q.p >= 0) { n++; v += Math.exp(ml.sounds[i * 89 + q.p - 21]); } }); R.sure = n ? v / n : 1; }
+  const both = R.ml = blend(S, old, ml, .5); R.sings = sings; R.way = habits(both, 0, S); R.mel = pick(both, 0, S, LOW, HIGH, { ...R.way, again: AGAIN });   /* the song and the voice alone: together they are right more often, and more long notes stay whole */ R.sure = sureOf(R);
   if (R.sure >= .6 && R.mel.filter((v, i) => v.p >= 0 && sings[i] > .5).length > .5 * R.mel.filter(v => v.p >= 0).length) R.voices = { ...R.voices, mel: 6, sung: true }; R.notes = null; return true;
 }
 /* ---------- a Stemless song from it: the drums, the bass, the chords and the melody are the four sounds. Each part has 8 bars ---------- */
@@ -481,7 +497,7 @@ function short(R, list, keep) {              /* a song from the sections that st
   const song = tape(R, () => plan, plan.length); return { ...song, map, end: end + 20, count };
 }
 /* ---------- real sounds: the recording of a sound becomes a file that the synth can play in time with the song. See "real sounds" in core.c ---------- */
-const RL = 1240, RS = 48000, RBARS = 512;
+const RL = 1240, RS = 48000, RBARS = 512, CHS = [0, 1, 2, 3];
 const crc = b => { let c = ~0; for (let i = 0; i < b.length; i++) { c ^= b[i]; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xEDB88320 : 0); } return ~c >>> 0; };
 function cuts(map, steps) {                  /* the pieces of the recording that the song has: from this step of the song to that one, and the step of the recording is so many steps later */
   if (!map) return [{ from: 0, to: steps, by: 0 }]; let at = 0;
@@ -510,18 +526,22 @@ function inTime(R, map, steps, x) {          /* x, from tuned(), as the song has
 const loudest = x => { let top = 1e-4; for (const v of x) if (v > top) top = v; else if (-v > top) top = -v; return top; };
 function pack(x, wasm) {                     /* one recording in blocks of 512 bytes. The page keeps a voice like this */
   const e = wasm.exports || wasm, m = e.memory.buffer, X = new Float32Array(m, e.real_x(), RL), O = new Uint8Array(m, e.real_out(), 512), n = Math.ceil(x.length / RL), b = new Uint8Array(512 * n), scale = 31000 / loudest(x);
-  e.real_start(); for (let i = 0; i < n; i++) { X.fill(0); X.set(x.subarray(i * RL, (i + 1) * RL)); if (e.real_pack(scale) < 0) { e.real_start(); e.real_pack(scale); } b.set(O, 512 * i); } return { b, n: x.length, scale };
+  e.real_start(); for (let i = 0; i < n; i++) { X.fill(0); X.set(x.subarray(i * RL, (i + 1) * RL)); if (e.real_pack(scale) < 0) { e.real_again(); e.real_pack(scale); } b.set(O, 512 * i); } return { b, n: x.length, scale };
 }
-function unpack({ b, n, scale }, wasm) {
+function unpack({ b, n, scale, mask }, wasm, c = 3) {   /* c: which part, if there are more */
+  const l = CHS.filter(c => (mask || 8) >> c & 1), k = l.length, j = Math.max(0, l.indexOf(c));
   const e = wasm.exports || wasm, m = e.memory.buffer, X = new Float32Array(m, e.real_x(), RL), O = new Uint8Array(m, e.real_out(), 512), o = new Float32Array(n); e.real_start();
-  for (let i = 0; i * RL < n; i++) { O.set(b.subarray(512 * i, 512 * (i + 1))); e.real_unpack(); const k = Math.min(RL, n - i * RL); for (let j = 0; j < k; j++) o[i * RL + j] = X[j] / scale; } return o;
+  for (let i = 0; i * RL < n; i++) { const at = 512 * (i * k + j); O.set(b.subarray(at, at + 512)); e.real_unpack(); const z = Math.min(RL, n - i * RL); for (let q = 0; q < z; q++) o[i * RL + q] = X[q] / scale; } return o;
 }
 /* How loud is it for a person? The standard way (ITU-R BS.1770), one value for each tenth of a second */
-function parts10(x, rate) {
+function meter(rate) {                       /* for a sound that comes piece by piece */
   const K = Math.tan(Math.PI * 1681.974 / rate), V = 10 ** (3.999844 / 20), Q = .7071752, a = 1 + K / Q + K * K, W = Math.tan(Math.PI * 38.13547 / rate), q = .5003270, d = 1 + W / q + W * W, vb = V ** .4996668;
-  const b0 = (V + vb * K / Q + K * K) / a, b1 = 2 * (K * K - V) / a, b2 = (V - vb * K / Q + K * K) / a, a1 = 2 * (K * K - 1) / a, a2 = (1 - K / Q + K * K) / a, c1 = 2 * (W * W - 1) / d, c2 = (1 - W / q + W * W) / d, n = Math.floor(rate / 10), o = new Float32Array(Math.floor(x.length / n));
-  let x1 = 0, x2 = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0; for (let i = 0, k = 0; k < o.length; k++) { let s = 0; for (let j = 0; j < n; j++, i++) { const u = x[i], y = b0 * u + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2, z = y - 2 * y1 + y2 - c1 * z1 - c2 * z2; x2 = x1; x1 = u; y2 = y1; y1 = y; z2 = z1; z1 = z; s += z * z; } o[k] = s / n; } return o;
+  const b0 = (V + vb * K / Q + K * K) / a, b1 = 2 * (K * K - V) / a, b2 = (V - vb * K / Q + K * K) / a, a1 = 2 * (K * K - 1) / a, a2 = (1 - K / Q + K * K) / a, c1 = 2 * (W * W - 1) / d, c2 = (1 - W / q + W * W) / d, n = Math.floor(rate / 10), o = [];
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0, s = 0, j = 0; return { o, add(x) {
+    let p1 = x1, p2 = x2, q1 = y1, q2 = y2, r1 = z1, r2 = z2, t = s, k = j; for (let i = 0; i < x.length; i++) { const u = x[i], y = b0 * u + b1 * p1 + b2 * p2 - a1 * q1 - a2 * q2, z = y - 2 * q1 + q2 - c1 * r1 - c2 * r2; p2 = p1; p1 = u; q2 = q1; q1 = y; r2 = r1; r1 = z; t += z * z; if (++k === n) { o.push(t / n); t = k = 0; } }
+    x1 = p1; x2 = p2; y1 = q1; y2 = q2; z1 = r1; z2 = r2; s = t; j = k; } };
 }
+function parts10(x, rate) { const m = meter(rate); m.add(x); return Float32Array.from(m.o); }
 const dB = v => 10 * Math.log10(v + 1e-12);
 function loudness(p, when_) {                /* of these tenths; when_: only these ones. Quiet tenths do not count */
   let l = [...p].filter((v, i) => (!when_ || when_[i]) && v > 1e-7); const mean = l => l.reduce((s, v) => s + v, 0) / (l.length || 1); const m = mean(l) / 10; l = l.filter(v => v > m); return dB(mean(l));
@@ -529,37 +549,70 @@ function loudness(p, when_) {                /* of these tenths; when_: only the
 function balance(voice, all, rate) {         /* how much louder than the band is the singer, where he sings? */
   const v = parts10(voice, rate), rest = new Float32Array(all.length); for (let i = 0; i < rest.length; i++) rest[i] = all[i] - voice[i]; const r = parts10(rest, rate), top = Math.max(...v) / 30, on = v.map(x => x > top ? 1 : 0); return loudness(v, on) - loudness(r, on);
 }
-function restBars(x, rate, start, n) {       /* x: only the voice. start(b): where bar b begins, in samples. Which bars belong to a rest of 3 bars or more, where nobody sings? */
-  const p = parts10(x, rate), k = Math.floor(rate / 10), l = [...p].sort((a, b) => a - b), top = l[Math.floor(l.length * .95)] || 0, gate = Math.max(top / 500, 1e-9), o = new Uint8Array(n); if (!top) return o;
+function restBars(p, rate, start, n) {       /* p: how loud is the voice, from parts10(). start(b): where bar b begins, in samples. Which bars belong to a rest of 3 bars or more, where nobody sings? */
+  const k = Math.floor(rate / 10), l = [...p].sort((a, b) => a - b), top = l[Math.floor(l.length * .95)] || 0, gate = Math.max(top / 500, 1e-9), o = new Uint8Array(n); if (!top) return o;
   const on = b => { let c = 0; for (let i = Math.floor(start(b) / k); i < Math.min(p.length, Math.ceil(start(b + 1) / k)); i++) if (p[i] > gate) c++; return c > 1; };   /* a tenth of a second can be a rest of the drums */
   for (let b = 0; b < n;) { if (on(b)) { b++; continue; } let e = b; while (e < n && !on(e)) e++; if (e - b > 2) o.fill(1, b, e); b = e; } return o;
 }
-function real(R, map, steps, tracks, o, wasm) {   /* tracks: [{ c: the channel, x: from inTime(), gain, tone }]. o: { bpm, key } of the song. Returns the file */
-  const e = wasm.exports || wasm, m = e.memory.buffer, X = new Float32Array(m, e.real_x(), RL), O = new Uint8Array(m, e.real_out(), 512), T = timing(R, map, steps), bars = Math.min(RBARS - 1, Math.ceil(steps / 16)), l = [...tracks].sort((a, b) => a.c - b.c), pieces = Math.ceil(Math.max(...l.map(t => t.x.length)) / RL), f = new Uint8Array(512 * (3 + pieces * l.length));
-  const len = Math.round(T.place(16 * bars) / bars * 256), w = new Uint32Array(f.buffer, 0, 12), late = new Int16Array(f.buffer, 512, RBARS), g = [0, 0, 0, 0], tone = [0, 0, 0, 0]; for (let b = 0; b <= bars; b++) late[b] = Math.max(-32768, Math.min(32767, Math.round((T.place(16 * b) - Math.floor(len * b / 256)) / 8)));
+/* The four parts of a recording come piece by piece, in their order: the drums, the bass, the other instruments, the voice. Each one gets the key of the synth and 48000 samples in one second, and goes into blocks: one block of each part, then the next ones. The page keeps them like this.
+   n: how many samples the recording has, at this rate; top: its loudest one */
+function taker({ n, rate, slow, top }, wasm) {
+  const e = wasm.exports || wasm, m = e.memory.buffer, I = new Float32Array(m, e.real_in(), 3 * RL + 64), X = new Float32Array(m, e.real_x(), RL), O = new Uint8Array(m, e.real_out(), 512), step = slow * rate / RS, len = Math.floor(n / step), pieces = Math.ceil(len / RL);
+  const b = new Uint8Array(2048 * pieces), most = Math.max(1.5 * top, 1e-4), scale = 31000 / most, table = filter(step), few = Math.ceil(RL * step) + 40, x = CHS.map(() => new Float32Array(0)), small = CHS.map(() => new Int16Array(n >> 1)), band = meter(RS), voice = meter(RS), h = halver(); let at = 0, i = 0, j = 0;
+  for (const c of CHS) { e.real_track(c); e.real_start(); } e.real_track(0);
+  return { add(list, last) {
+    new Float32Array(m, e.real_table(), 513 * 32).set(table); for (const c of CHS) { const o = new Float32Array(x[c].length + list[c].length); o.set(x[c]); o.set(list[c], x[c].length); x[c] = o; } const have = at + x[0].length, rest = new Float32Array(RL);
+    for (; i < pieces; i++) {
+      const p = i * RL * step, from = Math.floor(p) - 15, s = Math.max(0, from), t = Math.min(have, from + few); if (!last && from + few > have) break; rest.fill(0);
+      for (const c of CHS) { I.fill(0, 0, few); if (t > s) I.set(x[c].subarray(s - at, t - at), s - from); e.real_take(p - Math.floor(p), step); if ((i + 1) * RL > len) X.fill(0, len - i * RL); if (c === 3) voice.add(X); else for (let k = 0; k < RL; k++) rest[k] += X[k]; e.real_track(c); if (e.real_pack(scale) < 0) { e.real_again(); e.real_pack(scale); } b.set(O, 512 * (4 * i + c)); }
+      band.add(rest);
+    }
+    const from = j, to = last ? n >> 1 : Math.max(j, Math.min(n >> 1, have - 24 >> 1)); for (const c of CHS) { const y = x[c], o = small[c], g = 32767 / most; for (let k = from; k < to; k++) { let v = 0; const a = 2 * k - 23 - at; for (let q = 0; q < 48; q++) v += h[q] * (y[a + q] || 0); v *= g; o[k] = v > 32767 ? 32767 : v < -32768 ? -32768 : Math.round(v); } } j = to;
+    const keep = Math.max(at, Math.min(at + x[0].length, Math.floor(i * RL * step) - 15, 2 * j - 23)); for (const c of CHS) x[c] = x[c].slice(keep - at); at = keep; e.real_track(0);
+  }, small: c => Float32Array.from(small[c], v => v * most / 32767), kept() {
+    const o = { b, n: len, scale, mask: 15, band10: Float32Array.from(band.o), voice10: Float32Array.from(voice.o) }; if (levels(o).sung) return o;
+    /* nobody sings: what is in the part of the voice belongs to the other instruments, and the file has three parts */
+    const q = new Uint8Array(1536 * pieces), y = new Float32Array(RL); e.real_start(); for (let i = 0; i < pieces; i++) { O.set(b.subarray(2048 * i + 1024, 2048 * i + 1536)); e.real_unpack(); y.set(X); O.set(b.subarray(2048 * i + 1536, 2048 * i + 2048)); e.real_unpack(); for (let k = 0; k < RL; k++) X[k] += y[k]; if (e.real_pack(1) < 0) { e.real_again(); e.real_pack(1); } q.set(b.subarray(2048 * i, 2048 * i + 1024), 1536 * i); q.set(O, 1536 * i + 1024); }
+    for (let i = 0; i < small[2].length; i++) small[2][i] = Math.max(-32768, Math.min(32767, small[2][i] + small[3][i])); small[3].fill(0); return { ...o, b: q, mask: 7 };
+  } };
+}
+/* Is there a singer? And how loud is the band, if there is one: where he sings? From the tenths of a second of taker() */
+function levels({ band10, voice10 }) {
+  const top = Math.max(...voice10) / 30, on = voice10.map(v => v > top ? 1 : 0), v = loudness(voice10, on), b = loudness(band10, on), sung = v > -70 && v > b - 20; return { sung, band: sung ? b : loudness(band10) };
+}
+function seal(T, bars, first, blocks, tracks, o, rest) {   /* the first three blocks of a file. first: the sample where the song starts; tracks: [{ c: the channel, scale, gain, tone }]; o: { bpm, key } of the song; rest: the bars where the synth plays the notes of channel 4 */
+  const f = new Uint8Array(1536), w = new Uint32Array(f.buffer, 0, 13), free = new Uint32Array(f.buffer, 64, RBARS / 32), late = new Int16Array(f.buffer, 512, RBARS), len = Math.round(T.place(16 * bars) / bars * 256), g = [0, 0, 0, 0], tone = [0, 0, 0, 0]; for (let b = 0; b <= bars; b++) late[b] = Math.max(-32768, Math.min(32767, Math.round((T.place(16 * b) - Math.floor(len * b / 256)) / 8)));
+  for (const t of tracks) { g[t.c] = Math.min(65535, Math.round((t.gain ?? 1) * 32768 / t.scale * 4096)); tone[t.c] = t.tone ?? 0; } rest?.forEach((v, b) => { if (v) free[b >> 5] |= 1 << (b & 31); });
+  w[0] = 0x31525353; w[2] = blocks.length / 512 / tracks.length; w[3] = first; w[4] = len; w[5] = bars | tracks.reduce((q, t) => q | 1 << t.c, 0) << 16; w[6] = o.bpm | (o.key & 255) << 16; w[7] = g[0] | g[1] << 16; w[8] = g[2] | g[3] << 16; w[9] = tone[0] | tone[1] << 16; w[10] = tone[2] | tone[3] << 16; w[12] = crc(f.subarray(64, 64 + RBARS / 8));
+  let h = 0x811C9DC5; for (const l of [f.subarray(512), blocks, f.subarray(8, 44), f.subarray(48, 512)]) for (let i = 0; i < l.length; i++) h = Math.imul(h ^ l[i], 0x01000193);   /* the number of the file comes from all that is in it. The SP-1 counts it again when the file arrives, and the first block comes last */
+  w[1] = h >>> 0 || 1; w[11] = (crc(f.subarray(0, 44)) ^ crc(f.subarray(512))) >>> 0; return f;
+}
+function real(R, map, steps, tracks, o, wasm, rest) {   /* the whole file, with new blocks. tracks: [{ c, x: what gives its sound, from inTime(), gain, tone }], rest: see seal(), or it comes from the voice */
+  const e = wasm.exports || wasm, m = e.memory.buffer, X = new Float32Array(m, e.real_x(), RL), O = new Uint8Array(m, e.real_out(), 512), T = timing(R, map, steps), bars = Math.min(RBARS - 1, Math.ceil(steps / 16)), l = [...tracks].sort((a, b) => a.c - b.c); let blocks = null;
   l.forEach((t, k) => {
-    const scale = 31000 / loudest(t.x); g[t.c] = Math.min(65535, Math.round((t.gain ?? 1) * 32768 / scale * 4096)); tone[t.c] = t.tone ?? 0;
-    e.real_start(); for (let i = 0; i < pieces; i++) { X.fill(0); X.set(t.x.subarray(i * RL, (i + 1) * RL)); if (e.real_pack(scale) < 0) { e.real_start(); e.real_pack(scale); } f.set(O, 512 * (3 + i * l.length + k)); }
+    const x = typeof t.x === 'function' ? t.x() : t.x, pieces = Math.ceil(x.length / RL); blocks ||= new Uint8Array(512 * pieces * l.length); t.scale = 31000 / loudest(x); if (t.c === 3) rest ||= restBars(parts10(x, RS), RS, b => T.place(16 * b), bars);
+    e.real_start(); for (let i = 0; 512 * i * l.length < blocks.length; i++) { X.fill(0); X.set(x.subarray(i * RL, (i + 1) * RL)); if (e.real_pack(t.scale) < 0) { e.real_again(); e.real_pack(t.scale); } blocks.set(O, 512 * (i * l.length + k)); }
   });
-  w[0] = 0x31525353; w[2] = pieces; w[3] = 0; w[4] = len; w[5] = bars | l.reduce((q, t) => q | 1 << t.c, 0) << 16; w[6] = o.bpm | (o.key & 255) << 16; w[7] = g[0] | g[1] << 16; w[8] = g[2] | g[3] << 16; w[9] = tone[0] | tone[1] << 16; w[10] = tone[2] | tone[3] << 16;
-  { const t = l.find(t => t.c === 3), free = new Uint32Array(f.buffer, 64, RBARS / 32); if (t) restBars(t.x, RS, b => T.place(16 * b), bars).forEach((v, b) => { if (v) free[b >> 5] |= 1 << (b & 31); }); }   /* there the synth plays its notes: a solo, for example */
-  new Uint32Array(f.buffer, 48, 1)[0] = crc(f.subarray(64, 64 + RBARS / 8)) >>> 0;
-  let h = 0x811C9DC5; for (const [a, z] of [[512, f.length], [8, 44], [48, 512]]) for (let i = a; i < z; i++) h = Math.imul(h ^ f[i], 0x01000193);   /* the number of the file comes from all that is in it. The SP-1 counts it again when the file arrives, and the first block comes last */
-  w[1] = h >>> 0 || 1; w[11] = (crc(f.subarray(0, 44)) ^ crc(f.subarray(512, 1536))) >>> 0; return f;
+  const f = new Uint8Array(1536 + blocks.length); f.set(seal(T, bars, 0, blocks, l, o, rest)); f.set(blocks, 1536); return f;
 }
 /* ---------- work for another thread, so that the page stays fast. The thread keeps the voice for the next job ---------- */
 const jobs = {
   async read({ x, side, raw }, w, tell) {    /* a recording, and the song from it. raw: the numbers in nets.js */
     const R = await analyze(x, w, nets(raw), (v, what) => tell([v, what]), undefined, side), q = song(R); R.x = null; R.notes = notes(R); R.B = R.F.X = R.D.X = null; const { N, ...r } = R; return { q, R: r };
   },
-  async voice({ v, all, slow }, w, tell, own) {   /* v: only the voice, all: the recording, if it is there. The voice gets small, for the memory of the browser */
-    const over = all ? balance(v, all, 44100) : 0; own.v = v; return { ...pack(tuned(v, 44100, slow, w), w), over };
+  async parts({ start, list, last }, w, tell, own) {   /* the four parts of the recording, piece by piece. At the end: what the page keeps */
+    if (start) own.take = taker(start, w); own.take.add(list, last); if (!last) return 0; const k = own.take.kept(); own.sung = k.mask === 15; return k;
   },
-  async file({ R, map, steps, kept, band, level, tone, bpm, key }, w) {   /* the file for the synth, for one version of the song. band: how loud the other sounds are; level: of the fader */
-    const x = inTime(R, map, steps, unpack(kept, w)), one = level * level * .7 * (13 / 16) ** 2 * 1.15; return real(R, map, steps, [{ c: 3, x, gain: Math.min(8, Math.max(.1, 10 ** ((band + kept.over - loudness(parts10(x, RS))) / 20) / one)), tone }], { bpm, key }, w);
+  /* the file for the synth, for one version of the song. band: how loud is the band of the synth, without channel 4; at: the levels of the faders. The full song uses the blocks as they are: then only the head is new, and the pieces from p0 to p1 belong to the file */
+  async file({ R, map, steps, kept, band, at, tones, bpm, key }, w) {
+    const l = CHS.filter(c => (kept.mask || 8) >> c & 1), one = c => at[c] ** 2 * .7 * (13 / 16) ** 2 * 1.15, near = g => Math.min(8, Math.max(.1, g)), T = timing(R, map, steps), bars = Math.min(RBARS - 1, Math.ceil(steps / 16)), o = { bpm, key };
+    if (!kept.mask) { const x = inTime(R, map, steps, unpack(kept, w)); return { b: real(R, map, steps, [{ c: 3, x, gain: near(10 ** ((band + kept.over - loudness(parts10(x, RS))) / 20) / one(3)), tone: tones[3] }], o, w) }; }   /* a voice that version 24 of this page has kept */
+    const L = levels(kept), tracks = l.map(c => ({ c, scale: kept.scale, gain: near(10 ** ((band - L.band) / 20) / one(c)), tone: tones[c] })), first = Math.round(T.list[0].t), all = new Uint8Array(bars).fill(1);
+    if (map || first < 0) return { b: real(R, map, steps, tracks.map(t => ({ ...t, x: () => inTime(R, map, steps, unpack(kept, w, t.c)) })), o, w, L.sung ? null : all) };
+    const p0 = Math.floor(first / RL), p1 = Math.min(Math.ceil(kept.n / RL), Math.ceil((first + T.place(16 * bars) + 2400) / RL)); return { p0, p1, head: seal(T, bars, first - p0 * RL, kept.b.subarray(512 * l.length * p0, 512 * l.length * p1), tracks, o, L.sung ? restBars(kept.voice10, RS, b => first + T.place(16 * b), bars) : all) };
   },
-  async notes({ R }, w, tell, own) {         /* better notes for the voice, and the song with them */
-    if (!await alone(R, half(own.v), w, tell)) return null; const q = song(R); R.notes = notes(R); const { N, ...r } = R; return { q, R: r };
+  async notes({ R }, w, tell, own) {         /* better notes, and the song with them. Its sounds stay */
+    const v = R.voices; await apart(R, own.take.small, own.sung, w, tell); R.voices = v; const q = song(R); R.notes = notes(R); const { N, ...r } = R; return { q, R: r };
   }
 };
 function thread(bytes) {                     /* bytes: the program from notes.c. A browser without threads does the work in the page */
@@ -575,7 +628,7 @@ function thread(bytes) {                     /* bytes: the program from notes.c.
     end() { one?.terminate(); one = null; if (url) URL.revokeObjectURL(url); ends(new Error('stopped')); }
   };
 }
-return { jobs, thread, half, alone, restBars, tuned, inTime, pack, unpack, parts10, loudness, balance, real, timing, SR, HOP, FPS, NB, EDGE, fine, fresh, held, joined, spectrum, singer, tuning, stretch, sung, melody, swing, part, played, voices, fft, bands, onsets, tempo, tempos, beats, smooth, grid, peaks, caught, pulse, sixteenths, listen, nets, drums, slices, line, chords, follow, pick, pooled, habits, loop, harmony, chordOf, chordList, fit, chordText, where, when, moved, lite, full, profile, novelty, sig, analyze, song, tape, beatOf, shape, look, blocks, sections, sectionsByEar, choose, head, notes, short };
+return { jobs, thread, half, alone, apart, taker, levels, meter, seal, restBars, tuned, inTime, pack, unpack, parts10, loudness, balance, real, timing, SR, HOP, FPS, NB, EDGE, fine, fresh, held, joined, spectrum, singer, tuning, stretch, sung, melody, swing, part, played, voices, fft, bands, onsets, tempo, tempos, beats, smooth, grid, peaks, caught, pulse, sixteenths, listen, nets, drums, slices, line, chords, follow, pick, pooled, habits, loop, harmony, chordOf, chordList, fit, chordText, where, when, moved, lite, full, profile, novelty, sig, analyze, song, tape, beatOf, shape, look, barStart, blocks, sections, sectionsByEar, choose, head, notes, short };
 };
 const Rec = REC_CODE();
 if (typeof module !== 'undefined') module.exports = Rec;

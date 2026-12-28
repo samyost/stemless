@@ -1,10 +1,10 @@
 /*
  * SPDX-License-Identifier: MIT
  *
- * The recordings of single sounds, for example the voice of a singer. They are on the large memory chip, and a thread brings
- * them to the synth, piece by piece: see "real sounds" in core.c.
+ * The real parts of songs: the drums, the bass, the other instruments and the voice, as recordings. They are on the large
+ * memory chip, and a thread brings them to the synth, piece by piece: see "real sounds" in core.c.
  *
- * They use only the last 321 MB of the chip: one block with a sign, 1 MB later 20 places with 16 MB each. A place has one file, as
+ * They use only the last 641 MB of the chip: one block with a sign, 1 MB later 20 places with 32 MB each. A place has one file, as
  * the page makes it. Its first block is written last, so a file is complete, or it is not there.
  */
 

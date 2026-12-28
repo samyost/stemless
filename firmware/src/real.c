@@ -14,10 +14,11 @@
 #include "store.h"
 #include "synth.h"
 
-#define PLACE_BLOCKS	32768u			/* 16 MB: 14 minutes of one voice */
+#define PLACE_BLOCKS	65536u			/* 32 MB: 7 minutes with all four parts of a song */
 #define GAP		2048u
 #define PART		(GAP + REAL_PLACES * PLACE_BLOCKS)
 #define SIGN		0x4c52534cu
+#define OLD_PART	(GAP + REAL_PLACES * 32768u)	/* the part of version 0.16. It is inside of ours */
 #define MAGIC		0x31525353u		/* of a file, see core.c */
 #define HEAD		3u			/* the blocks before the pieces of a file */
 #define W_AGE		13			/* this number of the first block is ours: a higher one = a newer file */
@@ -77,6 +78,7 @@ static void put_word(int i, uint32_t v)
 static void look(void)
 {
 	uint8_t *f = emmc_frame();
+	uint32_t end = PART;
 	bool empty = true;
 
 	if (!emmc_start() || emmc_blocks() < 2 * PART) {
@@ -97,8 +99,11 @@ static void look(void)
 		changed();
 		return;
 	}
-	/* Zeros, or ones: nobody has written there. 256 looks, one for each 1.25 MB */
-	for (uint32_t b = 0; b < PART && empty; b += PART / 256u) {
+	if (emmc_read(emmc_blocks() - OLD_PART, f) && word(0) == SIGN) {
+		end = PART - OLD_PART;		/* the rest is ours already. Its files come again from the page */
+	}
+	/* Zeros, or ones: nobody has written there. One look for each 2.5 MB */
+	for (uint32_t b = 0; b < end && empty; b += PART / 256u) {
 		empty = emmc_read(base + b, f);
 		for (uint32_t i = 1; i < EMMC_BLOCK && empty; i++) {
 			empty = f[i] == f[0] && (f[0] == 0 || f[0] == 0xff);

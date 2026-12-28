@@ -679,7 +679,7 @@ static bool take(const uint8_t *f, size_t n)
 		}
 		break;
 	case 'v':
-		if (n == 3 && f[1] < 4 && f[2] < 9) {
+		if (n == 3 && f[1] < 4 && f[2] < 10) {
 			(void)synth_post(M_VERSION, f[1], f[2]);
 		}
 		break;

@@ -171,6 +171,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
 #close,#shut{min-height:44px;padding:0 18px;flex:none}
 .pick{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .pick button{padding:8px 10px}
+.quad{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr));max-width:480px;margin:0 0 8px}.quad button{min-height:56px;padding:6px 2px;border-radius:12px;background:var(--soft);font-size:16px;font-weight:600;line-height:1.2}.quad small{display:block;font-size:14px;font-weight:500}.quad button[aria-pressed=true]{background:var(--c);color:#17141c}#realPick{max-width:480px}#realPick .pick{margin:0 0 10px}
 #starts{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .act{padding:0 18px}
 .tick{display:flex;align-items:center;gap:12px;width:fit-content;min-height:44px;margin:-4px 0 8px;font-weight:600;cursor:pointer}.tick input{width:22px;height:22px;margin:0;accent-color:var(--ink);cursor:pointer;flex:none}
@@ -271,7 +272,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
     <div class="bar" id="recBar" hidden><i></i></div>
     <p id="recSaid" role="status"></p>
     <label class="tick"><input type="checkbox" id="lyrAuto" checked><span>find the lyrics<small>only the artist and the title go to lrclib.net.</small></span></label>
-    <label class="tick"><input type="checkbox" id="realAuto" checked><span>keep the real voice<small>button 4 plays the singer.</small></span></label>
+    <label class="tick"><input type="checkbox" id="realAuto" checked><span>keep the real parts<small>the buttons can play them.</small></span></label>
     <p class="fine_">your recording stays on this device. use only music that you are allowed to use.</p>
     <p class="gap"><button type="button" class="act" id="recNone">start with an empty song</button></p>
   </section>
@@ -280,11 +281,11 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
     <div class="pick" id="recBoth"><button type="button" id="recNew" aria-pressed="false">play the song</button><button type="button" id="recOld" aria-pressed="false">play the recording</button></div>
     <div id="backBox" hidden><p><button type="button" class="act" id="songBack">back to the original</button></p></div>
     <details class="ch more_" hidden><summary>sounds</summary><div class="voices"></div></details>
-    <details class="ch" id="realBox"><summary>real voice <small id="realNow"></small></summary>
+    <details class="ch" id="realBox"><summary>real parts <small id="realNow"></small></summary>
       <p id="realSaid" role="status"></p>
       <div class="bar" id="realBar" hidden><i></i></div>
-      <div class="pick" id="realPick" hidden><button type="button" id="realOn" aria-pressed="false">real voice</button><button type="button" id="realOff" aria-pressed="false">notes</button></div>
-      <p class="two"><button type="button" class="act" id="realGo">take the voice out</button><button type="button" class="act" id="realStop" hidden>stop</button><button type="button" class="act" id="realYes" hidden>use this part for voices</button><button type="button" class="act" id="realFile">open a voice file</button><input type="file" id="realIn" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg,.opus" hidden></p>
+      <div id="realPick" hidden><div class="quad"></div><div class="pick"><button type="button" id="realAll" aria-pressed="false">all real</button><button type="button" id="realNone" aria-pressed="false">all synth</button></div></div>
+      <p class="two"><button type="button" class="act" id="realGo">take it apart</button><button type="button" class="act" id="realStop" hidden>stop</button><button type="button" class="act" id="realYes" hidden>use this part of the chip</button><input type="file" id="realIn" accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.ogg,.opus,.mp4,.mov,.webm" hidden></p>
     </details>
     <details class="ch" id="cutBox"><summary>length <small id="cutNow"></small></summary>
       <div class="pick"><button type="button" id="cutFull" aria-pressed="true">full song <small></small></button><button type="button" id="cutShort" aria-pressed="false">short version <small></small></button></div>
@@ -340,9 +341,11 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <li data-p="h:2"><h3>one sound alone</h3><p>stop the song, and then hold a track button.</p></li>
       <li data-p="p:- p:+"><h3>volume</h3><p>push {-} or {+}.</p></li>
       <li class="few_" data-p="p:up p:dn"><h3>another song</h3><p>push the rocker up for the next song, or down for the one before.</p></li>
+      <li class="few_" data-p="h:up h:dn"><h3>fast forward and back</h3><p>hold the rocker. let go, and the song plays on from there.</p></li>
       <li class="few_" data-p="p:fn"><h3>other sounds</h3><p>push {fn}, and the song gets other sounds. push it again to hear others.</p></li>
-      <li class="few_" data-p="p:4"><h3>a real voice</h3><p>in a song from a recording, this button goes from the voice to its notes, and then to off.</p></li>
+      <li class="few_" data-p="p:2"><h3>the real parts</h3><p>in a song from a recording, a track button goes from the real part to the synth, and then to off.</p></li>
       <li class="all_" data-p="pp:up"><h3>surprise</h3><p>push the rocker two times, fast. all arpeggios get a new order. a song from a recording goes to its next part.</p></li>
+      <li class="all_" data-p="pp:up pp:dn"><h3>fast forward and back</h3><p>push the rocker two times, fast, and keep it down.</p></li>
       <li class="own"><h3>the notes</h3><p>tap the notes above the faders to see the full bar. tap them again, and they fall.</p></li>
     </ul>
   </details>
@@ -384,7 +387,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <li data-p="h:up h:2 l:4"><h3>one more</h3><p>keep the rocker up, and hold a track button until the side lights are full. you get a copy that you can change.</p></li>
       <li data-p="h:dn p:2"><h3>the one before</h3><p>keep the rocker down, and push a track button.</p></li>
       <li data-p="h:dn h:2 l:0"><h3>remove it</h3><p>keep the rocker down, and hold a track button until the side lights are off.</p></li>
-      <li data-p="h:up p:4"><h3>a real voice</h3><p>with the rocker up, button 4 changes between the voice and its notes.</p></li>
+      <li data-p="h:up p:2"><h3>the real parts</h3><p>with the rocker up, a track button changes between real and synth.</p></li>
     </ul>
   </details>
   <details class="ch" name="guide"><summary>songs</summary>
@@ -394,7 +397,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <li class="all_" data-p="p1:fn h:2 l:4"><h3>save</h3><p>push {fn}, and then hold a track button until the side lights are full.</p></li>
       <li class="all_" data-p="p1:fn p2:- p2:+"><h3>another bank</h3><p>push {fn}, and then {+} or {-}. the side lights show which bank is open.</p></li>
       <li class="all_" data-p="p1:fn h:- h:2 l:0"><h3>clear</h3><p>push {fn}. keep {-} down, and hold a track button until the side lights are off.</p></li>
-      <li><h3>from a recording</h3><p>push the plus at the top. the page makes a song, keeps the voice, and finds the lyrics.</p></li>
+      <li><h3>from a recording</h3><p>push the plus at the top. the page makes a song, keeps the real parts, and finds the lyrics.</p></li>
       <li><h3>the short way</h3><p>push the arrow on the tab of a song, and choose its place.</p></li>
       <li class="own"><h3>in a file</h3><p class="two"><button type="button" class="act" id="fileSave">save this song</button><button type="button" class="act" id="fileOpen">open a song</button><input type="file" id="fileIn" accept=".json,application/json" hidden></p><p id="fileSaid" role="status"></p></li>
     </ul>
@@ -413,7 +416,6 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
     <p class="gap_"><button type="button" class="act" id="toKind">choose a mode</button></p>
   </details>
   <details class="ch" name="guide"><summary>bluetooth headphones</summary>
-    <p class="lead">this works on an SP-1 with version 0.13 or later.</p>
     <ul class="how">
       <li data-p="h:- h:+ l:4"><h3>connect</h3><p>put your headphones in pairing mode. hold {-} and {+} until the side lights are full.</p></li>
       <li data-p="l:1"><h3>wait</h3><p>one side light runs while it searches. all four blink when it is connected.</p></li>
@@ -426,7 +428,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
     <ul class="how">
       <li class="own" data-p="h:2 s:2"><h3>one hand</h3><p id="how">slide your finger up on a button, and it stays down. push it again to let it go.</p><p><button type="button" class="act" id="lock" aria-pressed="false">all buttons stay down</button></p></li>
       <li class="own"><h3>like the real one</h3><p>play without the notes and the names.</p><p><button type="button" class="act" id="blind" aria-pressed="false">hide them</button></p></li>
-      <li data-p="m:3"><h3>a fader after a change</h3><p>you changed a sound, so the fader is not at its level. move it, and one of these things happens.</p><p class="two" id="rule"><button type="button" class="act" data-r="0" aria-pressed="true">the level jumps</button><button type="button" class="act" data-r="1" aria-pressed="false">the level waits for the fader</button></p></li>
+      <li data-p="m:3"><h3>a fader after a change</h3><p>the fader is not at the level of its sound. choose what happens when you move it.</p><p class="two" id="rule"><button type="button" class="act" data-r="0" aria-pressed="true">the level jumps</button><button type="button" class="act" data-r="1" aria-pressed="false">the level waits for the fader</button></p></li>
       <li><h3>share</h3><p>copy all settings as text.</p><p><button type="button" class="act" id="copy">copy settings</button> <span id="said" role="status"></span></p></li>
     </ul>
   </details>
@@ -435,11 +437,11 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <li><h3>no sound?</h3><p>turn off the silent mode of your phone, and move the faders up.</p></li>
       <li><h3>no bass?</h3><p>use headphones. the speaker of a phone cannot play low notes.</p></li>
       <li><h3>late sound?</h3><p>bluetooth is always late. use a cable. <span id="lag"></span></p></li>
-      <li data-p="h:fn"><h3>on and off</h3><p>hold {fn} for 1 second to turn an SP-1 on. hold it for 3 seconds to turn it off.</p></li>
-      <li><h3>it turns off by itself</h3><p>an SP-1 does this when nobody touches it for 10 minutes. while a song plays, it waits for 1 hour. you can change this in the menu of the modes.</p></li>
+      <li data-p="h:fn"><h3>on and off</h3><p>hold {fn} for 1 second to turn an SP-1 on, and for 3 seconds to turn it off.</p></li>
+      <li><h3>it turns off by itself</h3><p>an SP-1 does this after 10 minutes without a touch, or after 1 hour while a song plays. you can change this in the menu of the modes.</p></li>
     </ul>
   </details>
-  <p class="fine_">this is test version 24 of stemless, a private project. teenage engineering did not make it. some goofball did. the <a href="https://github.com/samyost/stemless" style="color:inherit">source code</a> is open, and it uses <a href="https://github.com/samyost/stemless/blob/main/NOTICE.md" style="color:inherit">the work of others</a>.</p>
+  <p class="fine_">this is test version 25 of stemless, a private project. teenage engineering did not make it. some goofball did. the <a href="https://github.com/samyost/stemless" style="color:inherit">source code</a> is open, and it uses <a href="https://github.com/samyost/stemless/blob/main/NOTICE.md" style="color:inherit">the work of others</a>.</p>
 </aside>
 </div>
 
@@ -464,7 +466,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
   <button type="button" class="act" id="dotUndo" hidden>put it back</button>
 </div>
 
-<script src="files/core-wasm-82160d7f.js"></script>
+<script src="files/core-wasm-6a989e4e.js"></script>
 <script src="files/engine-172479b5.js"></script>
 <script src="files/sounds-dd04a543.js"></script>
 <script src="files/samples-9e3d0172.js"></script>
@@ -539,7 +541,7 @@ const asText = a => { const b = new Uint8Array(Uint16Array.from(a).buffer); let 
 const asNumbers = t => { try { const b = Uint8Array.from(atob(t), c => c.charCodeAt(0)); return b.length % 2 || b.length > 4080 ? null : [...new Uint16Array(b.buffer)]; } catch (e) { return null; } };
 const longOf = v => typeof v?.l === 'string' && v.l.length < 12000 ? v.l : null;
 const asRow = v => v && Song.make({ ...v, l: v.l ? asNumbers(v.l) : null }), loadOf = (v, f) => ({ o: asRow(v), f: [...f], v: v.g[5] });   /* as the synth wants it */
-/* what a song can have besides its settings and its notes: its own sounds, the versions of the sounds that do not play now, and which ones play (as in core.c), its last step, the number of the file with its real voice, and its name */
+/* what a song can have besides its settings and its notes: its own sounds, the versions of the sounds that do not play now, and which ones play (as in core.c), its last step, the number of the file with its real parts, and its name */
 const ownOf = v => ({ x: Array.isArray(v?.x) && v.x.length === 4 ? v.x.map(a => Array.isArray(a) && a.length > 2 && a.length < 24 && a.every(Number.isFinite) ? [...a] : null) : [null, null, null, null], w: Array.isArray(v?.w) ? [0, 1].map(i => nums(v.w[i], 24) ? [...v.w[i]] : null) : [null, null], v: Array.isArray(v?.v) ? v.v.filter(a => Array.isArray(a) && a.length > 16 && a.length < 284 && a.every(Number.isFinite)).slice(0, 12).map(a => [...a]) : [], u: nums(v?.u, 3) ? [...v.u] : null, end: v?.end > 0 ? v.end | 0 : 0, real: v?.real > 0 ? v.real >>> 0 : 0, name: typeof v?.name === 'string' ? v.name.slice(0, 120) : '' });
 const DATA = ['l', 'x', 'w', 'v', 'u', 'end', 'real', 'name'];
 const fromRow = o => { const v = o && Song.read(o); if (!v) return null; const { p, g, s, r, m, l } = v; return { p, g, s, r, m, l: l ? asText(l) : null, ...ownOf(v) }; };
@@ -689,7 +691,7 @@ const layerOf = s => (s[144] & 15) > 3 ? 6 : s[3] >= 0 ? 1 : s[4] ? 2 : s[143] ?
 function view(s) {
   const P = c => { const q = patch.p.slice(c * 12, c * 12 + 12); q[SND] &= 15; return q; }, G = patch.g, play = s[0], L = layerOf(s), mode = s[144] & 15, spin = s[144] >> 4, n = said || {}, is = k => n.k === k;
   const c = L === 1 ? s[3] : s[2], h = P(c), W = sounds(c), dr = h[SND] === DRUMS, rec = s[163] ? nearest(s[163] >> 3) : 0, parts = s[145] >> 8 & 255, few = s[165] >> 13 & 1, back = 'To go back, hold {hfn} and push {-}.', looped = [0, 1, 2, 3].filter(l => loopLen(s, c, l));
-  const v = { tone: 'dark', names: [0, 1, 2, 3].map(c => realOf(s, c).on ? 'Real voice' : nameOf(c)), trk: 'black', door: 'grey', icon: play ? 'stop' : 'play', off: [0, 1, 2, 3].map(c => !!(P(c)[MUTE] & 1)), q: [0, 1, 2, 3].map(c => P(c)[VOL] / 1000), pic: 'score', c: [], idle: [], heads: [], sel: c };
+  const v = { tone: 'dark', names: [0, 1, 2, 3].map(c => realOf(s, c).on ? REAL[c] : nameOf(c)), trk: 'black', door: 'grey', icon: play ? 'stop' : 'play', off: [0, 1, 2, 3].map(c => !!(P(c)[MUTE] & 1)), q: [0, 1, 2, 3].map(c => P(c)[VOL] / 1000), pic: 'score', c: [], idle: [], heads: [], sel: c };
   const stays = ['This button stays down now.', 'Push it again to release it.'], put = (a, b, ...c) => { v.a = a; v.b = b; v.c = c; }, note = c => NOTE[(P(c)[ROOT] + G[4] + 120) % 12];
   const edit = () => { v.tone = v.lane = c; v.pic = 'lane'; v.heads = dr ? ['Tuning', 'Kit', 'Beat', 'Tone'] : ['Root note', 'Chord', 'Rhythm', 'Tone']; v.q = [(h[ROOT] + .5) / 12, (h[CH] + .5) / 12, (h[RHY] + .5) / ((dr ? beatOwn(c) : patch.r[c]) || h[RHY] > 12 ? 13 : 12), h[TONE] / 1000]; if (h[RHY] > 12) v.q[2] = 12.5 / 13; };
   const change = () => {                     /* what the last touch has done to this channel */
@@ -705,10 +707,13 @@ function view(s) {
   };
   if (L === 0) {
     if (few) { if (nudges()) { v.up = 'Later'; v.dn = 'Earlier'; } else v.hr = 'Songs'; v.hf = 'Sounds'; }   /* after a recording, the rocker moves it for some seconds */
-    v.vers = true; const lean = leans(), which = verOf(s, n.c & 3), t = sounds(n.c & 3); if (lean) v.names = [0, 1, 2, 3].map(c => { const q = verOf(s, c); return realOf(s, c).on ? 'Real voice' : `${q.next} of ${q.n}`; });
+    v.vers = true; const fast = s[167] >> 7 & 1, lean = fast ? undefined : leans(), which = verOf(s, n.c & 3), t = sounds(n.c & 3); if (lean) v.names = [0, 1, 2, 3].map(c => { const q = verOf(s, c); return realOf(s, c).on ? REAL[c] : `${q.next} of ${q.n}`; });
     if (NEWS.includes(n.k)) v.focus = v.hue = n.c & 3;
     const real = is('mute') ? realOf(s, n.c) : null;
-    if (real?.has) { v.focus = v.hue = n.c; const b = `{${n.c + 1}}`, off = P(n.c)[MUTE] & 1; if (few) off ? put('The voice is', 'off', `Push ${b} again to hear`, 'the real voice.') : real.on ? put('You hear', 'the real voice', `Push ${b} again to hear its notes.`) : put('You hear', 'the notes of the voice', `Push ${b} again to turn them off.`); else off ? put('The voice is', 'off', `Push ${b} again to turn it on.`) : real.on ? put('You hear', 'the real voice', `Hold {up} and push ${b}`, 'to hear its notes.') : put('You hear', 'the notes of the voice', `Hold {up} and push ${b}`, 'to hear the real voice.'); }
+    const at_ = (s[145] >> 16 & 255) * 128 + (s[167] >> 4 & 7) * 16 + s[1], min = n => { const t = Math.floor(n * 15 / G[0]); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+    if (fast) put('The song goes', keys[8]._down ? 'back' : 'forward', ...parts ? [`It is at ${min(at_)} of ${min(s[168] >> 8 || parts * 128)}.`] : [], 'Let go, and it plays on from there.');
+    else if (is('mute') && n.c === 3 && !real.has && realOf(s, 2).on && !(P(2)[MUTE] & 1)) { v.focus = v.hue = 2; put('The melody is', 'in the real chords', `Push {3} to hear the synth.`); }   /* a song without a singer */
+    else if (real?.has) { v.focus = v.hue = n.c; const b = `{${n.c + 1}}`, w = ROLE[n.c], off = P(n.c)[MUTE] & 1, are = n.c & 1 ? 'is' : 'are', it = n.c & 1 ? 'it' : 'them'; if (off) put(`The ${w} ${are}`, 'off', ...few ? [`Push ${b} again to hear`, `the real ${w}.`] : [`Push ${b} again to turn ${it} on.`]); else put('You hear', `the ${real.on ? 'real' : 'synth'} ${w}`, ...few ? [real.on ? `Push ${b} again to hear the synth.` : `Push ${b} again to turn ${it} off.`] : [`Hold {up} and push ${b}`, `to hear the ${real.on ? 'synth' : 'real'} ${w}.`]); }
     else if (is('version')) which.next !== which.now ? put('The next bar starts', `version ${which.next}`, `${t.The} ${t.have} ${which.n} versions.`) : put(`${t.The} ${t.play}`, `version ${which.now} of ${which.n}`, ...lean ? [] : help('version', [few ? LIGHTS : `Hold {up} and push {${(n.c & 3) + 1}} for the next one.`]));
     else if (is('moved')) { v.focus = v.hue = n.c; put(`${t.The} ${t.play}`, n.x < 0 ? 'one step earlier' : 'one step later', 'Is it still late? Push {dn}.', 'Is it early? Push {up}.'); }
     else if (is('vnew') && n.x && nudges()) put(`${t.The} ${t.play}`, `your ${n.x}`, 'Is it late? Push {dn}.', 'Is it early? Push {up}.');
@@ -748,8 +753,8 @@ function view(s) {
     v.tone = v.lane = 'grey'; v.heads = ['Tempo', 'Swing', 'Echo', 'Reverb']; v.hr = 'Key'; v.hp = few ? '' : G[6] ? 'Together' : 'In turn'; v.mid = 'Undo'; v.back = true; v.door = 'held'; v.q = [(G[0] - 60) / 120, G[1] / 1000, G[2] / 1000, G[3] / 1000]; v.icon = 'play';
     const undos = s[13] & 255, redos = s[13] >> 8, fixed = [0, 1, 2, 3].some(c => { const r = realOf(s, c); return r.has && !r.on && !(P(c)[MUTE] & 2); }); v.idle = [...few ? [4] : [], ...undos ? [] : [6], ...redos ? [] : [7]]; const much = (a, i, w) => { put(a, `${zone(G[i] / 1000, AMOUNT)} ${w}`); v.amt = G[i] / 1000; };
     if (alone(s)) put('Release Function now,', 'or the SP-1 turns off');
-    else if (is('tempo')) put('The tempo is', `${G[0]} BPM`, ...fixed ? ['The real voice has only one tempo,', 'so its notes play now.'] : ['This is the number of beats in each minute.']); else if (is('swing')) much('The beat has', 1, 'swing'); else if (is('echo')) much('You hear', 2, 'echo'); else if (is('space')) much('You hear', 3, 'reverb');
-    else if (is('key')) { const k = Math.abs(G[4]); G[4] ? put('All sounds play', `${k} semitone${k > 1 ? 's' : ''} ${G[4] > 0 ? 'higher' : 'lower'}`, ...fixed ? ['The real voice has only one key,', 'so its notes play now.'] : []) : put('All sounds play', 'in the first key'); }
+    else if (is('tempo')) put('The tempo is', `${G[0]} BPM`, ...fixed ? ['The real parts have only one tempo,', 'so the synth plays now.'] : ['This is the number of beats in each minute.']); else if (is('swing')) much('The beat has', 1, 'swing'); else if (is('echo')) much('You hear', 2, 'echo'); else if (is('space')) much('You hear', 3, 'reverb');
+    else if (is('key')) { const k = Math.abs(G[4]); G[4] ? put('All sounds play', `${k} semitone${k > 1 ? 's' : ''} ${G[4] > 0 ? 'higher' : 'lower'}`, ...fixed ? ['The real parts have only one key,', 'so the synth plays now.'] : []) : put('All sounds play', 'in the first key'); }
     else if (is('order')) G[6] ? put('The four sounds play', 'in turn', 'Each one plays for one bar.') : put('The four sounds play', 'together');
     else if (is('sound')) put('Now you hear', sounds(n.c).the, `Push {${n.c + 1}} again to hear the next sound.`);
     else if (is('undo') || is('redo')) { const u = is('undo'); put(u ? 'You took back' : 'You brought back', n.x.length > 1 ? 'more than one thing' : 'the ' + n.x[0][0], n.x.length === 1 && n.x[0][1] ? n.x[0][1].length > 2 ? 'You changed it for all sounds.' : `You changed it for ${list(n.x[0][1].map(c => sounds(c).the))}.` : '', (u ? undos : redos) ? `You can ${u ? 'take back' : 'bring back'} ${u ? undos : redos} more.` : ''); }
@@ -784,9 +789,10 @@ const alone = s => live && fnAt && tick - fnAt > 1200 && !fnUsed && !keys[PLAY].
 function volume(put, v, n, what) { const top = TOP[loudOf(last)]; put('The volume is', v ? `${v} of ${top}` : 'zero', ...v ? v === top && top < 16 ? ['You can make it louder', 'where you choose the mode.'] : [''] : [`You hear nothing now. Push {+} to hear the ${what} again.`]); }
 /* the versions of each sound, see core_version() in core.c. now, next and n: the number of this version, of the one for the next bar, and how many there are */
 /* the recordings of single sounds, see core_real_state() in core.c. has: this sound has one; on: it plays, and not its notes */
+const ROLE = ['drums', 'bass', 'chords', 'voice'], REAL = ROLE.map(w => 'Real ' + w);
 const realOf = (s, c) => { const x = s[172] || 0; return { has: (x & 15) === 1 && !!(x >> 4 + c & 1), on: (x & 15) === 1 && !!(x >> 8 + c & 1) }; };
 const verOf = (s, c) => { const x = s[171] >> 8 * c & 255, l = [0, 1, 2, 3].filter(k => x >> 4 + k & 1); return { now: l.indexOf(x & 3) + 1 || 1, next: l.indexOf(x >> 2 & 3) + 1 || 1, n: l.length || 1, l }; };
-const setVer = (c, what) => { if (live) { const t = live.ver?.(c, what); if (t) note(...t); } else tell(['ver', c, what]); };
+const setVer = (c, what) => { if (live) { const t = live.ver?.(c, what, last ? last[171] >> 8 * c & 3 : 0); if (t) note(...t); } else tell(['ver', c, what]); };
 const LIGHTS = 'Push the small lights above its fader for the next one.';
 /* the name of the present song: from the list of the songs, from its place, or of a ready song */
 const titled = s => { const it = itemOf(nowK), k = s[169], v = k >= 0 ? onButtons()[k] : null, m = patch.m && JSON.stringify(patch.m), own = m && STARTS.find(q => q[3]?.m && JSON.stringify(q[3].m) === m); return it ? brief(it.name, 24) : v?.name ? brief(v.name, 24) : own ? own[0] : v ? `song ${TITLE(k)}` : 'your song'; };
@@ -1017,6 +1023,7 @@ const FEW = [                                /* the same for the simple controls
   ['next', () => ['Push {up} to hear the next song.'], opened_],
   ['other', () => ['Push {fn} to give the song other sounds.'], was => last[149] !== was.s[149] && (last[149] & 255) === 241],
   ['off', () => [`Push {1} to turn ${sounds(0).the} off.`, `Push it again to turn ${sounds(0).it} on.`], was => any(was, MUTE)],
+  ['fast', () => ['Hold {up} to go fast through the song.'], () => last[167] >> 7 & 1, () => (last[145] >> 8 & 255) > 1],
   tipOf('mouth'), tipOf('chord'), tipOf('dir'), tipOf('type'),
   ['tempo', () => ['Hold {hfn} and move the first fader.', 'The song gets faster or slower.'], was => patch.g[0] !== was.g[0]],
   tipOf('undo'), tipOf('mode')
@@ -1070,7 +1077,7 @@ function news(s) {
   }
   const few = fewOn(), L = layerOf(s), P = (x, c, k) => x[24 + c * 12 + k], G = i => s[72 + i] !== a[72 + i], changed = (c, k) => P(s, c, k) !== P(a, c, k), c = L === 1 ? s[3] : s[2], dr = (P(s, c, SND) & 15) === DRUMS;
   const k = [0, 1, 2, 3].map(c => { const q = patch.p.slice(c * 12, c * 12 + 12); return q[MOD] === 0 || (q[SND] & 15) === DRUMS ? '' : q[MOD] === 1 ? SHAPE[q[SHP]] : RTYPE[q[RT]]; }), other = k.join() !== kinds.join(); kinds = k;
-  if (L !== layerOf(a) || L === 1 && s[3] !== a[3]) said = null; const m = one(c => changed(c, MUTE)); if (L > 1) muted = -1; else if (m >= 0) muted = m;   /* the second of two fast pushes changes it before you let go */
+  if (L !== layerOf(a) || L === 1 && s[3] !== a[3]) said = null; const m = one(c => changed(c, MUTE)); if (L > 1) muted = -1; else if (m >= 0 && tick - allAt > 900) muted = m;   /* the second of two fast pushes changes it before you let go */
   if (asked && tick - asked.t > 600) asked = null;
   if (asked && s[13] !== asked.n) { const d = diff(asked, { ...patch, s }); if (d.length) { happen(asked.w, 0, d); if (asked.w === 'undo') undone = tick; asked = null; return; } }
   if (s[149] !== seen) {                     /* what the synth reports: saved, a new song, a song for the next bar, an empty place, a loop */
@@ -1095,7 +1102,7 @@ function news(s) {
 
 /* ---------- the loop ---------- */
 let heard, stamp = 0, late = 0, shown = 0, fewer, modeNow = -1, wishNow = '', kindT = -1e9;   /* shown: the page looks like the band mode; kindT: when the person has chosen a mode on the page */
-let realWas = -1;
+let realWas = -1, allAt = -1e9;             /* allAt: when all four sounds changed at once */
 function loop(now) {
   requestAnimationFrame(loop); tick = now;
   if (last) {
@@ -1107,12 +1114,12 @@ function loop(now) {
     if (send && !live && tick - kindT > 500) opt.kind = kindOf(last);   /* Function and Play for 3 s change the mode too */
     if (!live && opt.kind < 2) opt.was = opt.kind;   /* after the band */
     if ((send || live) && !easy) { patch.p = [...last.subarray(24, 72)]; patch.g = [...last.subarray(72, 79)]; patch.r = [...last.subarray(150, 154)]; patch.s = [...last.subarray(154, 158)]; } else if (!live) patch.g[5] = Math.min(patch.g[5], TOP[loudOf(last)]);
-    news(last); lookTips(); if (last[13] !== voices.n) { voices.n = last[13]; voices(); } if (!!last[0] !== playsNow) { playsNow = !!last[0]; if (playsNow) quietOld(); } const rv = last[172] || 0; if (rv !== realWas) { realWas = rv; if (shelf === 'song') voiceNow(); if ((rv & 15) === 2) bringVoice(); } const its = playsNow && !!cur && itemOf(nowK) === cur; if (its !== itsNow) $('recNew').setAttribute('aria-pressed', itsNow = its);
+    news(last); lookTips(); if (last[13] !== voices.n) { voices.n = last[13]; voices(); } if (!!last[0] !== playsNow) { playsNow = !!last[0]; if (playsNow) quietOld(); } const rv = (last[172] || 0) | [0, 1, 2, 3].reduce((q, c) => q | (patch.p[c * 12 + MUTE] & 1) << 16 + c, 0); if (rv !== realWas) { realWas = rv; if (shelf === 'song') partsNow(); if ((rv & 15) === 2) bringParts(); } const its = playsNow && !!cur && itemOf(nowK) === cur; if (its !== itsNow) $('recNew').setAttribute('aria-pressed', itsNow = its);
     if (!last[0] && last[3] < 0 && !live) { const k = easy ? [last[165] >> 8, last[166] & 65535, phys.map(v => Math.round(v * 12)), opt.keep].join() : patch.p.filter((v, i) => [CH, RHY, MOD, DIR, SHP, RT].includes(i % 12)).concat(patch.r, last[164]).join(); if (k !== lastPatch) { lastPatch = k; preview(); } }
     paint(last, heard || last);
   }
   if (now - stamp > 1000) {
-    stamp = now; if (!live) keep(); tabs(); changes(); voices(); bringVoice(); feed();
+    stamp = now; if (!live) keep(); tabs(); changes(); voices(); bringParts(); feed();
     if (ctx && ctx.outputLatency && ctx.state === 'running') put($('lag'), `On this device, it needs about ${Math.round(1000 * (ctx.outputLatency + (ctx.baseLatency || 0)))} ms. `);
     if (send && !live) { const l = Math.min(.35, (ctx.outputLatency || ctx.baseLatency || .01) + .02); if (Math.abs(l - late) > .004) send(['late', late = l]); }   /* you tap to the sound that you hear, so the synth must know how late that is */
   }
@@ -1341,7 +1348,7 @@ function begin(d) {
   if (Array.isArray(k)) songs = songs.map((v, n) => isSong(k[n]) ? { ...k[n], ...ownOf(k[n]) } : null); try { const e = JSON.parse(localStorage.getItem('stemless-emptied')); if (nums(e, PLACES)) emptied = e; } catch (e) {}
   if (!opt.given) { opt.given = 1; (window.SAMPLES || []).forEach((q, i) => { const n = PLACES - 4 + i; if (!songs[n] && !emptied[n]) songs[n] = { ...copyOf(q), t: 1 }; }); keepSongs(); }   /* the time is very old, so what the person has there on another device wins */
   remote();
-  [0, 1, 2, 3].forEach(cap); options(); flip(); $('lyrAuto').checked = opt.seek !== false; $('realAuto').checked = opt.voice !== false; setTabs(); KEEP.all().then(l => { const own = new Set(items.map(i => i.id)); items = [...items, ...l.filter(i => i && i.id && !own.has(i.id) && Array.isArray(i.k))].sort((a, b) => b.used - a.used); sortTries(); tabs(); screen(); dressSongs(); setTimeout(tidyVoices, 4000); }, () => { kept = false; });
+  [0, 1, 2, 3].forEach(cap); options(); flip(); $('lyrAuto').checked = opt.seek !== false; $('realAuto').checked = opt.voice !== false; setTabs(); KEEP.all().then(l => { const own = new Set(items.map(i => i.id)); items = [...items, ...l.filter(i => i && i.id && !own.has(i.id) && Array.isArray(i.k))].sort((a, b) => b.used - a.used); sortTries(); tabs(); screen(); dressSongs(); setTimeout(tidyParts, 4000); }, () => { kept = false; });
   WebAssembly.instantiate(wasm, {}).then(r => { page = wrapCore(r.instance.exports, 48000); page.on(['load', loadOf(patch, phys)]); modeTo(page.on); if (!last) last = page.snap(); }).catch(() => { put($('light'), 'This browser cannot'); put(heavy, 'start the synth.'); put($('small'), 'Open the page in another browser.'); });
   requestAnimationFrame(loop);
 }
@@ -1359,8 +1366,8 @@ const KEEP = (() => {                        /* two lists: the small things of a
 })();
 const bigOf = async it => it.big = it.big || await KEEP.big(it.id).catch(() => null);
 function remember(it, all) {                 /* all: the notes too */
-  const { id, name, artist, file, seconds, made, used, k, ends, keeps, cut, want, len, parts, bpm, note, reals, voice } = it, B = it.big, big = all && B ? { id, R: B.R && !B.R.lite ? Rec.lite(B.R) : B.R, full: B.full, first: B.first, pure: B.pure, now: B.now, map: B.map, found: B.found, list: B.list, keep: B.keep, lines: B.lines, ear: B.ear, byEar: B.byEar } : null;
-  if (B?.now) it.sign = hash(B.now.l) + signs(B.now); KEEP.put({ id, name, artist, file, seconds, made, used, k, ends, keeps, sign: it.sign, cut, want, len, parts, bpm, note, reals, voice }, big).catch(() => { kept = false; });
+  const { id, name, artist, file, seconds, made, used, k, ends, keeps, cut, want, len, parts, bpm, note, reals, voice, pack } = it, B = it.big, big = all && B ? { id, R: B.R && !B.R.lite ? Rec.lite(B.R) : B.R, full: B.full, first: B.first, pure: B.pure, now: B.now, map: B.map, found: B.found, list: B.list, keep: B.keep, lines: B.lines, ear: B.ear, byEar: B.byEar } : null;
+  if (B?.now) it.sign = hash(B.now.l) + signs(B.now); KEEP.put({ id, name, artist, file, seconds, made, used, k, ends, keeps, sign: it.sign, cut, want, len, parts, bpm, note, reals, voice, pack }, big).catch(() => { kept = false; });
 }
 function addItem(it) { items = [it, ...items.filter(i => i.id !== it.id)]; for (const i of items.slice(MOST)) KEEP.off(i.id).catch(() => {}); items.length = Math.min(MOST, items.length); for (const i of items) if (i !== it && i.big?.R && !i.big.R.lite) i.big.R = Rec.lite(i.big.R); }   /* only the newest one keeps all numbers of the recording */
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -1456,6 +1463,7 @@ addEventListener('keydown', e => { if (!dots || e.metaKey || e.ctrlKey || e.altK
 $('songs').addEventListener('scroll', () => { if (dots && dots.from !== 'tab') dotsOff(); }); addEventListener('resize', () => dots && dotsShown());
 async function showItem(it) { await bigOf(it); cur = it; shelf = 'song'; panel('songs'); }
 async function openItem(it, first) {         /* first: the song comes to the first tab, because the person took it from the history */
+  changes();                                 /* the song before keeps the last push too */
   if (!await bigOf(it)) { note('The browser does not have', 'this song', 'It has lost the notes of it.', 'Make the song from its recording again.'); return false; } quietOld(); const own = !live && !easyOn() && !itemOf(nowK); if (own && !send) await sound(); cur = it; if (tries.includes(it)) ours(it); else if (first) { it.used = Date.now(); items = [it, ...items.filter(i => i !== it)]; remember(it); }
   if (it.big.found && !texts.some(t => t.k === hash(it.big.now.l))) { await needRec().then(() => attach(it)).catch(() => {}); } const t = newSong(dress(it), it.name); if (wide.matches) { shelf = 'song'; body.classList.add('songs'); } if (own && !t && send) note('This is', it.name.length > 22 ? 'your song' : it.name, 'To go back to the song before it,', 'hold {hfn} and push {-}.'); screen(); tabs(); return true;
 }
@@ -1474,7 +1482,7 @@ function screen() {
   if (shelf === 'song' && !cur?.big) shelf = 'all'; if (shelf !== 'all') gone = null; if (shelf === 'song') knobs($('songPut'), cur, 'song'); for (const [v, id] of [['new', 'vNew'], ['song', 'vSong'], ['all', 'vAll']]) $(id).hidden = shelf !== v; cls($('name'), 'long', shelf === 'song'); put($('name'), shelf === 'song' ? cur.name : shelf === 'all' ? 'all songs' : 'make a song'); if (shelf === 'all') history(); if (shelf === 'song') about();
 }
 function about() {                           /* all about one song */
-  const it = cur, B = it.big, R = B.R; put($('songSaid'), it.said || `${isTry(it) ? 'a sample song' : `made ${since(it.made)}`}, with ${it.parts > 1 ? it.parts + ' parts' : 'one part'} and ${it.bpm} bpm.`); $('recOld').hidden = !it.old; $('backBox').hidden = !changed(it); for (const id of ['cutBox', 'lyrBox', 'realBox']) $(id).hidden = !R; $('recMore').hidden = !R || !!R.lite; if (!R) return; voiceNow();
+  const it = cur, B = it.big, R = B.R; put($('songSaid'), it.said || `${isTry(it) ? 'a sample song' : `made ${since(it.made)}`}, with ${it.parts > 1 ? it.parts + ' parts' : 'one part'} and ${it.bpm} bpm.`); $('recOld').hidden = !it.old; $('backBox').hidden = !changed(it); for (const id of ['cutBox', 'lyrBox', 'realBox']) $(id).hidden = !R; $('recMore').hidden = !R || !!R.lite; if (!R) return; partsNow();
   put($('lyrSaid'), it.lyr || (B.found ? `these are the lyrics of ${who(B.found.title ? B.found : { title: it.name, artist: it.artist })}.` : 'there are no lyrics yet.')); lyrNow(it); if (about.of !== it) { about.of = it; $('lyrA').value = it.q?.artist || it.artist || ''; $('lyrT').value = it.q?.title || it.name; if (!R.lite && window.Rec) $('recChords').value = Rec.chordText(R); }
   const s = lengthOf(it), all = it.full || it.seconds; $('cutFull').setAttribute('aria-pressed', !it.cut); $('cutShort').setAttribute('aria-pressed', !!it.cut); $('cutMore').hidden = !it.cut; const near_ = s > .93 * all; put($('cutNow'), clock(it.cut ? s : all)); put($('cutFull').lastElementChild, clock(all)); put($('cutShort').lastElementChild, clock(it.cut ? s : it.brief || s)); put($('cutSaid'), it.cut ? 'choose what stays in the song.' + halt() : near_ ? 'this song is short already. the short version has a real end.' : 'the short version is for karaoke. it keeps the parts that people know best.');
   if (it.cut) sectionRows(it);
@@ -1493,8 +1501,9 @@ function sectionRows(it) {
 }
 /* ---------- the versions: the full song, or the sections that the person wants ---------- */
 function asSong(q) {                         /* a singer gets the sound "Voice", because it holds a long note, and most other sounds fade */
-  const v = { p: q.p, g: q.g, r: q.r, s: q.s, m: q.m, l: asText(q.l), f: q.f || [0, 1, 2, 3].map(c => q.p[c * 12 + VOL] / 1000) }, one = q.voices?.sung && Sounds.LIST.find(s => s.name === 'Voice'); if (!one) return v;
-  const { x, w } = Song.read([...Song.make({ p: v.p, g: v.g }), ...Sounds.pieces(3, one, {})]); v.p = [...v.p]; v.p[3 * 12 + SND] = 16 + one.from; return { ...v, x, w };
+  const v = { p: q.p, g: q.g, r: q.r, s: q.s, m: q.m, l: asText(q.l), f: q.f || [0, 1, 2, 3].map(c => q.p[c * 12 + VOL] / 1000) }, one = q.voices?.sung && Sounds.LIST.find(s => s.name === 'Voice'); v.p = [...v.p]; for (let c = 0; c < 3; c++) v.p[c * 12 + MUTE] |= 2;   /* a real part of the drums, the bass or the chords plays only if the person wants it */
+  if (!one) return v;
+  const { x, w } = Song.read([...Song.make({ p: v.p, g: v.g }), ...Sounds.pieces(3, one, {})]); v.p[3 * 12 + SND] = 16 + one.from; return { ...v, x, w };
 }
 function arrange(it, again) {                /* find the sections, with the lyrics if their times are right. again: keep the choice of the person if the sections are the same */
   const B = it.big, R = Rec.full(B.R), f = B.found, was = JSON.stringify(B.list?.map(s => [s.a, s.z])); let l = null; if (f && f.timed && f.fits) { const at = t => (Rec.where(R, t + f.by) + 16 * R.from) / 16; B.lines = Lyrics.place(f.lines, R.ear, f.move).map((v, i) => ({ x: at(v.s), e: at(v.e), text: f.lines[i].text })); l = Rec.sections(R, B.lines); }
@@ -1511,7 +1520,7 @@ function carry(w, v) {
   w.g = [...v.g]; for (const k of ['x', 'w', 'v', 'u']) w[k] = v[k]; w.m = ownLoops(v); if (off && v.r) { w.r = [...v.r]; w.s = v.s && [...v.s]; } return w;
 }
 async function apply(it) {                   /* the synth gets this version. What the person changed about the sounds stays */
-  await needRec(); const B = it.big, same = itemOf(nowK) === it && !live && !easyOn(), v = version(it); if (same) { carry(v, patch); v.f = [...phys]; } B.now = v; quietOld(); attach(it); const t = newSong(v, it.name); remember(it, true); screen(); tabs(); if (it.voice && !v.real) voiceFile(it).catch(() => {}); return t;
+  await needRec(); const B = it.big, same = itemOf(nowK) === it && !live && !easyOn(), v = version(it); if (same) { carry(v, patch); v.f = [...phys]; } B.now = v; quietOld(); attach(it); const t = newSong(v, it.name); remember(it, true); screen(); tabs(); if (packOf(it) && !v.real) partsFile(it).catch(() => {}); return t;
 }
 async function setCut(it, on) { it.cut = on; opt.cut = on ? 1 : 0; keep(); await needRec(); if (!it.big.list) arrange(it); await apply(it); }
 $('cutFull').onclick = () => { if (cur?.cut) setCut(cur, false); }; $('cutShort').onclick = () => { if (cur && !cur.cut) setCut(cur, true); };
@@ -1521,7 +1530,7 @@ let nowT = ''; function changes() {          /* a tab keeps what the person chan
   const it = itemOf(nowK); if (it && !it.big && !it.asked) { it.asked = true; bigOf(it); } if (!it?.big?.now || tries.includes(it) || easyOn() || (live ? !certain() || nowK !== hash(it.big.now.l) : !send || it.big.now.l !== patch.l)) return; const v = { p: [...patch.p], g: [...patch.g], r: [...patch.r], s: patch.s && [...patch.s], m: patch.m, l: patch.l, ...ownOf(patch), f: [...phys] }, t = it.id + JSON.stringify([signs(v), v.f]); if (t === nowT) return; const first = !nowT.startsWith(it.id); nowT = t; if (first) return; const w = carry(it.big.now, v); w.f = live ? [0, 1, 2, 3].map(c => v.p[c * 12 + VOL] / 1000) : v.f; remember(it, true); if (cur === it && shelf === 'song') about(); if (dots?.it === it) dotsShown();
 }
 /* ---------- the page listens to a recording ---------- */
-const needRec = async () => { if (!window.Rec) await new Promise((ok, no) => { const s = $('listen'); if (s) { const e = document.createElement('script'); e.textContent = s.textContent; document.head.append(e); return ok(); } const e = document.createElement('script'); e.src = 'files/listen-378a6c04.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); }); };
+const needRec = async () => { if (!window.Rec) await new Promise((ok, no) => { const s = $('listen'); if (s) { const e = document.createElement('script'); e.textContent = s.textContent; document.head.append(e); return ok(); } const e = document.createElement('script'); e.src = 'files/listen-64370961.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); }); };
 /* The file must come into the page at once. A recorder app on a phone gives a file that the browser can read only for a short time, or not at all */
 async function bytesOf(file) { for (let k = 0; ; k++) try { return await file.arrayBuffer(); } catch (e) { if (k > 3) throw new Error('unread'); await new Promise(r => setTimeout(r, 250 * (k + 1))); } }
 async function listen(file, early = bytesOf(file)) {
@@ -1534,75 +1543,88 @@ async function listen(file, early = bytesOf(file)) {
     const same = items.find(i => i.file === file.name && Math.abs(i.seconds - a.duration) < .6), m = new Audio(); m.src = URL.createObjectURL(own_); m.onended = m.onpause = () => $('recOld').setAttribute('aria-pressed', 'false'); R.parts = q.parts; const sing_ = q.plan.some(p => p.list[3].some(e => e[2] !== 127));
     const it = { id: same?.id || newId(), name: tag.guess ? file.name.replace(/\.[^.]*$/, '') : Lyrics.short(tag.title) || tag.title, artist: tag.artist, file: file.name, seconds: a.duration, full: (R.to - R.from) * 240 / R.bpm, made: Date.now(), used: Date.now(), k: same ? same.k : [], ends: same ? same.ends : {}, cut: false, want: 110, parts: q.parts, bpm: q.g[0], q: names, old: { m, file, blob: own_, j: 0, lag: .06 } };
     it.big = { R, full: asSong(q), found: null }; it.big.now = version(it); arrange(it); const was = last?.[0] && shelf !== 'new'; addItem(it); cur = it; const t = was ? 'push its tab to hear it.' : newSong(it.big.now, it.name);
-    it.said = `your song is ready. ${!sing_ ? 'there is no clear melody in this recording. ' : R.sure < .6 ? UNCLEAR : ''}${t || 'play both to compare them.'}`; talk(''); if (shelf === 'new') shelf = 'song'; await lyrics(it, ask); if (opt.cut && !was) { it.cut = true; await apply(it); } else remember(it, true); if (opt.voice !== false && sing_) setTimeout(() => takeVoice(it));
+    it.said = `your song is ready. ${!sing_ ? 'there is no clear melody in this recording. ' : R.sure < .6 ? UNCLEAR : ''}${t || 'play both to compare them.'}`; talk(''); if (shelf === 'new') shelf = 'song'; await lyrics(it, ask); if (opt.cut && !was) { it.cut = true; await apply(it); } else remember(it, true); if (opt.voice !== false) setTimeout(() => takeParts(it));
   } catch (e) { talk(({ open: `this browser cannot open ${file.name}. choose an mp3 or a wav file.`, short: 'this recording is too short. it must have 8 seconds or more.', long: 'this recording is too long. it can have 12 minutes at most.', silent: 'this recording is silent.', unread: 'the browser cannot read this file. push record now, or save the recording in its app first.', load: 'the page cannot load one of its parts. go online, or load this page again, and then try again.' })[e.message] || `the page cannot use this recording. the browser says \u201c${e.message}\u201d.`); }
   job = null; $('recBar').hidden = true; $('recGo').disabled = $('recMic').disabled = false; busyRec = false; screen(); tabs();
 }
-/* ---------- the real voice: the page takes the voice of the singer out of the recording, and button 4 plays it in time with the song. See "real sounds" in core.c.
-   The browser keeps the voice of each song (v and the item), and the files for the synth, one for each version of the song (f and the number of the file) ---------- */
-const VOICE = (() => {
+/* ---------- the real parts: the page takes the recording apart, and each button can play its part in time with the song. See "real sounds" in core.c.
+   The browser keeps the parts of each recording (p and a number; version 24 of this page kept only the voice, as v and the item), and the files for the synth, one for each version of the song (f and the number of the file). A file for the full song is only a head, because its sound is in the parts ---------- */
+const REALS = (() => {
   let db; const here = new Map(), open = () => db = db || new Promise((ok, no) => { const r = indexedDB.open('stemless-real', 1); r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error); });
   const run = async (mode, f) => { const d = await open(); return new Promise((ok, no) => { const t = d.transaction('files', mode), q = f(t.objectStore('files')); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); }); };
   return { get: async id => here.get(id) || await run('readonly', s => s.get(id)).catch(() => null) || null, put: o => run('readwrite', s => s.put(o)).then(() => true, () => { here.set(o.id, o); return false; }), off: id => { here.delete(id); return run('readwrite', s => s.delete(id)).catch(() => {}); }, all: () => run('readonly', s => s.getAllKeys()).catch(() => []) };
 })();
-let taking = null; const tried = new Set(), line_ = [];   /* taking: the page works on the voice of this song now; line_: the songs that come after it */
-const needSplit = async () => { if (!window.Split) await new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'files/split-c084cff5.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); }); };
+async function fileOf(id) { const f = await REALS.get('f' + id); if (!f?.head) return f?.b || null; const p = await REALS.get(f.of); if (!p) return null; const n = 512 * [...(p.mask || 8).toString(2)].filter(v => v === '1').length, b = p.b.subarray(n * f.p0, n * f.p1), o = new Uint8Array(1536 + b.length); o.set(f.head); o.set(b, 1536); return o; }
+const packOf = it => it.pack || (it.voice ? 'v' + it.id : '');
+let taking = null; const tried = new Set(), line_ = [];   /* taking: the page works on this song now; line_: the songs that come after it */
+const needSplit = async () => { if (!window.Split) await new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'files/split-cbb5dff4.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); }); };
 const notesCode = () => Uint8Array.from(atob(REC_NOTES), c => c.charCodeAt(0));
-function voiceNow() {                        /* what the song screen says about it */
-  const it = cur; if (!it?.big?.R) return; const t = taking?.it === it ? taking : null, k = hash(it.big.now.l), has = !!it.reals?.[k], x = itemOf(nowK) === it && last ? realOf(last, 3) : { has: false }, many = live && !live.files, goes = feeding && has && feeding.id === it.reals[k] ? feeding : null;
-  const asks = has && live?.files?.chip() === 4; $('realYes').hidden = !asks;   /* another program has data on the memory chip of this SP-1 */
-  put($('realNow'), t || goes ? `${Math.round(100 * (t || goes).part)}%` : has || it.voice ? 'ready' : 'none');
-  put($('realSaid'), t ? t.loads ? 'the page gets the part that takes the voice out. it has 14 mb, and your browser keeps it.' : t.notes ? `${many || goes ? 'the page hears the voice' : 'you can hear the voice now. the page hears it'} better than before, so it writes its notes again.` : t.end ? 'the page puts the voice into the song.' : 'the page takes the voice out of the recording. you can play the song at the same time.' : goes ? 'the voice goes to your SP-1. its notes play until it is there.' : asks ? 'the memory chip of your SP-1 has data of another program in the part for voices. this can be music. if you use this part, that data cannot come back.' : it.noVoice || (it.voice ? many ? 'your SP-1 cannot play the real voice yet. it plays the notes.' : 'button 4 goes from the real voice to its notes, and then to off.' : it.old ? 'the page can take the voice of the singer out of the recording. this needs some minutes.' : 'the page needs the recording of this song again.'));
-  $('realBar').hidden = !t && !goes; if (t || goes) css($('realBar').firstElementChild, '--done', (t || goes).part.toFixed(3)); $('realPick').hidden = !x.has || !!t; if (x.has) { $('realOn').setAttribute('aria-pressed', x.on); $('realOff').setAttribute('aria-pressed', !x.on); }
-  $('realGo').hidden = !!t || !!it.voice; put($('realGo'), it.old ? 'take the voice out' : 'choose the recording'); $('realStop').hidden = !t || !!t.end; $('realFile').hidden = !!t || !!it.voice;
+$('realPick').firstElementChild.append(...ROLE.map((w, c) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `${w}<small></small>`; css(b, '--c', `var(--c${c})`); b.onclick = () => setVer(c, b.getAttribute('aria-pressed') !== 'true' ? 8 : 9); return b; }));
+const allTo = on => {                        /* all buttons play the recording, or all play the synth */
+  allAt = tick; ROLE.forEach((_, c) => setVer(c, on ? 8 : 9)); const few = fewOn(), plays = last?.[0]; note(plays ? 'You hear' : 'You chose', on ? 'the real song' : 'the synth', ...plays ? [`${few ? 'Push' : 'Hold {up} and push'} a button${few && !on ? ' two times' : ''}`, `to hear its ${on ? 'synth' : 'real part'}.`] : ['Push {play} to hear it.']);
+}; $('realAll').onclick = () => allTo(true); $('realNone').onclick = () => allTo(false);
+function partsNow() {                        /* what the song screen says about it */
+  const it = cur; if (!it?.big?.R) return; const t = taking?.it === it ? taking : null, k = hash(it.big.now.l), id = it.reals?.[k], own = itemOf(nowK) === it && last, x = ROLE.map((_, c) => own ? realOf(last, c) : { has: false }), old = live && !live.files, goes = feeding && id && feeding.id === id ? feeding : null, some = x.some(r => r.has), cant = live && cannot.get(id);
+  const asks = id && live?.files?.chip() === 4; $('realYes').hidden = !asks;   /* another program has data on the memory chip of this SP-1 */
+  put($('realNow'), t || goes ? `${Math.round(100 * (t || goes).part)}%` : packOf(it) ? 'ready' : 'none');
+  put($('realSaid'), t ? t.loads ? 'the page gets the program that takes a song apart. it has 14 mb, and your browser keeps it.' : t.notes ? 'the page hears each part better when it is alone, so it writes the notes again.' : t.end ? 'the page puts the parts into the song.' : 'the page takes the recording apart. you can play the song at the same time.' : goes ? 'the real parts go to your SP-1. the synth plays until they are there.' : asks ? 'the memory chip of your SP-1 has data of another program in the part for recordings. this can be music. if you use this part, that data cannot come back.' : it.noParts || (packOf(it) ? old || cant === 'old' ? 'your SP-1 cannot play the real parts yet, so the synth plays them. load the new version first.' : cant ? 'the real parts of this song are too long for your SP-1, so the synth plays them.' : !it.pack ? 'button 4 can play the real voice. choose the recording again to get the real drums, bass and chords too.' : 'each button goes from the real part to the synth, and then to off.' : it.old ? 'the page can take the recording apart, so that each button can play its real part. this needs some minutes.' : 'the page needs the recording of this song again.'));
+  $('realBar').hidden = !t && !goes; if (t || goes) css($('realBar').firstElementChild, '--done', (t || goes).part.toFixed(3)); $('realPick').hidden = !some || !!t && !t.notes;
+  if (some) { [...$('realPick').firstElementChild.children].forEach((b, c) => { b.disabled = !x[c].has; b.setAttribute('aria-pressed', x[c].on); put(b.firstChild, c === 3 && !x[3].has && it.pack ? 'melody' : ROLE[c]); put(b.lastElementChild, patch.p[c * 12 + MUTE] & 1 ? 'off' : x[c].on ? 'real' : c === 3 && !x[3].has && x[2].on ? 'in chords' : 'synth'); }); const l = x.filter(r => r.has); $('realAll').setAttribute('aria-pressed', l.every(r => r.on)); $('realNone').setAttribute('aria-pressed', !l.some(r => r.on)); }
+  $('realGo').hidden = !!t || !!it.pack; put($('realGo'), it.old ? 'take it apart' : 'choose the recording'); $('realStop').hidden = !t || !!t.end;
 }
-/* the level of the band: the synth plays the song very fast, without the voice, and nobody hears it */
+/* the level of the band: the synth plays the song very fast, without channel 4, and nobody hears it */
 async function bandLoud(v) {
-  const c = wrapCore((await WebAssembly.instantiate(wasm, {})).instance.exports, 48000), p = [...v.p]; p[3 * 12 + MUTE] = 1; c.on(['kind', 1]); c.on(['load', { ...loadOf({ ...v, p, real: 0 }, [0, 1, 2, 3].map(k => p[k * 12 + VOL] / 1000)), v: 13 }, 0]); c.on(['b', PLAY, 1]); c.on(['b', PLAY, 0]);
+  const c = wrapCore((await WebAssembly.instantiate(wasm, {})).instance.exports, 48000), p = [...v.p]; p[3 * 12 + MUTE] = 1; for (let k = 0; k < 3; k++) p[k * 12 + MUTE] = 2; c.on(['kind', 1]); c.on(['load', { ...loadOf({ ...v, p, real: 0 }, [0, 1, 2, 3].map(k => p[k * 12 + VOL] / 1000)), v: 13 }, 0]); c.on(['b', PLAY, 1]); c.on(['b', PLAY, 0]);
   const n = 48000 * Math.min(300, (v.end || asNumbers(v.l)[1] * 128) * 15 / v.g[0]) / 512 | 0, x = new Float32Array(n * 512); for (let i = 0; i < n; i++) { c.render(512); for (let k = 0; k < 512; k++) x[i * 512 + k] = (c.L[k] + c.R[k]) / 2; if (i % 600 === 599) await sleepy(); } return Rec.loudness(Rec.parts10(x, 48000));
 }
 /* the file for the synth, for the present version of the song */
-async function voiceFile(it, hand) {         /* hand: the thread for this work, if there is one already */
-  const B = it.big, v = B.now, k = hash(v.l), kept_ = await VOICE.get('v' + it.id); if (!kept_ || it.reals?.[k]) return !!it.reals?.[k]; await needRec(); const { st, S, phase, from, slow } = B.R, map = B.map, g = [B.pure?.g[0] ?? it.bpm, B.pure?.g[4] ?? 0], band = await bandLoud(v), t = hand || Rec.thread(notesCode()); let f;
-  try { f = await t.run('file', { R: { st, S, phase, from, slow }, map, steps: v.end || asNumbers(v.l)[1] * 128, kept: kept_, band, level: v.p[3 * 12 + VOL] / 1000, tone: v.p[3 * 12 + TONE], bpm: g[0], key: g[1] }); } finally { if (!hand) t.end(); } const id = new Uint32Array(f.buffer, 0, 2)[1]; await VOICE.put({ id: 'f' + id, b: f }); it.reals = { ...it.reals, [k]: id };
-  if (B.now === v || hash(B.now.l) === k) B.now.real = id; remember(it, true); if (itemOf(nowK) === it && nowK === k) { const add = [11, 2, id & 65535, id >>> 16]; if (live) live.files && live.add(add); else if (send) { send(['real', id, f]); send(['add', add]); } else patch.real = id; } return true;
+async function partsFile(it, hand) {         /* hand: the thread for this work, if there is one already. Then these are the first real parts of this song, and only the voice plays at once */
+  const B = it.big, v = B.now, k = hash(v.l), kept_ = packOf(it) && await REALS.get(packOf(it)); if (!kept_ || it.reals?.[k]) return !!it.reals?.[k]; await needRec(); const { st, S, phase, from, slow } = B.R, map = B.map, g = [B.pure?.g[0] ?? it.bpm, B.pure?.g[4] ?? 0], band = await bandLoud(v), t = hand || Rec.thread(notesCode()), of = packOf(it); let f;
+  try { f = await t.run('file', { R: { st, S, phase, from, slow }, map, steps: v.end || asNumbers(v.l)[1] * 128, kept: kept_, band, at: ROLE.map((_, c) => v.p[c * 12 + VOL] / 1000), tones: ROLE.map((_, c) => v.p[c * 12 + TONE]), bpm: g[0], key: g[1] }); } finally { if (!hand) t.end(); } if (packOf(it) !== of) return false;
+  const id = new Uint32Array((f.head || f.b).buffer, 0, 2)[1]; await REALS.put({ id: 'f' + id, ...f, of }); it.reals = { ...it.reals, [k]: id }; if (B.now === v || hash(B.now.l) === k) B.now.real = id; remember(it, true); if (itemOf(nowK) !== it || nowK !== k) return true;
+  const set = []; for (let c = 0; c < 3; c++) { const m = c * 12 + MUTE; if (hand && it.pack && !(patch.p[m] & 2)) set.push(m, patch.p[m] | 2); } const add = [...set.length ? [8, set.length, ...set] : [], 11, 2, id & 65535, id >>> 16];
+  if (live) live.files && live.add(add); else if (send) { send(['real', id, await fileOf(id)]); send(['add', add]); } else { patch.real = id; for (let i = 0; i < set.length; i += 2) patch.p[set[i]] = set[i + 1]; } return true;
 }
 const UNCLEAR = 'its melody is not clear, so some notes can be wrong. ';
-async function sungNotes(it, hand, tell_) {   /* the page hears the singer better without the band, so the song gets better notes for button 4. The music goes on */
+async function betterNotes(it, hand, tell_) {   /* the page hears each part better when it is alone, so the song gets better notes. The music goes on */
   const B = it.big, R = B.R, r = await hand.run('notes', { R }, [], tell_); if (!r || B.R !== R || R.near) return; Object.assign(R, r.R); if (R.sure >= .6) it.said = it.said?.replace(UNCLEAR, ''); const q = r.q, old = B.now, k = hash(old.l), id = it.reals?.[k] || 0, its = itemOf(nowK) === it && nowK === k && !easyOn(), here = its && (live ? live.files && live.add : send && (o => send(['add', o]))), soon = its && !live && !send; B.full = asSong(q);   /* soon: nobody has pushed play yet */
-  const n = version(it), k2 = hash(n.l); if (k2 === k) return; carry(n, here || soon ? patch : old); n.f = here || soon ? [...phys] : old.f; n.real = id; if (id) it.reals = { ...it.reals, [k2]: id }; B.now = n; attach(it); if (here) { const d = asNumbers(n.l); here([3, d.length, ...d]); } else if (soon) { patch.l = n.l; if (page) { page.on(['load', loadOf(patch, phys)]); last = page.snap(); } lastPatch = ''; } remember(it, true); screen(); tabs(); if (!id) await voiceFile(it);
+  const n = version(it), k2 = hash(n.l); if (k2 === k) return; carry(n, here || soon ? patch : old); n.f = here || soon ? [...phys] : old.f; n.real = id; if (id) it.reals = { ...it.reals, [k2]: id }; B.now = n; attach(it); if (here) { const d = asNumbers(n.l); here([3, d.length, ...d]); } else if (soon) { patch.l = n.l; if (page) { page.on(['load', loadOf(patch, phys)]); last = page.snap(); } lastPatch = ''; } remember(it, true); screen(); tabs(); if (!id) await partsFile(it);
 }
-async function takeVoice(it, file, alone) {  /* file: the recording again, or, if alone is true, a file that has only the voice */
-  if (taking) { if (taking.it !== it && !line_.some(l => l[0] === it)) line_.push([it, file, alone]); it.noVoice = `the page works on ${taking.it.name} now, and then it takes the voice out of this song.`; return cur === it && voiceNow(); } const t = taking = { it, part: 0 }, show = () => { if (cur === it && shelf === 'song') voiceNow(); }; it.noVoice = ''; show(); let hand = null, lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) {}
+async function takeParts(it, file) {         /* file: the recording again */
+  if (taking) { if (taking.it !== it && !line_.some(l => l[0] === it)) line_.push([it, file]); it.noParts = `the page works on ${taking.it.name} now, and then on this song.`; return cur === it && partsNow(); } const t = taking = { it, part: 0 }, show = () => { if (cur === it && shelf === 'song') partsNow(); }; it.noParts = ''; show(); let hand = null, lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) {}
   try {
-    await needRec(); const R = it.big.R, blob = file || it.old?.blob; if (!blob) throw new Error('file'); if (!alone && !window.Split) { t.loads = true; show(); await needSplit(); t.loads = false; } let a; try { a = await new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, 44100).decodeAudioData(await blob.arrayBuffer()); } catch (e) { throw new Error('open'); }
-    if (Math.abs(a.duration - it.seconds) > (alone ? 4 : .6)) throw new Error('other'); const l = a.getChannelData(0), r = a.numberOfChannels > 1 ? a.getChannelData(1) : l, mono = new Float32Array(a.length); for (let i = 0; i < mono.length; i++) mono[i] = (l[i] + r[i]) / 2;
-    const v = alone ? mono : await Split.run(l, r, p => { t.part = p; show(); }); t.end = true; show(); await sleepy(); hand = Rec.thread(notesCode());
-    await VOICE.put({ id: 'v' + it.id, ...await hand.run('voice', { v, all: alone ? null : mono, slow: R.slow }, alone ? [v.buffer] : [v.buffer, mono.buffer]) }); it.voice = 1; it.reals = {}; remember(it, true); await voiceFile(it, hand); if (itemOf(nowK) === it && !live) setTimeout(voiceNote, 300);
-    if (R === it.big.R && !R.lite && !R.near) { t.notes = true; t.part = 0; show(); await sungNotes(it, hand, p => { t.part = p; show(); }).catch(() => {}); }   /* the notes from before are still there */
-  } catch (e) { it.noVoice = e.message === 'stopped' ? '' : { open: 'this browser cannot open the file.', other: 'this is not the recording of this song. it has another length.', file: 'the page needs the recording of this song again.', load: 'the page cannot load one of its parts. go online, and then try again.', silent: 'this recording is silent.' }[e.message] || `the page cannot take the voice out. the browser says \u201c${e.message}\u201d.`; }
-  hand?.end(); lock?.release?.().catch?.(() => {}); taking = null; show(); const n = line_.shift(); if (n) takeVoice(...n);
+    await needRec(); const R = it.big.R, blob = file || it.old?.blob; if (!blob) throw new Error('file'); if (!window.Split) { t.loads = true; show(); await needSplit(); t.loads = false; } let a; try { a = await new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, 44100).decodeAudioData(await blob.arrayBuffer()); } catch (e) { throw new Error('open'); }
+    if (Math.abs(a.duration - it.seconds) > .6) throw new Error('other'); const l = a.getChannelData(0), r = a.numberOfChannels > 1 ? a.getChannelData(1) : l; let top = 0; for (const x of r === l ? [l] : [l, r]) for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > top) top = v; }
+    hand = Rec.thread(notesCode()); const all = []; let start = { n: a.length, rate: 44100, slow: R.slow, top }; await Split.run(l, r, p => { t.part = p; show(); }, (list, at, last) => { const q = hand.run('parts', { start, list, last }, list.map(x => x.buffer)); q.catch(() => {}); all.push(q); start = null; });
+    t.end = true; show(); const kept = (await Promise.all(all)).at(-1), id = 'p' + newId() + Date.now().toString(36); await REALS.put({ id, ...kept }); it.pack = id; it.reals = {}; remember(it, true); await partsFile(it, hand); if (itemOf(nowK) === it && !live) setTimeout(partsNote, 300);
+    if (R === it.big.R && !R.lite && !R.near) { t.notes = true; t.part = 0; show(); await betterNotes(it, hand, p => { t.part = p; show(); }).catch(() => {}); }   /* the notes from before are still there */
+  } catch (e) { it.noParts = e.message === 'stopped' ? '' : { open: 'this browser cannot open the file.', other: 'this is not the recording of this song. it has another length.', file: 'the page needs the recording of this song again.', load: 'the page cannot load one of its parts. go online, and then try again.', silent: 'this recording is silent.' }[e.message] || `the page cannot take the recording apart. the browser says \u201c${e.message}\u201d.`; }
+  hand?.end(); lock?.release?.().catch?.(() => {}); taking = null; show(); const n = line_.shift(); if (n) takeParts(...n);
 }
-async function bringVoice() {                /* the synth has a song with a real voice, and it does not have the file yet */
-  if (live || !send || !last || (last[172] & 15) !== 2 || !patch.real || tried.has(patch.real)) return; const id = patch.real; tried.add(id); setTimeout(() => tried.delete(id), 5000); const f = await VOICE.get('f' + id); if (f) send(['real', id, f.b]);
+async function bringParts() {                /* the synth has a song with real parts, and it does not have the file yet */
+  if (live || !send || !last || (last[172] & 15) !== 2 || !patch.real || tried.has(patch.real)) return; const id = patch.real; tried.add(id); setTimeout(() => tried.delete(id), 5000); const b = await fileOf(id); if (b) send(['real', id, b]);
 }
-const voiceNote = () => last?.[0] ? note('You hear now', 'the real voice', 'Push {4} to hear its notes.') : note('Your song has', 'the real voice', 'Push {play} to hear it.');
+function partsNote() {                       /* the first one that plays its recording, or how to hear one */
+  const on = last ? ROLE.findIndex((_, c) => realOf(last, c).on && !(patch.p[c * 12 + MUTE] & 1)) : -1, more = ROLE.filter((_, c) => last && realOf(last, c).has).length > 1 ? ['The other buttons have real parts too:', 'push one of them two times.'] : []; if (!last?.[0]) return note('Your song has', on < 0 || more.length ? 'real parts' : 'the real voice', 'Push {play} to hear it.');
+  on < 0 ? note('Your song has', 'real parts', 'Push {1} two times to hear', 'the real drums.') : note('You hear now', `the real ${ROLE[on]}`, ...more.length ? more : [`Push {${on + 1}} to hear the synth.`]);
+}
 /* a real SP-1 keeps the recordings on its own memory chip. It gets those of its songs, one after the other */
-let feeding = null; const fed = new Map();   /* fed: when did the page try this file the last time? */
+let feeding = null, fedTo = null; const fed = new Map(), cannot = new Map();   /* fed: when did the page try this file the last time? cannot: why this SP-1 cannot play it */
 async function feed() {
-  const f = live?.files; if (feeding || !f || !f.chip()) return; const now_ = performance.now(), shown = () => { if (shelf === 'song') voiceNow(); };
+  const f = live?.files; if (fedTo !== live) { fedTo = live; fed.clear(); cannot.clear(); } if (feeding || !f || !f.chip()) return; const now_ = performance.now(), shown = () => { if (shelf === 'song') partsNow(); };
   for (const id of new Set([patch.real, ...live.songs().map(v => v?.real)])) {
-    if (!id || f.has(id) || now_ - fed.get(id) < 60000 || f.chip() === 1) continue; fed.set(id, now_); const b = (await VOICE.get('f' + id))?.b; if (!b || live?.files !== f || feeding) continue;
-    const here = () => patch.real === id; if (f.chip() === 4) { f.ask(); fed.set(id, now_ - 55000); if (here()) note('Your SP-1 has', 'data of another program', 'It needs a yes before it keeps a voice.', 'Look at your SP-1 in the guide.'); return; }
-    feeding = { id, part: 0 }; shown(); if (here()) note('The voice goes', 'to your SP-1', 'The notes of the voice play until then.'); const no = await f.send(id, b, p => { feeding.part = p; shown(); }).catch(() => 'the connection ended. '); feeding = null; shown(); if (!live) return;
-    if (!no) { fed.delete(id); if (here()) voiceNote(); } else if (here()) note('Your SP-1 did not get', 'the voice', no.trim().replace(/^./, c => c.toUpperCase()), 'The page tries again in a minute.'); return;
+    if (!id || f.has(id) || now_ - fed.get(id) < 60000 || f.chip() === 1) continue; fed.set(id, now_); const b = await fileOf(id); if (!b || live?.files !== f || feeding) continue;
+    const here = () => patch.real === id, no_ = f.takes(b); if (no_) { cannot.set(id, no_); fed.set(id, 1e12); shown(); if (here()) no_ === 'old' ? note('Your SP-1 has', 'an old version', 'It cannot play the real parts.', 'Load the new version first.') : note('The real parts are', 'too long', 'for the memory chip of the SP-1,', 'so the synth plays them.'); continue; }
+    if (f.chip() === 4) { f.ask(); fed.set(id, now_ - 55000); if (here()) note('Your SP-1 has', 'data of another program', 'It needs a yes before it keeps a recording.', 'Look at your SP-1 in the guide.'); return; }
+    feeding = { id, part: 0 }; shown(); if (here()) note('The real parts go', 'to your SP-1', 'The synth plays them until then.'); const no = await f.send(id, b, p => { feeding.part = p; shown(); }).catch(() => 'the connection ended. '); feeding = null; shown(); if (!live) return;
+    if (!no) { fed.delete(id); if (here()) setTimeout(partsNote, 300); } else if (here()) note('Your SP-1 did not get', 'the real parts', no.trim().replace(/^./, c => c.toUpperCase()), 'The page tries again in a minute.'); return;
   }
 }
-async function tidyVoices() {                /* voices and files that no song needs */
-  const own = [...items, ...gone ? [gone] : []], need = new Set([...own.map(i => 'v' + i.id), ...own.flatMap(i => Object.values(i.reals || {}).map(n => 'f' + n)), ...[...songs, patch].map(v => 'f' + (v?.real || 0))]); for (const k of await VOICE.all()) if (!need.has(k)) VOICE.off(k);
+async function tidyParts() {                 /* recordings and files that no song needs */
+  const own = [...items, ...gone ? [gone] : []], need = new Set([...own.map(packOf), ...own.flatMap(i => Object.values(i.reals || {}).map(n => 'f' + n)), ...[...songs, patch].map(v => 'f' + (v?.real || 0))]), all = await REALS.all(); for (const k of all) if (need.has(k) && k[0] === 'f') { const f = await REALS.get(k); if (f?.of) need.add(f.of); } if (!taking) for (const k of all) if (!need.has(k)) REALS.off(k);
 }
-{ let alone = false; const pick = a => { alone = a; $('realIn').click(); }; $('realGo').onclick = () => cur && (cur.old ? takeVoice(cur) : pick(false)); $('realFile').onclick = () => cur && pick(true); $('realIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f && cur) takeVoice(cur, f, alone); }; }
-$('realStop').onclick = () => window.Split?.stop(); $('realYes').onclick = () => { live?.files?.yes(); fed.clear(); }; $('realOn').onclick = () => tell(['ver', 3, 8]); $('realOff').onclick = () => tell(['ver', 3, last ? last[171] >> 24 & 3 : 0]);
+$('realGo').onclick = () => cur && (cur.old ? takeParts(cur) : $('realIn').click()); $('realIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f && cur) takeParts(cur, f); };
+$('realStop').onclick = () => window.Split?.stop(); $('realYes').onclick = () => { live?.files?.yes(); fed.clear(); };
 function fromFile(v, name, end) { const k = hash(v.l), was = itemOf(k), it = was || { id: newId(), name, artist: '', file: '', seconds: 0, made: Date.now(), used: Date.now(), k: [k], ends: { [k]: end }, cut: false, want: 110, parts: asNumbers(v.l)[1], bpm: v.g[0] }; if (was) return; it.seconds = it.len = end ? end / 16 * 240 / it.bpm : it.parts * 8 * 240 / it.bpm; it.big = { R: null, full: v, now: structuredClone(v) }; addItem(it); cur = it; remember(it, true); }   /* a song from a file has only its notes */
 /* ---------- the lyrics of a song ---------- */
 const who = q => (Lyrics.short(q.title) || q.title) + (q.artist ? ' by ' + q.artist : ''), online = () => window.claude?.use ? 'claude.ai does not let this page search. the website of stemless can do it. here, you can open a lyrics file.' : 'the page cannot reach lrclib.net. go online, and search again.';
@@ -1715,7 +1737,7 @@ window.stemless = {
     if (send) { send(['load', loadOf(patch, phys)]); modeTo(send); ctx?.resume().catch(() => {}); }
     options();
   },
-  files() { if (shelf === 'song') voiceNow(); feed(); },   /* a real SP-1 has other recordings now */
+  files() { if (shelf === 'song') partsNow(); feed(); },   /* a real SP-1 has other recordings now */
   text: asText, numbers: asNumbers, fromRow, asRow, title: TITLE, docs,
   /* since version 0.11, a real SP-1 says which song it plays. data: the number of this song in what the SP-1 sends */
   present(v, data) { if (!live) return; for (const k of DATA) patch[k] = v[k]; exact = { data, k: v.l ? hash(v.l) : '' }; voices.key = ''; voices(); tabs(); },
@@ -1729,6 +1751,6 @@ const hot = window.claude?.hot; hot?.snapshot?.(() => ({ ...patch, f: phys, o: o
 if (hot?.ready) hot.ready(begin); else begin(hot?.data);
 }
 </script>
-<script src="files/usb-b1c6002f.js"></script>
+<script src="files/usb-97961170.js"></script>
 </body>
 </html>

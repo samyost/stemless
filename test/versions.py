@@ -135,7 +135,7 @@ for t in range(6000):
     if r.random()<.1: o=o[:int(r.integers(1,len(o)))]
     took+=play(c,o); 
     if t%10==0: x=c.run(.02); assert np.isfinite(x).all()
-    if t%40==0: c.L.core_version(int(r.integers(-2,6)),int(r.integers(-1,9)))
+    if t%40==0: c.L.core_version(int(r.integers(-2,6)),int(r.integers(-1,10)))
     if t%200==0:
         o=get(c); q=new(); assert play(q,o) and content(q)==content(c),(t,)
         [o.__setitem__(int(r.integers(len(o))),int(r.integers(65536))) for _ in range(5)]; play(q,o); q.run(.1)

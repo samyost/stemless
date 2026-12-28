@@ -13,7 +13,7 @@ You can also play it in your browser, without an SP-1.
 - Play four sounds together, for example drums, a bass, chords and a melody. Hold a button and move the faders to change its sound.
 - Sing, or make a beat with your mouth. One of the four buttons then plays it.
 - Give the page a recording of a song. It finds the drums, the bass, the chords and the melody, and you can change them. It does not get every note right.
-- Keep the real voice. The page takes the singer out of your recording, and button 4 plays the voice in time with the other three sounds. Push the button again to hear its notes.
+- Hear the real song too. The page takes your recording apart into the drums, the bass, the singer and the other instruments, and each button plays one of these parts. Push the button again, and the synth plays the same part.
 - Sing along. The page looks for the lyrics of your song on the internet, and they scroll with the music.
 - Choose a mode. In the simple mode, each push does something at once. In the full mode, you can also record loops, tap your own drums and save songs with the buttons. In the band mode, a band plays, and all your notes fit.
 
@@ -42,13 +42,13 @@ Hold Function for 1 second to turn the SP-1 on, and for 3 seconds to turn it off
 
 If you hear nothing, move the four faders up. If the SP-1 does not react, hold Function for 30 seconds, and it turns off.
 
-## Real voices on your SP-1
+## The real song on your SP-1
 
-Connect your SP-1 to the page and save a song with a real voice on it. The page then sends the voice too. This needs about half a minute for a song. The notes of the voice play until it is there.
+Connect your SP-1 to the page and save a song with real parts on it. The page then sends the parts too. This needs about two minutes for a whole song, and the synth plays until they are there.
 
-The voices go to the large memory chip of the SP-1, which has space for 20 of them. If another program has data in this place, for example music, the page asks you first.
+The parts go to the large memory chip of the SP-1, which has space for 20 songs. If another program has data in this place, for example music, the page asks you first.
 
-If you change the tempo or the key of a song, the SP-1 plays the notes of the voice, because a recording has only one tempo.
+If you change the notes or the sound of a button, the synth plays it. If you change the tempo or the key, the synth plays all four parts, because a recording has only one tempo.
 
 ## Use Bluetooth headphones
 
@@ -62,7 +62,7 @@ Bluetooth is always a little late, so use headphones with a cable to tap a beat.
 
 ## Your recordings stay with you
 
-The page listens to your recordings on your own device, and it never sends them away. It takes the voice out of a song on your device too. To find lyrics, it sends only the artist and the title to [LRCLIB](https://lrclib.net). You can turn this off.
+The page listens to your recordings on your own device, and it never sends them away. It also takes a song apart on your device. To find lyrics, it sends only the artist and the title to [LRCLIB](https://lrclib.net). You can turn this off.
 
 Use music that you made yourself, or music that you are allowed to use.
 
