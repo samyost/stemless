@@ -51,7 +51,7 @@ The part of the page that takes a recording apart uses this:
 
 `split/numbers.bin` has the numbers of this network, rounded to 8 and 16 bits. They come from the file `scnet.int8.onnx` of [audiojs](https://huggingface.co/audiojs/scnet). `split/split.c` runs the network and is a new program in C. Both are also inside `web/split.js`. The network learned from the songs of [MUSDB18-HQ](https://zenodo.org/records/3338373). No sound from them is in this project.
 
-The real parts of a song are packed in the way of the [Quite OK Audio format](https://qoaformat.org) by Dominic Szablewski, Copyright (c) 2023, MIT License. The two programs for this, in `core/core.c` and `listen/notes.c`, are new.
+The original sounds of a song are packed in the way of the [Quite OK Audio format](https://qoaformat.org) by Dominic Szablewski, Copyright (c) 2023, MIT License. The two programs for this, in `core/core.c` and `listen/notes.c`, are new.
 
 The other networks, in `listen/nets.js` and in `web/ear.js`, learned from music that the programs in `listen/train` made up. These programs used the sound fonts FluidR3 GM, TimGM6mb and MuseScore General, the voices of eSpeak NG, Flite and SVOX Pico, the singing engine Sinsy with the voice of the Nagoya Institute of Technology (CC BY 3.0), the 40 recordings of singers and their notes in [Vocadito](https://zenodo.org/record/5578807) by R. M. Bittner, K. Pasalo, J. J. Bosch, G. Meseguer-Brocal and D. Rubinstein (CC BY 4.0), and the WORLD vocoder. No sound from them is in this project.
 

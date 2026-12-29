@@ -28,5 +28,5 @@ body:
     id: fault
     attributes:
       label: Fault text of the SP-1
-      description: Connect the SP-1 to the page. In the yellow box, open help and push "copy the fault text". Then paste it here.
+      description: Connect the SP-1 to the page. In the yellow box, open "problem" and push "copy the fault text". Then paste it here.
       render: text

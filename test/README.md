@@ -19,10 +19,10 @@
 | The page, with simulated fingers: what the display says and what the controls show | `python3 touch.py`, `undopage.py`, `songpage.py`, `longpage.py`, `looppage.py`, `drumpage.py`, `easypage.py`, `recpage.py`, `lyricspage.py`, `historypage.py`, `savepage.py`, `placespage.py`, `versionspage.py`, `headphones.py`, `realpage.py`, `guidepage.py`, `tall.py` | Playwright with Chromium. `FONT` can be a copy of the font Archivo |
 | The page for a new visitor, with the simple mode and the sample songs | `python3 fewpage.py` | the same |
 | The menu of the modes: fingers, keyboard, each screen, and what the page remembers | `python3 modepage.py` | the same |
-| All sentences of the page: does each one fit on all screens? | `python3 fits.py` (add `quick` for a shorter one, and `show` to print them) | the same |
+| All words of the display: do they fit on all screens? | `python3 fits.py` (add `quick` for a shorter one, and `show` to print them) | the same |
 | The sections of a song and its short version for karaoke: does each bar go to the right place, and is there a real end? | `node short.cjs` | node |
 | The lyrics: the names in sound files, texts with times, the choice between the answers of LRCLIB, the time of each word | `node lyrics.cjs` | node, ffmpeg |
-| The real parts of a song: their file, the time of the song and of the recording, the three states of each button, changes of the synth, undo, wrong files | `node real.cjs` | `../build.sh` and `../listen/build.sh` first, node |
+| The original sounds of a song: their file, the time of the song and of the recording, the three states of each button, changes of the synth, undo, wrong files | `node real.cjs` | `../build.sh` and `../listen/build.sh` first, node |
 | How well does a recording become a song? | See `../listen/train/README.md` | node, ffmpeg, fluidsynth, espeak-ng |
 | The button reader with 160,000 random movements | `gcc -O2 -DDEV=.03 -DNOISE=5 -I../firmware/src device/buttons_test.c ../firmware/src/buttons.c -lm` | gcc |
 | The firmware file on a simulated SP-1 | `device/sim/run2.sh` (all, two at a time), or `python3 device/sim/device.py usb` | Renode 1.16.1, a built firmware |
@@ -31,7 +31,7 @@
 | The website with the simulated SP-1 | `python3 site/live_test.py` (add `one`, or `android` for WebUSB, or `old` with an older firmware file in `OLD_FIRMWARE`, and `OLD_VERSION=0.6` for version 0.6) | Playwright, Renode |
 | The site gets a new version while the page is open; and a new song while another one plays | `python3 site/update_test.py` | Playwright |
 | The website with a new SP-1: the simple mode, and the menu of the modes | `python3 site/live_few.py` | the same |
-| The real parts of a song on the simulated SP-1: the way from the page to the memory chip, and the four buttons | `python3 site/live_real.py` (add `other` if another program has data on the chip, or `old` with an older firmware file) | the same |
+| The original sounds of a song on the simulated SP-1: the way from the page to the memory chip, and the four buttons | `python3 site/live_real.py` (add `other` if another program has data on the chip, or `old` with an older firmware file) | the same |
 | The same with the microphone of the page, and with simulated Bluetooth headphones | `python3 site/live_voice.py`, `python3 site/live_blue.py` | the same, and the recordings of `mouth.py` |
 
 `device/sim/sp1.cs`, `usb.cs`, `boot.cs` and `emmc.cs` are the simulated SP-1: the parts of the nRF52840 that the firmware uses, the memory chip, the two sound chips, the Bluetooth chip and some headphones near it, the buttons and faders with their real voltages, the battery, a computer at the other end of the cable, and what the bootloader leaves behind. They complain when the firmware does something that a real chip does not allow, for example a write outside its own memory, or sleep while a part of the board still has power.

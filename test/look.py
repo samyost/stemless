@@ -15,7 +15,7 @@ class Look:
     def __init__(s, pw, w=390, h=744, dark=False, mobile=True, init='', policy='no-user-gesture-required', browser=None, real=False, few=False, voice=False):   # few: as a new visitor sees the page, with the simple controls and the sample songs in the last four places. The older tests need all controls and empty places
         s.b = browser or pw.chromium.launch(args=["--autoplay-policy=" + policy]); s.c = s.b.new_context(viewport=dict(width=w, height=h), device_scale_factor=2 if w < 700 else 1.25, has_touch=mobile, is_mobile=mobile, color_scheme="dark" if dark else "light")
         if not real: s.c.add_init_script("addEventListener('DOMContentLoaded',()=>{for(const e of document.querySelectorAll('#vSong .ch'))e.open=true;for(const e of document.querySelectorAll('#guide .ch')){e.removeAttribute('name');e.open=true}})")   # all chapters are open, so that a test finds each control at once
-        s.few = few; s.voice = voice                                                # voice: the page takes the voice out of each new recording, as for a real person. This needs a long time
+        s.few = few; s.voice = voice                                                # voice: the page keeps the original sounds of each new recording, as for a real person. This needs a long time
         if not few: s.c.add_init_script(ALL)
         if init: s.c.add_init_script(init)
         font = os.environ.get('FONT', '')                                          # a copy of the font Archivo, if there is one on this computer
@@ -24,7 +24,7 @@ class Look:
         s.errs = []; s.f = {}; s.mobile = mobile; s.go()
     def go(s):
         s.p = s.c.new_page(); s.p.on("pageerror", lambda e: s.errs.append("uncaught " + str(e))); s.p.on("console", lambda m: s.errs.append(m.text) if m.type == "error" and "ERR_" not in m.text else None)
-        s.p.goto(URL, wait_until="domcontentloaded"); s.p.wait_for_timeout(700); s.cdp = s.c.new_cdp_session(s.p); s.voice or s.p.evaluate("()=>{const e=document.querySelector('#realAuto');if(e&&e.checked)e.click()}"); s.all()
+        s.p.goto(URL, wait_until="domcontentloaded"); s.p.wait_for_timeout(700); s.cdp = s.c.new_cdp_session(s.p); s.voice or s.p.evaluate("()=>document.querySelector('#ways [data-w=\"0\"]')?.click()"); s.all()
     def all(s): s.few or s.p.evaluate("()=>{if(document.body.classList.contains('few'))document.querySelector('#kinds [data-k=\"1\"]').click()}")
     def reload(s): s.p.reload(); s.p.wait_for_timeout(900)
     def mode(s, k):                           # 0 = simple, 1 = full, 2 = band: open the menu at the top, choose, and close it again

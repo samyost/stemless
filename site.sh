@@ -15,12 +15,12 @@ s = open('web/index.html').read()
 def change(a, b):                            # each text must be there exactly once
     global s; assert s.count(a) == 1, (s.count(a), a); s = s.replace(a, b)
 change('<title>Stemless SP-1 emulator</title>', '<title>Stemless SP-1</title>')
-change(re.search(r'<meta name="claude:search".*', s)[0], '''<meta name="description" content="Stemless makes the Teenage Engineering SP-1 a synth. You can play it in the browser, load it into an SP-1, and see live what you do.">
-<meta property="og:title" content="Stemless makes the SP-1 a synth">
-<meta property="og:description" content="Play four sounds in your browser, or give it a song and take the song apart. You can also load it into a real SP-1.">
+change(re.search(r'<meta name="claude:search".*', s)[0], '''<meta name="description" content="Stemless, a synth for the Teenage Engineering SP-1. Play it in the browser, or load it on an SP-1.">
+<meta property="og:title" content="Stemless, a synth for the SP-1">
+<meta property="og:description" content="Play it in your browser">
 <meta property="og:type" content="website"><meta property="og:url" content="https://samyost.github.io/stemless/">
-<meta property="og:image" content="https://samyost.github.io/stemless/picture.png"><meta property="og:image:width" content="1600"><meta property="og:image:height" content="840"><meta property="og:image:alt" content="A drawn SP-1 with four colored faders. Notes fall into the faders."><meta name="twitter:card" content="summary_large_image">''')
-change('some goofball did.</p>', 'some goofball did. the <a href="https://github.com/samyost/stemless" style="color:inherit">source code</a> is open, and it uses <a href="https://github.com/samyost/stemless/blob/main/NOTICE.md" style="color:inherit">the work of others</a>. if something does not work, <a href="https://github.com/samyost/stemless/issues/new?template=fault.yml" style="color:inherit">tell me</a>.</p>')
+<meta property="og:image" content="https://samyost.github.io/stemless/picture.png"><meta property="og:image:width" content="1600"><meta property="og:image:height" content="840"><meta property="og:image:alt" content="A drawn SP-1 with four colored faders, and a song with its original and synth buttons"><meta name="twitter:card" content="summary_large_image">''')
+change('not by teenage engineering</p>', 'not by teenage engineering</p>\n  <p class="links_"><a href="https://github.com/samyost/stemless">source code</a><a href="https://github.com/samyost/stemless/blob/main/NOTICE.md">credits</a><a href="https://github.com/samyost/stemless/issues/new?template=fault.yml">report a problem</a></p>')
 change('\n</body>', '\n<script src="usb.js"></script>\n</body>')
 page = s
 for n, t in PART.items():

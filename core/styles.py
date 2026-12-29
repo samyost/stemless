@@ -144,24 +144,24 @@ STYLES = [
              ('Radio', 'Lead', 'riff d*', '45434210', 0, 29, 58, 8, 10, 2, [ONE, TWO, 'x.....x...x.....', 'x..x..x...x.x...'])])]
 PLAYERS = ('bass', 'chords', 'melody')
 NI = 6
-# What the display says: "The band plays" + the music, two short sentences about it, and for each part "The bass plays" + these words. At most 21 characters, and then a period.
+# What the display says: the music, and for each part its name. At most 21 characters. The page leaves "a" and "an" out.
 SAY = {
-    'Night': ('dark synth-pop', ('You hear cold, wide chords.', 'The bass drives through an empty city.'),
+    'Night': ('dark synth-pop',
               dict(drums=('a straight beat', 'a cold steel beat', 'a big arena beat', 'a fast motor beat', 'an electro beat', 'a soft pulse'),
                    bass=('driving eighth notes', 'a line in octaves', 'a short riff', 'notes off the beat', 'long, very low notes', 'a gallop'),
                    chords=('a soft, wide pad', 'big string chords', 'church organ chords', 'short brass hits', 'cold, clear chords', 'a pulsing pad'),
                    melody=('a fast arpeggio', 'a short hook', 'slow glass chimes', 'a long lead line', 'random chip notes', 'high, slow strings'))),
-    'Rust': ('industrial music', ('You hear distorted drums.', 'The bass runs like a machine.'),
+    'Rust': ('industrial music',
              dict(drums=('a machine press', 'a hard march', 'hits on an anvil', 'a running engine', 'a wild, broken beat', 'a beat that stutters'),
                   bass=('a grinding riff', 'fast, heavy chugs', 'one long drone', 'a crawling acid line', 'hits like a piston', 'low, broken notes'),
                   chords=('a thick, dark cloud', 'a broken piano', 'a wall of distortion', 'an alarm', 'cold, thin strings', 'an electric buzz'),
                   melody=('a nervous, fast line', 'a lonely piano', 'a screaming lead', 'digital static', 'scraps of metal', 'a slow siren'))),
-    'Club': ('techno', ('You hear a hard kick in a dark room.', 'The chords echo off the walls.'),
+    'Club': ('techno',
              dict(drums=('a big techno beat', 'a rolling beat', 'a minimal beat', 'a hard techno beat', 'a broken beat', 'a garage beat'),
                   bass=('a rolling line', 'an acid line', 'between the kicks', 'a low rumble', 'a bouncing line', 'deep, round notes'),
                   chords=('one echoing chord', 'short, warm stabs', 'a slow, warm haze', 'rave stabs', 'organ off the beat', 'one endless chord'),
                   melody=('a hypnotic loop', 'a few small blips', 'a distant bell', 'a wild acid line', 'a high, soft pad', 'one note that echoes'))),
-    'Smoke': ('trip-hop', ('You hear dusty drums and a soft piano.', 'The bass is very deep.'),
+    'Smoke': ('trip-hop',
               dict(drums=('a dusty beat', 'a slow, heavy beat', 'an old drum break', 'a deep, booming kick', 'soft brushes', 'a one-drop beat'),
                    bass=('slow, very low notes', 'a walking line', 'a deep dub line', 'a dirty, fuzzy line', 'soft plucked notes', 'one long, dark note'),
                    chords=('warm electric piano', 'film noir strings', 'a smoky organ', 'a soft velvet pad', 'old, dusty horns', 'chords that glow'),
@@ -212,8 +212,8 @@ def header():
 def names():
     note = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']; q = lambda l: '[' + ', '.join(f"'{x}'" for x in l) + ']'; o = []
     for s in STYLES:
-        music, about, say = SAY[s['name']]; parts = [say[pl] for pl in ('drums', *PLAYERS)]; assert all(len(p) == NI and max(map(len, p)) <= 21 for p in parts), s['name']
-        o.append(f"  {{ music: '{music}', about: {q(about)}, notes: {q(note[(s['tonic'] + n) % 12] for n in s['notes'])}, chords: {q(note[(s['tonic'] + r) % 12] + 'm' * (k == 'm') for r, k in s['pads'])},\n    parts: [{', '.join(q(p) for p in parts)}] }}")
+        music, say = SAY[s['name']]; parts = [say[pl] for pl in ('drums', *PLAYERS)]; assert all(len(p) == NI and max(map(len, p)) <= 21 for p in parts), s['name']
+        o.append(f"  {{ music: '{music}', notes: {q(note[(s['tonic'] + n) % 12] for n in s['notes'])}, chords: {q(note[(s['tonic'] + r) % 12] + 'm' * (k == 'm') for r, k in s['pads'])},\n    parts: [{', '.join(q(p) for p in parts)}] }}")
     return 'const STYLES = [\n' + ',\n'.join(o) + '\n];'
 
 if __name__ == '__main__':
