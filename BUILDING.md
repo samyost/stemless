@@ -12,7 +12,7 @@ One C file is the synth. The browser runs it as WebAssembly, and the SP-1 runs t
 | `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/bt.c` is the Bluetooth part, `src/real.c` keeps the original sounds of songs on the memory chip, and `src/link.h` describes the USB protocol. |
 | `listen/` | The part of the page that listens to a recording: the note network of Basic Pitch in C, small networks for the drums, the bass, the chords, the singer and the melody, and the programs that trained them. |
 | `split/` | The part of the page that takes a song apart into the drums, the bass, the singer and the other instruments: the network SCNet in C, and its numbers. The page loads it only for this, because it has 14 MB. |
-| `web/` | The page. `ear.js` listens to the microphone for one sound. `sounds.js` has more sounds and drum kits. `lyrics.js` finds the lyrics and the time of each word. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
+| `web/` | The page. `ear.js` listens to the microphone for one sound. `sounds.js` has more sounds and drum kits. `lyrics.js` finds the lyrics and the time of each word. `link.js` packs a song into a link: the link has the whole song, so there is no server for it. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
 | `docs/` | The finished website. `site.sh` makes it, and also `stemless-sp1.html`, which is the same page in one file. The parts of the page are in `docs/files/`, and the number in each name comes from its content. The parts of older versions stay there for some weeks, because a page that is open can still ask for them. For the same reason, `docs/` has the `.js` files of version 21. |
 | `test/` | The tests of the core, of the page, and of the firmware on a simulated SP-1. They are in [their own README](test/README.md). |
 
@@ -32,7 +32,7 @@ firmware/build.sh         # needs Zephyr 4.3.1 and its SDK 0.17.4; see the top o
 
 - If you have no internet, open the file `stemless-sp1.html` in Chrome or Edge.
 - Chrome on an Android phone can load it too, but only a simulated phone has tested this until now. The page first uses WebUSB. Some phones keep the SP-1 for themselves, because it is a serial port. Then the page tries the serial ports, which Chrome has on some phones since version 148.
-- [Solderless](https://solderless.engineering) can load the file `docs/stemless-sp1.bin`. A new SP-1 then starts in the simple mode. If you want another mode, push **download this one** on the page and load that file.
+- [Solderless](https://solderless.engineering) can load the file `docs/stemless-sp1.bin`. A new SP-1 then starts in the simple mode. If you want another mode, push **download** on the page and load that file.
 
 There is one firmware file for all modes. The page writes the mode and the options into it, behind the name `SL-WISH1` (see `firmware/src/synth.c`). Each file also gets a number, and the SP-1 remembers it. So a choice counts one time, and what you change later stays.
 

@@ -86,7 +86,7 @@ button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cu
 #small kbd{font:inherit;font-size:15px;line-height:1;font-weight:700;font-stretch:78%;display:inline-grid;place-items:center;height:21px;min-width:22px;padding:0 6px;border-radius:6px;background:var(--k,#17141c);color:var(--kt,#fff);box-shadow:inset 0 0 0 2px var(--kr,transparent);margin:0 2px;vertical-align:.02em;white-space:nowrap}
 #small kbd svg{height:11px;width:auto;fill:currentColor;display:block}#small kbd svg.mic{height:16px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round}
 svg.wave,svg.notes{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;display:block;width:24px;height:16px}.trk svg.wave,.trk svg.notes{width:23px;height:15px;fill:none;margin:0 auto 6px}
-[data-i]{display:inline-grid;place-items:center;font-style:normal}[data-i] svg{width:18px;height:18px;fill:currentColor}[data-i] :is(.wave,.notes){width:24px;height:16px;fill:none}[data-i] .mic{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}[data-i] .chev{width:12px;height:12px}[data-i] .chev,[data-i=ARROW] svg,[data-i=NOMIC] svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}[data-i=play] svg,[data-i=undo] svg,[data-i="+"] svg{width:14px;height:14px}
+[data-i]{display:inline-grid;place-items:center;font-style:normal}[data-i] svg{width:18px;height:18px;fill:currentColor}[data-i] :is(.wave,.notes){width:24px;height:16px;fill:none}[data-i] .mic{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}[data-i] .chev{width:12px;height:12px}[data-i] .chev,[data-i=ARROW] svg,[data-i=CHAIN] svg,[data-i=NOMIC] svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}[data-i=play] svg,[data-i=undo] svg,[data-i="+"] svg{width:14px;height:14px}
 #see{display:none}.blind #see{display:block}.blind #kind,.blind #roll{display:none}
 /* the lyrics take the place of the words. The rows go up, and a marker pen in the colour of the melody goes over each word while it is sung */
 #sing{display:none;grid-row:3/-1;position:relative;overflow:hidden;margin:0 calc(-1*var(--side));padding:0 var(--side);-webkit-mask:linear-gradient(transparent,#000 14%,#000 78%,transparent);mask:linear-gradient(transparent,#000 14%,#000 78%,transparent)}
@@ -185,7 +185,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
 .tick{display:flex;align-items:center;gap:12px;width:fit-content;min-height:44px;margin:-4px 0 8px;font-weight:600;cursor:pointer}.tick input{width:22px;height:22px;margin:0;accent-color:var(--ink);cursor:pointer;flex:none}
 .voices{display:grid;gap:8px;max-width:360px;margin:0 0 16px}.voices>div{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px}.voices label{display:grid;grid-template-columns:16px minmax(0,1fr);gap:12px;align-items:center}.voices button{height:44px;border-radius:12px;background:var(--soft);font-weight:650;display:grid;place-items:center}.voices button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 .voices button:disabled{opacity:.35;cursor:default}.voices .which{grid-column:1/-1;display:flex;gap:8px;padding-inline-start:28px;margin-bottom:8px}.voices .which button{flex:0 1 52px}.voices .which [aria-pressed=true]{background:var(--ink);color:var(--ground)}.voices .which .less{margin-inline-start:auto;background:none}.voices i{width:16px;height:16px;border-radius:50%}.voices select{height:44px;padding:0 12px;border:0;border-radius:12px;background:var(--soft);color:inherit;font:inherit;font-weight:600;width:100%}
-.two{display:flex;flex-wrap:wrap;gap:8px}.gap{margin-top:28px!important}#recMic.now{background:var(--c0);color:#17141c}#recSaid{font-variant-numeric:tabular-nums}#recSaid:empty,#realSaid:empty,#allSaid:empty,#fileSaid:empty{display:none}#allSaid{display:flex;align-items:center;gap:14px}.mid_{grid-template-columns:minmax(0,1fr) 74px minmax(0,1fr)!important;align-items:center;text-align:center;font-weight:600}
+.two{display:flex;flex-wrap:wrap;gap:8px}.gap{margin-top:28px!important}#recBoth{margin-bottom:14px}#recMic.now{background:var(--c0);color:#17141c}#recSaid{font-variant-numeric:tabular-nums}#recSaid:empty,#realSaid:empty,#allSaid:empty,#fileSaid:empty{display:none}#allSaid{display:flex;align-items:center;gap:14px}.mid_{grid-template-columns:minmax(0,1fr) 74px minmax(0,1fr)!important;align-items:center;text-align:center;font-weight:600}
 #lyrAsk{display:grid;gap:8px;max-width:480px;margin:0 0 10px}#lyrAsk label{display:grid;grid-template-columns:4.2em minmax(0,1fr);align-items:center;font-weight:600}#lyrAsk input{height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--soft);color:var(--ink);font:600 17px/1 Archivo,"Helvetica Neue",Arial,sans-serif}#songs .pick{margin:0 0 12px;max-width:480px}#songs header h1{overflow:hidden;text-overflow:ellipsis}
 .first{background:var(--ink);color:var(--ground)}
 #parts{margin:0 0 6px;max-width:480px}#parts .tick{width:auto;margin:0;padding:5px 0;border-top:2px solid var(--soft);font-weight:500}#parts .tick:first-child{border-top:0}#parts span{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;flex:1;line-height:1.3}#parts b{font-weight:650}#parts q{grid-column:1/-1;font-size:15px;quotes:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:color-mix(in srgb,var(--ink) 74%,var(--ground))}#parts .tick:not(:has(:checked)) b{font-weight:500}
@@ -216,7 +216,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
 .flow{margin:12px 0 14px;max-width:440px}.flow g{transition:transform .25s cubic-bezier(.3,.1,.2,1),opacity .2s}.flow.one .o_{opacity:0;transform:translateY(29px)}.flow.one .n_{transform:translateY(-29px)}.flow svg{display:block;width:100%;height:auto}.flow text{font-size:14px;fill:var(--ink)}.flow .w{fill:color-mix(in srgb,var(--ink) 72%,var(--ground))}.flow .l{fill:none;stroke:color-mix(in srgb,var(--ink) 62%,var(--ground));stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 #songs .ch>summary{grid-template-columns:auto minmax(0,1fr) 18px}#songs .ch>summary::before{content:none}#songs .ch>summary::after{grid-column:3}#songs .ch>summary small{font-size:17px;letter-spacing:0;padding:4px 0 0 12px;color:color-mix(in srgb,var(--ink) 74%,var(--ground))}#songs .ch:last-of-type{border-bottom:0}#songs .ch>:last-child{margin-bottom:22px}#songs .pick small{font-size:inherit;font-weight:500;opacity:.8}
 #side .keep_{border-top:1px solid color-mix(in srgb,var(--ink) 20%,var(--ground));max-width:none;padding-top:18px;margin-top:0}
-#side h1.long{font-size:29px;line-height:1.08;letter-spacing:-.025em;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}#side .keep_{grid-template-columns:repeat(3,minmax(0,1fr))}
+#side h1.long{font-size:29px;line-height:1.08;letter-spacing:-.025em;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}#side .keep_{grid-template-columns:repeat(4,minmax(0,1fr))}@media (max-width:479px){#side .keep_{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #said{font-size:16px}.links_{display:flex;flex-wrap:wrap;gap:2px 22px;font-size:15px}.links_ a{color:inherit;min-height:40px;display:inline-flex;align-items:center;text-underline-offset:3px}#toKind svg{width:12px;height:12px}
 #side .bar{height:14px;border-radius:7px;background:var(--soft);overflow:hidden;margin:0 0 8px;max-width:480px}#side .bar i{display:block;height:100%;width:calc(var(--done,0)*100%);background:var(--ink)}
 .few .all_,body:not(.few) .few_,body:not(.live) .sp_,.live.few .songs_{display:none!important}
@@ -312,7 +312,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <textarea id="recChords" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Am F C G" aria-label="The chords of the song"></textarea>
       <p><button type="button" class="act" id="recUse">use</button></p>
     </details>
-    <div class="pick keep_"><button type="button" id="songPut" aria-haspopup="dialog"><i data-i="ARROW"></i>save</button><button type="button" id="songFile">export</button><button type="button" id="songOff">delete</button></div>
+    <div class="pick keep_"><button type="button" id="songPut" aria-haspopup="dialog"><i data-i="ARROW"></i>save</button><button type="button" id="songLink" class="link_"><i data-i="CHAIN"></i><span>copy link</span></button><button type="button" id="songFile">export</button><button type="button" id="songOff">delete</button></div>
   </section>
   <section id="vAll" hidden>
     <p id="allSaid" role="status"></p>
@@ -401,7 +401,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <li class="all_" data-p="p1:fn p2:- p2:+">other bank</li>
       <li class="all_" data-p="p1:fn h:- h:2 l:0">clear</li>
     </ul>
-    <p class="two own"><button type="button" class="act" id="fileSave">export this song</button><button type="button" class="act" id="fileOpen">import a song</button><input type="file" id="fileIn" accept=".json,application/json" hidden></p><p class="own" id="fileSaid" role="status"></p>
+    <p class="two own"><button type="button" class="act link_" id="fileLink"><i data-i="CHAIN"></i><span>copy link</span></button><button type="button" class="act" id="fileSave">export this song</button><button type="button" class="act" id="fileOpen">import a song</button><input type="file" id="fileIn" accept=".json,application/json" hidden></p><p class="own" id="fileSaid" role="status"></p>
   </details>
   <details class="ch more_" name="guide" hidden><summary>synth sounds</summary>
     <div class="voices"></div>
@@ -433,7 +433,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <dt>SP-1 off by itself</dt><dd>after 10 min, 1 h while playing</dd>
     </dl>
   </details>
-  <p class="fine_">stemless 27, made by some goofball, not by teenage engineering</p>
+  <p class="fine_">stemless 28, made by some goofball, not by teenage engineering</p>
   <p class="links_"><a href="https://github.com/samyost/stemless">source code</a><a href="https://github.com/samyost/stemless/blob/main/NOTICE.md">credits</a><a href="https://github.com/samyost/stemless/issues/new?template=fault.yml">report a problem</a></p>
 </aside>
 </div>
@@ -463,7 +463,8 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
 <script src="files/engine-172479b5.js"></script>
 <script src="files/sounds-dd04a543.js"></script>
 <script src="files/samples-9e3d0172.js"></script>
-<script src="files/lyrics-4f378824.js"></script>
+<script src="files/lyrics-2c1417ff.js"></script>
+<script src="files/link-7e842dc5.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id), body = document.body, dev = $('dev');
@@ -565,6 +566,7 @@ async function remote() {
 /* ---------- sound ---------- */
 const wasm = Uint8Array.from(atob(CORE_WASM), c => c.charCodeAt(0)).buffer;
 let slotL = [];                             /* the songs, as the tabs have seen them */
+let under = null;                           /* what the person had before a song from a link, if the synth did not run yet. Undo brings it back */
 let ctx, node, send, queue = [], page, frames = [], last, sketch, tapeNo = 0, rowNo = 0, live = null;   /* live: a real SP-1 is on the display (only on the website, usb.js) */
 const tell = e => { if (!live) send ? send(e) : (queue.push(e), sound()); };
 const take = (d, t) => { const s = last = d.s; s.next = d.n; if (d.o) { const v = fromRow(d.o); if (v) for (const k of DATA) patch[k] = v[k]; if (d.row !== rowNo) { rowNo = d.row; tapeNo++; } } s.tape = tapeNo; if (d.m !== undefined && !(s[165] & 15)) patch.m = d.m;   /* the band mode has no loops of the song */
@@ -590,7 +592,7 @@ async function sound() {
     node.onaudioprocess = v => { for (let i = 0; i < 4; i++) { c.render(128); const w = h.run(c, 128, v.playbackTime + i * 128 / ctx.sampleRate, ctx.sampleRate); if (w) humNews(w); c.L.copyWithin(512 + 128 * i, 0, 128); c.R.copyWithin(512 + 128 * i, 0, 128); } c.L.copyWithin(0, 512, 1024); c.R.copyWithin(0, 512, 1024); v.outputBuffer.getChannelData(0).set(c.L.subarray(0, 512)); v.outputBuffer.getChannelData(1).set(c.R.subarray(0, 512)); const d = c.post(); if (live) return; take(d, ctx.currentTime); if (d.songs) saveSongs(d.songs); if (d.e) opt.keep = d.e; };
     send = m => m[0] === 'hush' ? h.ask(m[1], ctx.currentTime, m[2], c) : c.on(m);
   }
-  send(['load', loadOf(patch, phys)]); send(['songs', songs.map(asRow)]); send(['catch', opt.rule]); modeTo(send); queue.forEach(send); queue = []; node.connect(ctx.destination);
+  if (under) send(['load', under]); send(['load', loadOf(patch, phys), under ? 1 : 0]); under = null; send(['songs', songs.map(asRow)]); send(['catch', opt.rule]); modeTo(send); queue.forEach(send); queue = []; node.connect(ctx.destination);
 }
 for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => { if (ctx && ctx.state !== 'running') sound(); }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { humOff(); liftAll(); keep(); ctx?.suspend().catch(() => {}); } else if (ctx && !live) ctx.resume().catch(() => {}); });
@@ -658,6 +660,7 @@ const ICON = { play: 'M4 2l14 8-14 8z', stop: 'M3 3h14v14H3z', ok: 'M2.5 10.3L5 
 /* two signs for the two kinds of sound: a wave = the original sound of a recording, notes = the synth */
 const WAVE = '<svg class="wave" viewBox="0 0 24 16" aria-hidden="true"><path d="M2 6.5v3M6 3.5v9M10 1.2v13.6M14 4.5v7M18 2.5v11M22 6.5v3"/></svg>', NOTES = '<svg class="notes" viewBox="0 0 24 16" aria-hidden="true"><path d="M2 13.2h4M8 8.4h4M12.5 3.2h4M18 8.4h4"/></svg>';
 const ARROW = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8v7.6M4.8 6.4L8 9.6l3.2-3.2M2.4 10.2v1.6a2.2 2.2 0 0 0 2.2 2.2h6.8a2.2 2.2 0 0 0 2.2-2.2v-1.6"/></svg>';
+const CHAIN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.3 9.7l3.4-3.4M7.4 4.6l1.5-1.5a2.83 2.83 0 0 1 4 4l-1.5 1.5M8.6 11.4l-1.5 1.5a2.83 2.83 0 0 1-4-4l1.5-1.5"/></svg>';
 /* a control in the small line: {1} to {4} the track buttons, {fn} Function, {play} and the other signs. {h1} to {h4} and {hfn}: it must stay down, and on a computer that is a key */
 const chip = (t, k, kt, kr) => `<kbd style="--k:${k};--kt:${kt};--kr:${kr || 'transparent'}">${t}</kbd>`, SIGN = { '-': 'minus', '+': 'plus', undo: 'minus', redo: 'plus', up: 'the rocker up', dn: 'the rocker down', play: 'Play', stop: 'Play', ok: 'Play', loop: 'Play', mic: 'the microphone' };
 const text = (list, v) => list.filter(Boolean).map(t => `<span>${t.replace(/\{(\S+?)\}/g, (m, k) => {
@@ -733,6 +736,7 @@ function view(s) {
     else if (is('full')) put('', 'memory full');
     else if (is('text')) put(...n.x);
     else if (is('stop')) put(name, 'stopped', '{play} play');
+    else if (gift && !play && !live) { if (gift !== 'your song') v.own = gift; put('a song for you', gift, '{play} play'); }
     else if (newHere && !play && !live) put('', 'Stemless', 'a synth for the SP-1', '{play} play');
     else if (few) put(at, name, ...!play ? ['{play} play'] : tips() || [`hold {h${c + 1}} ${dr ? EDITD : EDIT}`, 'hold {hfn} tempo, echo, key']);
     else if (parts && s[145] >> 24) put('next bar', `part ${s[145] >> 24}`);
@@ -955,7 +959,7 @@ function fit(v) {                            /* a long line gets narrow first, a
 function face() { fitted = ''; rc.save(); const w = f => { rc.font = '700 40px ' + f; return rc.measureText('Function').width; }; cls(body, 'plain', w('Archivo,monospace') === w('monospace')); rc.restore(); seat(); }   /* without the font from the web, the names on the buttons must be smaller */
 document.fonts?.ready.then(face); document.fonts?.addEventListener?.('loadingdone', face);
 function paint(s, heard) {
-  glide(heard, tick); whichVerse(s); if (s[0] || live) newHere = false; const at = spot(heard), song = cur?.old && !cur.old.m.paused && cur.k.includes(nowK), x = song ? oldAt(cur) : at, easy = easyOn(), v = hum.on ? viewHum(s) : easy ? viewEasy(s) : view(s), rig = $('dev'), plate = $('face'), play = s[0], held = s[3], on = play || held >= 0;
+  glide(heard, tick); whichVerse(s); if (s[0] || live) { newHere = false; gift = ''; } const at = spot(heard), song = cur?.old && !cur.old.m.paused && cur.k.includes(nowK), x = song ? oldAt(cur) : at, easy = easyOn(), v = hum.on ? viewHum(s) : easy ? viewEasy(s) : view(s), rig = $('dev'), plate = $('face'), play = s[0], held = s[3], on = play || held >= 0;
   if (opt.blind) { v.tone = 'dark'; v.a = ''; v.b = 'by ear'; v.c = []; v.sort = null; delete v.hue; delete v.amt; }
   const back = v.tone === 'dark' ? 'var(--case)' : v.tone === 'grey' ? 'var(--cf)' : colour(v.tone), pen = v.hue !== undefined ? v.hue : v.tone; css(plate, '--d', back); css(plate, '--t', v.tone === 'dark' ? '#fff' : INK); cls(heavy, 'pen', pen >= 0); css(heavy, '--hue', pen >= 0 ? colour(pen) : 'transparent');
   if (v.tone === 'dark') calmAt = tick; const words = !!verse && opt.sing !== false && !easy && !opt.blind && !hum.on && tick - calmAt < 200 && (song || !heard[0] || sure) && !(tick - lastSay < 2800 && ['text', 'saved', 'failed', 'full', 'cleared', 'over'].includes(said?.k)); if (words !== body._sing) { cls(body, 'sing', words); fitted = ''; if (words) seat(); }   /* while somebody holds a button, the sentences are more useful. A page that comes to a real SP-1 in the middle of a part waits for the next part */
@@ -1094,6 +1098,7 @@ function news(s) {
 
 /* ---------- the loop ---------- */
 let heard, stamp = 0, late = 0, shown = 0, fewer, modeNow = -1, wishNow = '', kindT = -1e9;   /* shown: the page looks like the band mode; kindT: when the person has chosen a mode on the page */
+let gift = '';                                /* the name of a song from a link that did not play yet */
 let newHere = false;                        /* a new visitor who did not push play yet. The display tells him what this is */
 let realWas = -1, allAt = -1e9;             /* allAt: when all four sounds changed at once */
 function loop(now) {
@@ -1284,7 +1289,7 @@ function flow() {                            /* what the page makes from a song:
 
 /* ---------- guide, options ---------- */
 function say(t) { put($('said'), t); }
-function load(p) { humOff(); called = ''; loaded = performance.now(); liftAll(); patch = copyOf({ ...p, l: p.l || null }); phys = [...p.f]; [0, 1, 2, 3].forEach(cap); mark_ = null; prev = null; if (send) send(['load', loadOf(patch, phys), 1]); else if (page) { page.on(['load', loadOf(patch, phys)]); last = page.snap(); lastPatch = ''; } keep(); }
+function load(p) { humOff(); called = gift = ''; loaded = performance.now(); liftAll(); patch = copyOf({ ...p, l: p.l || null }); phys = [...p.f]; [0, 1, 2, 3].forEach(cap); mark_ = null; prev = null; if (send) send(['load', loadOf(patch, phys), 1]); else if (page) { page.on(['load', loadOf(patch, phys)]); last = page.snap(); lastPatch = ''; } keep(); }
 function options() {
   document.querySelectorAll('[data-s]').forEach(e => e.setAttribute('aria-pressed', (e.dataset.s === '1') === (opt.fall !== false)));
   body.classList.toggle('blind', opt.blind); $('blind').setAttribute('aria-pressed', opt.blind); $('lock').setAttribute('aria-pressed', opt.lock);
@@ -1333,7 +1338,7 @@ $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(text); say('copied'); }
   catch (e) { const a = document.createElement('textarea'); a.value = text; a.id = 'copytext'; a.setAttribute('aria-label', 'Settings to copy'); a.style.cssText = 'width:100%;height:150px;font:15px monospace'; if (!$('copytext')) $('copy').parentNode.after(a); $('copytext').value = text; $('copytext').select(); say(''); }
 };
-const PIC = { WAVE, NOTES, MIC, NOMIC, ARROW, DOWN: '<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.4 4.3 6 7.9l3.6-3.6"/></svg>' }; docs($('guide')); $('flow').innerHTML = flow(); for (const e of document.querySelectorAll('[data-i]')) e.innerHTML = PIC[e.dataset.i] || SVG(ICON[e.dataset.i]);
+const PIC = { WAVE, NOTES, MIC, NOMIC, ARROW, CHAIN, DOWN: '<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.4 4.3 6 7.9l3.6-3.6"/></svg>' }; docs($('guide')); $('flow').innerHTML = flow(); for (const e of document.querySelectorAll('[data-i]')) e.innerHTML = PIC[e.dataset.i] || SVG(ICON[e.dataset.i]);
 if (fine) { $('how').hidden = false; $('how').innerHTML = [['1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4', 'track buttons'], ['F', 'function'], ['space', 'play'], ['\u2191</kbd> <kbd>\u2193', 'rocker'], ['\u2212</kbd> <kbd>+', 'minus, plus']].map(([k, w]) => `<span><kbd>${k}</kbd> ${w}</span>`).join(''); } else for (const e of document.querySelectorAll('.keyb_')) e.hidden = true;
 const watch = new ResizeObserver(size); watch.observe(roll);
 
@@ -1347,9 +1352,9 @@ function begin(d) {
   if (Array.isArray(k)) songs = songs.map((v, n) => isSong(k[n]) ? { ...k[n], ...ownOf(k[n]) } : null); try { const e = JSON.parse(localStorage.getItem('stemless-emptied')); if (nums(e, PLACES)) emptied = e; } catch (e) {}
   if (!opt.given) { opt.given = 1; (window.SAMPLES || []).forEach((q, i) => { const n = PLACES - 4 + i; if (!songs[n] && !emptied[n]) songs[n] = { ...copyOf(q), t: 1 }; }); keepSongs(); }   /* the time is very old, so what the person has there on another device wins */
   remote();
-  [0, 1, 2, 3].forEach(cap); options(); flip(); waysShown(); setTabs(); KEEP.all().then(l => { const own = new Set(items.map(i => i.id)); items = [...items, ...l.filter(i => i && i.id && !own.has(i.id) && Array.isArray(i.k))].sort((a, b) => b.used - a.used); sortTries(); tabs(); screen(); dressSongs(); setTimeout(tidyParts, 4000); }, () => { kept = false; });
-  WebAssembly.instantiate(wasm, {}).then(r => { page = wrapCore(r.instance.exports, 48000); page.on(['load', loadOf(patch, phys)]); modeTo(page.on); if (!last) last = page.snap(); }).catch(() => { put($('light'), 'This browser'); put(heavy, 'Cannot play'); put($('small'), 'try another one'); });
-  requestAnimationFrame(loop);
+  [0, 1, 2, 3].forEach(cap); options(); flip(); waysShown(); setTabs(); const listed = KEEP.all().then(l => { const own = new Set(items.map(i => i.id)); items = [...items, ...l.filter(i => i && i.id && !own.has(i.id) && Array.isArray(i.k))].sort((a, b) => b.used - a.used); sortTries(); tabs(); screen(); dressSongs(); setTimeout(tidyParts, 4000); }, () => { kept = false; });
+  const silent = WebAssembly.instantiate(wasm, {}).then(r => { page = wrapCore(r.instance.exports, 48000); page.on(['load', loadOf(patch, phys)]); modeTo(page.on); if (!last) last = page.snap(); }).catch(() => { put($('light'), 'This browser'); put(heavy, 'Cannot play'); put($('small'), 'try another one'); });
+  requestAnimationFrame(loop); Promise.all([listed, silent]).then(linkHere);
 }
 /* ---------- the sample songs, see samples.js. Each one is in the list below the person's own songs until he opens it. Then it is one of his songs, and if he removes it, it is a sample again ---------- */
 const tryOf = q => { const v = { ...copyOf(q), f: [0, 1, 2, 3].map(c => q.p[c * 12 + VOL] / 1000) }, k = hash(v.l), parts = asNumbers(v.l)[1], len = (v.end || parts * 128) / 16 * 240 / v.g[0]; return { id: q.id, name: q.name, artist: q.music.toLowerCase(), file: '', seconds: len, len, made: 0, used: 0, k: [k], ends: { [k]: v.end }, cut: false, want: 110, parts, bpm: v.g[0], big: { R: null, full: v, now: structuredClone(v) } }; };
@@ -1626,7 +1631,7 @@ async function tidyParts() {                 /* recordings and files that no son
 }
 $('realGo').onclick = () => cur && (cur.old ? takeParts(cur) : $('realIn').click()); $('realIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f && cur) takeParts(cur, f); };
 $('realStop').onclick = () => window.Split?.stop(); $('realYes').onclick = () => { live?.files?.yes(); fed.clear(); };
-function fromFile(v, name, end) { const k = hash(v.l), was = itemOf(k), it = was || { id: newId(), name, artist: '', file: '', seconds: 0, made: Date.now(), used: Date.now(), k: [k], ends: { [k]: end }, cut: false, want: 110, parts: asNumbers(v.l)[1], bpm: v.g[0] }; if (was) return; it.seconds = it.len = end ? end / 16 * 240 / it.bpm : it.parts * 8 * 240 / it.bpm; it.big = { R: null, full: v, now: structuredClone(v) }; addItem(it); cur = it; remember(it, true); }   /* a song from a file has only its notes */
+function fromFile(v, name, end, artist = '') { const k = hash(v.l), was = itemOf(k), it = was || { id: newId(), name, artist, file: '', seconds: 0, made: Date.now(), used: Date.now(), k: [k], ends: { [k]: end }, cut: false, want: 110, parts: asNumbers(v.l)[1], bpm: v.g[0] }; if (was) return; it.seconds = it.len = end ? end / 16 * 240 / it.bpm : it.parts * 8 * 240 / it.bpm; it.big = { R: null, full: v, now: structuredClone(v) }; addItem(it); cur = it; remember(it, true); }   /* a song from a file has only its notes */
 /* ---------- the lyrics of a song ---------- */
 const online = () => window.claude?.use ? 'only on the website' : 'offline';
 const answer = (q, own) => Lyrics.find(q).then(list => ({ list: own ? [...list.filter(c => c.timed), own] : list }), () => ({ list: own ? [own] : null }));   /* own: words without times from the sound file. Words with times are better */
@@ -1638,8 +1643,9 @@ async function lyrics(it, ask, own) {        /* ask: the answer of LRCLIB, or a 
   say(''); if (own) { remember(it, true); screen(); tabs(); }
 }
 function attach(it) {                        /* each word gets its place in the version that the synth has */
-  const B = it.big, f = B.found; if (!f || !B.R) return false; const R = Rec.full(B.R), at = t => Rec.where(R, t + f.by), to = x => Math.round(x * 10) / 10, k = hash(B.now.l), parts = asNumbers(B.now.l)[1], safe = new Set([...slotK, nowK]);
-  const l = Lyrics.place(f.lines, R.ear, f.move).map(v => { const s = at(v.s), x = Rec.moved(B.map, s); if (x === null) return null; const d = x - s; return [to(x), to(at(v.e) + d), v.w.map(w => w[0]), v.w.map(w => to(at(w[1]) + d))]; }).filter(v => v && v[1] > 0 && v[0] < parts * 128); if (!l.length) return false;
+  const B = it.big, f = B.found; if (!f || !B.R && !f.sent) return false; const to = x => Math.round(x * 10) / 10, k = hash(B.now.l), parts = asNumbers(B.now.l)[1], safe = new Set([...slotK, nowK]); let l;
+  if (f.sent) l = linesOut(f.sent, f.lines); else { const R = Rec.full(B.R), at = t => Rec.where(R, t + f.by); l = Lyrics.place(f.lines, R.ear, f.move).map((v, i) => { const s = at(v.s), x = Rec.moved(B.map, s); if (x === null) return null; const d = x - s; return [to(x), to(at(v.e) + d), v.w.map(w => w[0]), v.w.map(w => to(at(w[1]) + d)), i]; }); }   /* the last number: which line of the lyrics this is */
+  l = l.filter(v => v && v[1] > 0 && v[0] < parts * 128); if (!l.length) return false;
   texts = [{ k, s: signOf(parts, B.now.g, B.now.p), l, of: it.id }, ...texts.filter(t => t.k !== k && !(t.of === it.id && !safe.has(t.k)))].slice(0, 40); try { localStorage.setItem('stemless-lyrics', JSON.stringify(texts)); } catch (e) {} if (verse) setVerse(null); return true;
 }
 function lyrNow(it) { const f = it.big?.found; put($('lyrNow'), it.lyr || (f ? 'found' : 'none')); $('lyrMove').hidden = !f; put($('lyrBy'), f?.by ? `${f.by > 0 ? '+' : '\u2212'}${Math.abs(f.by)} s` : '0 s'); }
@@ -1715,6 +1721,40 @@ $('fileIn').onchange = async e => {
     const name = typeof v.name === 'string' && v.name.slice(0, 120) || f.name.replace(/( for Stemless)?( \(\d+\))?\.json$/i, ''), w = { p: v.p, g: v.g, r: nums(v.r, 4) ? v.r : [0, 0, 0, 0], s: nums(v.s, 4) ? v.s : undefined, m: movesOf(v.m), l: longOf(v), ...ownOf(v), name, f: [0, 1, 2, 3].map(c => v.p[c * 12 + VOL] / 1000) }; if (w.l) fromFile(w, name, w.end); newSong(w, name); fileTalk('imported'); }
   catch (x) { fileTalk('not a stemless song'); }
 };
+
+/* ---------- a song in a link. The link has the notes and the sounds of the synth, see link.js, and it goes from one person to another: no server keeps it ---------- */
+const HOME = window.claude?.use || !/^https?:$/.test(location.protocol) ? 'https://samyost.github.io/stemless/' : location.origin + location.pathname, sends = !fine && !!navigator.share && !window.claude?.use;   /* on claude.ai and in a file on a computer, the link opens the website */
+const inWords = (t, most) => { let b = []; for (const c of t) { const n = [...b, ...new TextEncoder().encode(c)]; if (n.length > most) break; b = n; } if (b.length % 2) b.push(0); return b.flatMap((n, i) => i % 2 ? [] : [n | b[i + 1] << 8]); }, outWords = d => new TextDecoder().decode(new Uint8Array(d.flatMap(n => [n & 255, n >> 8]))).replace(/\0+$/, '');
+/* the lyrics: the link has only their number at LRCLIB, and where each line starts and ends. x and s: the last line, in steps and in seconds */
+function linesIn(f, rows) {
+  const at = Array(f.lines.length).fill(null), r = []; for (const v of rows) if (v[4] >= 0) at[v[4]] = v; let p = -1; at.forEach((v, i) => { if (!v) return; const d = p < 0 ? 0 : f.lines[i].t - f.lines[p].t; if (d > 1) r.push((v[0] - at[p][0]) / d); p = i; });
+  if (at.length > 255 || !r.length) return null; const rate = Math.round(r.sort((a, b) => a - b)[r.length >> 1] * 2048); let x = 0, s = 0; const D = at.map((v, i) => { if (!v) return -32768; const want = x + (f.lines[i].t - s) * rate / 2048, d = Math.round(2 * (v[0] - want)); x = want + d / 2; s = f.lines[i].t; return d; });
+  return rate > 0 && rate < 65536 && D.every((d, i) => at[i] ? Math.abs(d) < 32000 : true) ? [f.id & 65535, f.id >>> 16, at.length, rate, ...D, ...at.map(v => v ? Math.max(1, Math.min(255, Math.round(v[1] - v[0]))) : 0)] : null;
+}
+function linesOut(d, lines) { const n = d[2], out = [], to = x => Math.round(x * 10) / 10; let x = 0, s = 0; if (lines.length === n) lines.forEach((l, i) => { const q = d[4 + i] << 16 >> 16; if (q === -32768) return; x += (l.t - s) * d[3] / 2048 + q / 2; s = l.t; const e = x + d[4 + n + i]; out.push([to(x), to(e), ...Lyrics.spread(l, x, e), i]); }); return out; }
+function linkOf(it) {                        /* it: a song with a tab, or nothing: the song that plays now */
+  const v = it ? present(it) : { ...copyOf(live ? mine : patch), name: called }, f = it?.big.found, rows = f?.id && f.timed && texts.find(t => t.k === hash(v.l))?.l, lines = rows && linesIn(f, rows), more = [...it?.artist ? [[33, inWords(it.artist, 60)]] : [], ...lines ? [[34, lines]] : []];
+  return `${HOME}#${Link.make(Song.make({ ...v, m: v.l ? ownLoops(v) : v.m, l: v.l ? asNumbers(v.l) : null, real: 0, more }))}`;
+}
+/* a phone shows its own list of apps and people. A computer copies the link: a letter or a chat program gets the name of the song with the link behind it, and a text field gets the link */
+async function sendLink(b, it) {
+  const name = it?.name || called || 'Stemless', t = b.lastElementChild, say_ = w => { put(t, w); clearTimeout(b.out); b.out = setTimeout(() => put(t, sends ? 'send link' : 'copy link'), 2200); }; let url; try { url = linkOf(it); } catch (e) { return say_('not possible'); }
+  if (sends) try { return await navigator.share({ title: name, text: name, url }); } catch (e) { if (e.name === 'AbortError') return; }
+  const esc = t => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), as = (t, type) => new Blob([t], { type }); try { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': as(url, 'text/plain'), 'text/html': as(`<a href="${url}">${esc(name)}</a>`, 'text/html') })]); say_('copied'); }
+  catch (e) { try { await navigator.clipboard.writeText(url); say_('copied'); } catch (x) { say_('not possible'); } }
+}
+$('songLink').onclick = async e => { const b = e.currentTarget, it = cur; if (it && await bigOf(it)) sendLink(b, it); }; $('fileLink').onclick = e => { const it = itemOf(nowK); sendLink(e.currentTarget, it?.big ? it : null); }; for (const b of document.querySelectorAll('.link_')) put(b.lastElementChild, sends ? 'send link' : 'copy link');
+const LETTERS = /#(1[0-9A-Za-z]{20,12000})(?![0-9A-Za-z])/;
+async function fromLink(t) {                 /* a song from a link: it gets a tab, and it waits for a push on Play */
+  const a = Link.read(t), told_ = a && Song.read(a); if (!told_) return note('link', 'not complete');
+  /* anybody can write a link. So a silent synth takes the song first, and it gives back only numbers that are possible */
+  const c = wrapCore((await WebAssembly.instantiate(wasm, {})).instance.exports, 48000); c.on(['kind', 1]); c.on(['load', { o: a, f: [0, 1, 2, 3].map(k => Math.min(1, Math.max(0, told_.p[k * 12 + VOL] / 1000)) || 0), v: patch.g[5] }]); const got = c.post(), v = got.o && fromRow(got.o); if (!v) return note('link', 'not complete'); if (v.l) v.m = told_.m; const more = new Map(told_.more), name = v.name || 'your song', artist = outWords(more.get(33) || []), w = { ...v, m: movesOf(v.m), real: 0, name, f: [0, 1, 2, 3].map(c => v.p[c * 12 + VOL] / 1000) }; w.g[5] = patch.g[5];
+  if (!live && !send && !newHere && !itemOf(nowK)) under = loadOf(patch, phys); let it = null; if (w.l) { const was = itemOf(hash(w.l)); fromFile(w, name, w.end, artist); it = was || cur; if (was) { if (!await bigOf(was)) return note(name, 'notes are gone', 'make it again'); cur = was; if (tries.includes(was)) ours(was); } }
+  quietOld(); if (document.querySelector('#songs.open,#guide.open')) panel(''); const no = newSong(it ? dress(it) : w, it ? it.name : name); const n_ = brief(it ? it.name : name, 24); if (!live) gift = n_; else if (!no.includes('update')) note('a song for you', n_); if (it && wide.matches) { shelf = 'song'; body.classList.add('songs'); } screen(); tabs();
+  const d = more.get(34); if (!it || !d || it.big.found || it.big.R) return; const f = await Lyrics.get((d[0] | d[1] << 16) >>> 0).catch(() => null); if (!f?.timed || f.lines.length !== d[2]) return; it.big.found = { ...f, by: 0, sent: d }; if (attach(it)) { flip(); remember(it, true); }
+}
+function linkHere() { const t = LETTERS.exec(location.hash)?.[1]; if (!t) return; try { window.history.replaceState(null, '', location.pathname + location.search); } catch (e) {} fromLink(t); }   /* the address gets short again, so the same song does not come back after a reload */
+addEventListener('hashchange', linkHere); addEventListener('paste', e => { const t = /^(input|textarea)$/i.test(e.target.tagName) ? null : LETTERS.exec(e.clipboardData?.getData('text/plain') || ''); if (t) fromLink(t[1]); });
 
 /* ---------- a real SP-1 on the display: usb.js calls these, only on the website ---------- */
 let mine = null, was = 0;                    /* the page's own settings, for later; the buttons that were down */

@@ -13,7 +13,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def end_headers(s): s.send_header('Cache-Control', 'no-store'); super().end_headers()
     def log_message(s, *a): asked.append(s.path)
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start(); look.URL = f'http://127.0.0.1:{srv.server_address[1]}/index.html'
-check('all parts have a number in their name', len(set(parts)) == 9 and not re.search(r'(src="|src = \'|addModule\(\')(?!files/)[\w-]+\.js', open(DOCS + 'index.html').read()), parts)
+check('all parts have a number in their name', len(set(parts)) == 10 and not re.search(r'(src="|src = \'|addModule\(\')(?!files/)[\w-]+\.js', open(DOCS + 'index.html').read()), parts)
 with sync_playwright() as pw:
     tempo = lambda v: v.p.evaluate("()=>stemless.look().patch.g[0]"); on = lambda v: v.p.locator('#recNew').get_attribute('aria-pressed') == 'true'
     for first in (False, True):

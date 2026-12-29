@@ -67,13 +67,15 @@ const Lyrics = (() => {
   async function ask(path) {
     for (;;) { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const r = await fetch('https://lrclib.net/api/' + path, { signal: c.signal, ...named ? { headers: { 'Lrclib-Client': 'Stemless (https://github.com/samyost/stemless)' } } : {} }); if (r.status === 404) return []; if (!r.ok) throw new Error('busy'); return await r.json(); } catch (e) { if (named && e instanceof TypeError) { named = false; continue; } throw e.message === 'busy' ? e : new Error('net'); } finally { clearTimeout(t); } }
   }
+  const taken = r => ({ id: r.id, artist: r.artistName, title: r.trackName, none: !!r.instrumental && !r.syncedLyrics && !r.plainLyrics, ...r.syncedLyrics && sheet(r.lyricsfile) || parse(r.syncedLyrics || r.plainLyrics) });
+  const get = async (id, ask_ = ask) => { const r = await ask_('get/' + id); return r?.id ? taken(r) : null; };   /* the lyrics with this number, for a song from a link */
   /* q: artist, title, seconds. The best answers first: words with times, and a recording that is as long as this one. An empty list: LRCLIB does not know the song */
   async function find(q, get = ask) {
     const seen = new Set(), tries = [[q.title, q.artist], [short(q.title), first(q.artist)], [short(q.title), first(q.artist).split('/').find(x => x.length > 3) || ''], [short(q.title), '']].filter(([t, a], i) => { const k = flat(t) + '|' + flat(a); if (!t || seen.has(k) || i > 1 && !a && !q.artist) return false; seen.add(k); return true; });
     for (const [t, a] of tries) {
       const l = await get('search?' + new URLSearchParams(a ? { track_name: t, artist_name: a } : { q: `${first(q.artist)} ${t}`.trim() })), far = r => q.seconds && r.duration ? Math.abs(r.duration - q.seconds) : 5;
       const good = (Array.isArray(l) ? l : []).filter(r => r && (r.syncedLyrics || r.plainLyrics || r.instrumental) && alike(r.trackName, q.title) && (!q.artist || alike(r.artistName, first(q.artist)))), rank = r => (r.instrumental ? 6 : r.syncedLyrics ? 0 : 4) + (far(r) < 3 ? 0 : far(r) < 8 ? 1 : far(r) < 25 ? 2 : 3);
-      if (good.length) return good.sort((a, b) => rank(a) - rank(b) || far(a) - far(b)).slice(0, 6).map(r => ({ artist: r.artistName, title: r.trackName, far: far(r), none: !!r.instrumental && !r.syncedLyrics && !r.plainLyrics, ...r.syncedLyrics && sheet(r.lyricsfile) || parse(r.syncedLyrics || r.plainLyrics) }));
+      if (good.length) return good.sort((a, b) => rank(a) - rank(b) || far(a) - far(b)).slice(0, 6).map(r => ({ ...taken(r), far: far(r) }));
     }
     return [];
   }
@@ -111,8 +113,10 @@ const Lyrics = (() => {
       for (let j = 1; j < w.length; j++) { const t = near(w[j][1], .12, 1.2, go); if (t > w[j - 1][1] + .06 && t < end) w[j][1] = t; } return { s: S[i], e: Math.max(w.at(-1)[1] + .15, Math.min(end, S[i] + last * .02 + .1)), w };
     });
   }
+  /* a line that starts at s and ends at e, for a song from a link: its words, and where each one starts */
+  function spread(l, s, e) { const W = l.w ? l.w.map(w => w[0]) : words(l.text), a = l.w ? l.w.map(w => w[1] - l.w[0][1]) : [], y = W.map(w => Math.max(.4, syllables(w))), all = l.w ? a.at(-1) + .4 : y.reduce((a, b) => a + b, 0); let done = 0; return [W, W.map((_, i) => { const at = l.w ? a[i] : done; done += y[i]; return Math.round((s + (e - s) * at / all) * 10) / 10; })]; }
   /* words without times: all lines share the time in which somebody sings */
   function guess(lines, ear) { const P = sums(ear.on.map(v => v > .3 ? v : 0)), n = ear.on.length, y = lines.map(size), all = y.reduce((a, b) => a + b, 0) || 1; let k = 0, done = 0; return lines.map((l, i) => { while (k < n - 1 && P[k + 1] <= P[n] * done / all) k++; done += y[i]; return { ...l, t: k / ear.fps }; }); }
-  return { tags, parse, sheet, find, match, choose, place, guess, words, syllables, short };
+  return { tags, parse, sheet, find, get, spread, match, choose, place, guess, words, syllables, short };
 })();
 if (typeof module === 'object') module.exports = Lyrics;

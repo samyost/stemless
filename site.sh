@@ -10,7 +10,7 @@ sed -e "s/@VERSION@/$V/g" -e "s/'@SIZE@'/$(wc -c < "$BIN" | tr -d ' ')/" -e "s/@
 touch docs/.nojekyll; cp web/picture.png web/real.png web/lyrics.png web/voice.png docs/
 python3 - <<'P'
 import base64, hashlib, os, re
-PART = {n: open(os.environ['USB'] if n == 'usb' else f'web/{n}.js', newline='').read() for n in ('core-wasm', 'engine', 'sounds', 'samples', 'lyrics', 'listen', 'ear', 'split', 'usb')}
+PART = {n: open(os.environ['USB'] if n == 'usb' else f'web/{n}.js', newline='').read() for n in ('core-wasm', 'engine', 'sounds', 'samples', 'lyrics', 'link', 'listen', 'ear', 'split', 'usb')}
 s = open('web/index.html').read()
 def change(a, b):                            # each text must be there exactly once
     global s; assert s.count(a) == 1, (s.count(a), a); s = s.replace(a, b)
@@ -30,7 +30,7 @@ open('docs/index.html', 'w').write(s); s = page; now = set(re.findall(r'files/[\
 split = next(f for f in now if '/split-' in f)
 r = lambda f: PART[f[:-3]].replace('</script', '<\\/script')
 change('<script src="core-wasm.js"></script>', '<script>' + r('core-wasm.js') + '</script>'); change('<script src="engine.js"></script>', '<script>' + r('engine.js') + '</script>')
-for f in ('sounds.js', 'samples.js', 'lyrics.js'): change(f'<script src="{f}"></script>', '<script>' + r(f) + '</script>')
+for f in ('sounds.js', 'samples.js', 'lyrics.js', 'link.js'): change(f'<script src="{f}"></script>', '<script>' + r(f) + '</script>')
 change('<script src="usb.js"></script>', '<script>window.FIRMWARE = "' + base64.b64encode(open('docs/stemless-sp1.bin', 'rb').read()).decode() + '";</script>\n<script id="listen" type="text/plain">' + r('listen.js') + '</script>\n<script id="ear" type="text/plain">' + r('ear.js') + '</script>\n<script>' + r('usb.js') + '</script>')
 change("src = 'split.js'", f"src = 'https://samyost.github.io/stemless/{split}'")   # 14 MB: the one file gets this part from the website when somebody needs it
 open('stemless-sp1.html', 'w').write(s); print('version', PART['usb'].split("version: '")[1].split("'")[0], '| one file:', len(s), 'bytes | firmware:', len(open('docs/stemless-sp1.bin', 'rb').read()), 'bytes')

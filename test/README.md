@@ -16,12 +16,13 @@
 | Loops and beats from simulated hands with timing errors: is the loop what the person meant? | `python3 hands.py`, `beats.py` | the same |
 | The notes that come, on the display: are they what the synth plays later? | `node ahead.cjs` | `../build.sh` first, node |
 | The first song: the same in the core and on the page, its loudness and its load | `python3 firstsong.py` | the same, and node |
-| The page, with simulated fingers: what the display says and what the controls show | `python3 touch.py`, `undopage.py`, `songpage.py`, `longpage.py`, `looppage.py`, `drumpage.py`, `easypage.py`, `recpage.py`, `lyricspage.py`, `historypage.py`, `savepage.py`, `placespage.py`, `versionspage.py`, `headphones.py`, `realpage.py`, `guidepage.py`, `tall.py` | Playwright with Chromium. `FONT` can be a copy of the font Archivo |
+| The page, with simulated fingers: what the display says and what the controls show | `python3 touch.py`, `undopage.py`, `songpage.py`, `longpage.py`, `looppage.py`, `drumpage.py`, `easypage.py`, `recpage.py`, `lyricspage.py`, `linkpage.py`, `historypage.py`, `savepage.py`, `placespage.py`, `versionspage.py`, `headphones.py`, `realpage.py`, `guidepage.py`, `tall.py` | Playwright with Chromium. `FONT` can be a copy of the font Archivo |
 | The page for a new visitor, with the simple mode and the sample songs | `python3 fewpage.py` | the same |
 | The menu of the modes: fingers, keyboard, each screen, and what the page remembers | `python3 modepage.py` | the same |
 | All words of the display: do they fit on all screens? | `python3 fits.py` (add `quick` for a shorter one, and `show` to print them) | the same |
 | The sections of a song and its short version for karaoke: does each bar go to the right place, and is there a real end? | `node short.cjs` | node |
 | The lyrics: the names in sound files, texts with times, the choice between the answers of LRCLIB, the time of each word | `node lyrics.cjs` | node, ffmpeg |
+| A song in a link: it comes out as it went in, links from older versions still work, and wrong links do no harm | `node link.cjs` | node |
 | The original sounds of a song: their file, the time of the song and of the recording, the three states of each button, changes of the synth, undo, wrong files | `node real.cjs` | `../build.sh` and `../listen/build.sh` first, node |
 | How well does a recording become a song? | See `../listen/train/README.md` | node, ffmpeg, fluidsynth, espeak-ng |
 | The button reader with 160,000 random movements | `gcc -O2 -DDEV=.03 -DNOISE=5 -I../firmware/src device/buttons_test.c ../firmware/src/buttons.c -lm` | gcc |
@@ -31,6 +32,7 @@
 | The website with the simulated SP-1 | `python3 site/live_test.py` (add `one`, or `android` for WebUSB, or `old` with an older firmware file in `OLD_FIRMWARE`, and `OLD_VERSION=0.6` for version 0.6) | Playwright, Renode |
 | The site gets a new version while the page is open; and a new song while another one plays | `python3 site/update_test.py` | Playwright |
 | The website with a new SP-1: the simple mode, and the menu of the modes | `python3 site/live_few.py` | the same |
+| A song from a link on the simulated SP-1: it plays there, and it gets a place | `python3 site/live_link.py` | the same |
 | The original sounds of a song on the simulated SP-1: the way from the page to the memory chip, and the four buttons | `python3 site/live_real.py` (add `other` if another program has data on the chip, or `old` with an older firmware file) | the same |
 | The same with the microphone of the page, and with simulated Bluetooth headphones | `python3 site/live_voice.py`, `python3 site/live_blue.py` | the same, and the recordings of `mouth.py` |
 

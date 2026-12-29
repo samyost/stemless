@@ -15,6 +15,7 @@ You can also play it in your browser, without an SP-1.
 - Give the page a recording of a song, for example one that you made yourself. It finds the drums, the bass, the chords and the melody, and you can change them. It does not get every note right.
 - Mix the original sounds with the synth. The page takes your recording apart into the drums, the bass, the singer and the other instruments, and each button plays one of them. Push the button again, and the synth plays its notes.
 - Sing along. The page asks [LRCLIB](https://lrclib.net) for the lyrics, with the artist and the title of your song, and they scroll with the music.
+- Send a song with a link. Your friend opens it, hears the synth version, and can save it on an SP-1.
 - Choose a mode. In the simple mode, each push does something at once. In the full mode, you can also record loops, tap your own drums and save songs with the buttons. In the band mode, a band plays, and all your notes fit.
 
 | ![A phone. Each of the four buttons has a small wave, because it plays the original sound of the song.](docs/real.png) | ![A phone. The display of the drawn SP-1 is red and shows the sound of a voice.](docs/voice.png) | ![A phone. The lyrics are above the drawn SP-1, and the words that were sung are pink.](docs/lyrics.png) |
@@ -26,7 +27,7 @@ The guide on the page shows every control with a small drawing.
 ## Put it on your SP-1
 
 > [!IMPORTANT]
-> After this, the original firmware of the SP-1 cannot come back. This is an early version, and you use it at your own risk. Only one person has tested it on a real SP-1 until now.
+> After this, the original firmware of the SP-1 cannot come back. This is an early version, and you use it at your own risk. The last version that was tested on a real SP-1 is 0.13.2.
 
 You need a USB cable, and Chrome or Edge on a computer.
 
