@@ -5,8 +5,9 @@
 <title>Stemless SP-1</title>
 <meta name="description" content="Stemless makes the Teenage Engineering SP-1 a synth. You can play it in the browser, load it into an SP-1, and see live what you do.">
 <meta property="og:title" content="Stemless makes the SP-1 a synth">
-<meta property="og:description" content="It plays four sounds with chords, rhythms, arpeggios and drums, and it needs no recordings. You can play it in the browser or load it into an SP-1.">
-<meta property="og:image" content="https://samyost.github.io/stemless/picture.png">
+<meta property="og:description" content="Play four sounds in your browser, or give it a song and take the song apart. You can also load it into a real SP-1.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://samyost.github.io/stemless/">
+<meta property="og:image" content="https://samyost.github.io/stemless/picture.png"><meta property="og:image:width" content="1600"><meta property="og:image:height" content="840"><meta property="og:image:alt" content="A drawn SP-1 with four colored faders. Notes fall into the faders."><meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..850&display=swap">
@@ -441,7 +442,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <li><h3>it turns off by itself</h3><p>an SP-1 does this after 10 minutes without a touch, or after 1 hour while a song plays. you can change this in the menu of the modes.</p></li>
     </ul>
   </details>
-  <p class="fine_">this is test version 25 of stemless, a private project. teenage engineering did not make it. some goofball did. the <a href="https://github.com/samyost/stemless" style="color:inherit">source code</a> is open, and it uses <a href="https://github.com/samyost/stemless/blob/main/NOTICE.md" style="color:inherit">the work of others</a>.</p>
+  <p class="fine_">this is test version 26 of stemless, a private project. teenage engineering did not make it. some goofball did. the <a href="https://github.com/samyost/stemless" style="color:inherit">source code</a> is open, and it uses <a href="https://github.com/samyost/stemless/blob/main/NOTICE.md" style="color:inherit">the work of others</a>. if something does not work, <a href="https://github.com/samyost/stemless/issues/new?template=fault.yml" style="color:inherit">tell me</a>.</p>
 </aside>
 </div>
 
@@ -470,7 +471,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
 <script src="files/engine-172479b5.js"></script>
 <script src="files/sounds-dd04a543.js"></script>
 <script src="files/samples-9e3d0172.js"></script>
-<script src="files/lyrics-7be40d36.js"></script>
+<script src="files/lyrics-4f378824.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id), body = document.body, dev = $('dev');
@@ -741,6 +742,7 @@ function view(s) {
     else if (is('full')) put('The song is', 'full', `${sounds(n.c).The} ${sounds(n.c).repeat} only a part of it.`);
     else if (is('text')) put(...n.x);
     else if (is('stop')) put('Your song', 'stopped', 'Push {play} to start it again.');
+    else if (newHere && !play && !live) put('This is', 'Stemless', 'It makes the SP-1 a synth.', 'Push {play} to play it here.');
     else if (few) put(play ? 'You hear' : 'This is', titled(s), ...!play ? ['Push {play} to hear it.'] : tips() || [`Hold {h${c + 1}} to change ${W.the}.`, 'Hold {hfn} to change the full song.']);
     else if (parts && s[145] >> 24) put('The next bar starts', `part ${s[145] >> 24}`);
     else if (parts) put(play ? 'You hear' : 'This is', `part ${(s[145] >> 16 & 255) + 1} of ${parts}`, ...!play ? ['Push {play} to hear this part.'] : ['Push {up} two times, fast,', 'to go to the next part.']);
@@ -963,7 +965,7 @@ function fit(v) {                            /* a long line gets narrow first, a
 function face() { fitted = ''; rc.save(); const w = f => { rc.font = '700 40px ' + f; return rc.measureText('Function').width; }; cls(body, 'plain', w('Archivo,monospace') === w('monospace')); rc.restore(); seat(); }   /* without the font from the web, the names on the buttons must be smaller */
 document.fonts?.ready.then(face); document.fonts?.addEventListener?.('loadingdone', face);
 function paint(s, heard) {
-  glide(heard, tick); whichVerse(s); const at = spot(heard), song = cur?.old && !cur.old.m.paused && cur.k.includes(nowK), x = song ? oldAt(cur) : at, easy = easyOn(), v = hum.on ? viewHum(s) : easy ? viewEasy(s) : view(s), rig = $('dev'), plate = $('face'), play = s[0], held = s[3], on = play || held >= 0;
+  glide(heard, tick); whichVerse(s); if (s[0] || live) newHere = false; const at = spot(heard), song = cur?.old && !cur.old.m.paused && cur.k.includes(nowK), x = song ? oldAt(cur) : at, easy = easyOn(), v = hum.on ? viewHum(s) : easy ? viewEasy(s) : view(s), rig = $('dev'), plate = $('face'), play = s[0], held = s[3], on = play || held >= 0;
   if (opt.blind) { v.tone = 'dark'; v.a = 'The page hides'; v.b = 'the notes'; v.c = ['The real SP-1 shows no notes either.', 'Play by ear and by the lights.']; delete v.hue; delete v.amt; }
   const back = v.tone === 'dark' ? 'var(--case)' : v.tone === 'grey' ? 'var(--cf)' : colour(v.tone), pen = v.hue !== undefined ? v.hue : v.tone; css(plate, '--d', back); css(plate, '--t', v.tone === 'dark' ? '#fff' : INK); cls(heavy, 'pen', pen >= 0); css(heavy, '--hue', pen >= 0 ? colour(pen) : 'transparent');
   if (v.tone === 'dark') calmAt = tick; const words = !!verse && opt.sing !== false && !easy && !opt.blind && !hum.on && tick - calmAt < 200 && (song || !heard[0] || sure) && !(tick - lastSay < 2800 && ['text', 'saved', 'failed', 'full', 'cleared', 'over'].includes(said?.k)); if (words !== body._sing) { cls(body, 'sing', words); fitted = ''; if (words) seat(); }   /* while somebody holds a button, the sentences are more useful. A page that comes to a real SP-1 in the middle of a part waits for the next part */
@@ -1102,6 +1104,7 @@ function news(s) {
 
 /* ---------- the loop ---------- */
 let heard, stamp = 0, late = 0, shown = 0, fewer, modeNow = -1, wishNow = '', kindT = -1e9;   /* shown: the page looks like the band mode; kindT: when the person has chosen a mode on the page */
+let newHere = false;                        /* a new visitor who did not push play yet. The display tells him what this is */
 let realWas = -1, allAt = -1e9;             /* allAt: when all four sounds changed at once */
 function loop(now) {
   requestAnimationFrame(loop); tick = now;
@@ -1343,6 +1346,7 @@ const watch = new ResizeObserver(size); watch.observe(roll);
 for (const w = document.createTreeWalker($('guide'), 4); w.nextNode();) if (w.currentNode.data.includes('SP-1')) w.currentNode.data = w.currentNode.data.replace(/SP-1/g, 'SP-\u20601');   /* no new line inside SP-1 */
 function begin(d) {
   let s = good(d) ? d : null; if (!s) try { const v = JSON.parse(localStorage.getItem('four-chord-1')); if (good(v)) s = v; } catch (e) {}
+  newHere = !s;
   if (s) { patch = { p: s.p, g: s.g, r: nums(s.r, 4) ? s.r : [0, 0, 0, 0], s: nums(s.s, 4) ? s.s : undefined, m: movesOf(s.m), l: longOf(s), ...ownOf(s) }; phys = s.f; if (s.o) opt = { ...opt, ...s.o }; if (!Array.isArray(opt.done) || !s.o?.done) opt.done = OLD.slice(0, s.o?.tip || 0); delete opt.tip; delete opt.parts; opt.told = opt.told || {}; if (!nums(opt.keep, 64)) delete opt.keep; if (s.o && !('kind' in s.o)) opt.kind = opt.easy ? 2 : opt.all ? 1 : 0; delete opt.easy; delete opt.all; for (const k of ['kind', 'loud', 'off']) if (![0, 1, 2].includes(opt[k])) opt[k] = 0; }
   let k = d?.k; if (!k) try { k = JSON.parse(localStorage.getItem('four-chord-songs')); } catch (e) {}
   if (Array.isArray(k)) songs = songs.map((v, n) => isSong(k[n]) ? { ...k[n], ...ownOf(k[n]) } : null); try { const e = JSON.parse(localStorage.getItem('stemless-emptied')); if (nums(e, PLACES)) emptied = e; } catch (e) {}
@@ -1751,6 +1755,6 @@ const hot = window.claude?.hot; hot?.snapshot?.(() => ({ ...patch, f: phys, o: o
 if (hot?.ready) hot.ready(begin); else begin(hot?.data);
 }
 </script>
-<script src="files/usb-97961170.js"></script>
+<script src="files/usb-0b4db07e.js"></script>
 </body>
 </html>

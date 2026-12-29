@@ -1,0 +1,32 @@
+name: Something does not work
+description: Tell what you did, and what happened.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened?
+      placeholder: I pushed ... and then ...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - On a real SP-1
+        - On the page, without an SP-1
+        - When I loaded the firmware
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Your phone or computer, and its browser
+      placeholder: Windows 11, Chrome
+  - type: textarea
+    id: fault
+    attributes:
+      label: Fault text of the SP-1
+      description: Connect the SP-1 to the page. In the yellow box, open help and push "copy the fault text". Then paste it here.
+      render: text

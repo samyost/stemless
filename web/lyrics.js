@@ -84,7 +84,7 @@ const Lyrics = (() => {
     if (/[\u0400-\u04ff]/.test(s)) return Math.max(1, (s.match(/[\u0430\u0435\u0451\u0438\u043e\u0443\u044b\u044d\u044e\u044f\u0456\u0457\u0454]/g) || []).length); if (!/[a-z]/.test(s)) return Math.max(1, s.length / 2.5);
     let n = (s.match(/[aeiouy]+/g) || []).length; if (/[^aeiouy]e$/.test(s) && !/[^aeiouy]le$/.test(s) && n > 1) n--; if (/[^aeiouytd]ed$/.test(s) && n > 1) n--; if (/[^aeiouysxz]es$/.test(s) && !/(ch|sh|g|c)es$/.test(s) && n > 1) n--; return Math.max(1, n);
   }
-  const OPEN = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]/, words = t => /[\u3040-\u30ff\u3400-\u9fff]/.test(t) && !/\s/.test(t.trim()) ? [...t] : OPEN.test(t) && Intl.Segmenter ? [...new Intl.Segmenter('th', { granularity: 'word' }).segment(t)].map(w => w.segment) : t.split(/(?<=\s)(?=\S)/),   /* some languages have no spaces between the words */
+  const OPEN = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]/, words = t => /[\u3040-\u30ff\u3400-\u9fff]/.test(t) && !/\s/.test(t.trim()) ? [...t] : OPEN.test(t) && Intl.Segmenter ? [...new Intl.Segmenter('th', { granularity: 'word' }).segment(t)].map(w => w.segment) : t.match(/\s*\S+\s*/g) || [],   /* some languages have no spaces between the words */
      size = l => (l.w ? l.w.map(w => w[0]) : words(l.text)).reduce((n, w) => n + syllables(w), 0) || 1;
   const sums = a => { const p = new Float64Array(a.length + 1); for (let i = 0; i < a.length; i++) p[i + 1] = p[i] + a[i]; return p; };
   /* how well the times fit the singer if all of them move by d seconds: somebody must sing in the lines, and the singer must start where a line starts */

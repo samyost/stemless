@@ -2,7 +2,7 @@
 from look import *
 check = Check("the page with loops")
 with sync_playwright() as pw:
-    v = Look(pw); v.shot("L0"); check("the first song", v.say() == "This is your song." and v.names() == ["Bass", "Strings", "Pluck", "Glass"] and v.small() == "Push (Play) to hear it.", v.say(), v.names(), v.small())
+    v = Look(pw); v.shot("L0"); check("the first song", v.say() == "This is Stemless." and v.names() == ["Bass", "Strings", "Pluck", "Glass"] and v.small() == "It makes the SP-1 a synth. Push (Play) to play it here.", v.say(), v.names(), v.small())
     v.tap(PLAY); v.wait(1200); check("it plays, and the first tip is there", v.say() == "You hear your song." and v.small() == "Hold Strings and move the second fader. The strings then play another chord.", v.say(), v.small()); v.shot("L1"); check("no error until here", not v.errs, v.errs)
     # two fingers: two fast pushes on the second button, the second one stays down; then the first fader
     v.tap(1, 70); v.wait(90); v.down(1); v.wait(250); check("it says that it records", v.say() == "Now you record the strings." and v.small() == "Move one of the four faders, and then release the button." and v.tone() == 1, v.say(), v.small()); said = []

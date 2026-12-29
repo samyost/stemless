@@ -17,16 +17,16 @@ You can also play it in your browser, without an SP-1.
 - Sing along. The page looks for the lyrics of your song on the internet, and they scroll with the music.
 - Choose a mode. In the simple mode, each push does something at once. In the full mode, you can also record loops, tap your own drums and save songs with the buttons. In the band mode, a band plays, and all your notes fit.
 
-| ![A phone. A menu is open over the drawn SP-1, with a simple mode, a full mode and a band mode.](docs/modes.png) | ![A phone. The display of the drawn SP-1 is red and shows the sound of a voice.](docs/voice.png) | ![A phone. The lyrics are above the drawn SP-1, and the words that were sung are pink.](docs/lyrics.png) |
+| ![A phone. The buttons of the drawn SP-1 have the names real drums, real bass, real chords and real voice.](docs/real.png) | ![A phone. The display of the drawn SP-1 is red and shows the sound of a voice.](docs/voice.png) | ![A phone. The lyrics are above the drawn SP-1, and the words that were sung are pink.](docs/lyrics.png) |
 |:---:|:---:|:---:|
-| You choose a mode. | You sing a bass line. | You follow the lyrics. |
+| You hear the real parts of your song. | You sing a bass line. | You follow the lyrics. |
 
 The guide on the page shows every control with a small drawing.
 
 ## Put it on your SP-1
 
 > [!IMPORTANT]
-> After this, the original firmware of the SP-1 cannot come back. This is an early version, and only one person has tested it on a real SP-1 until now.
+> After this, the original firmware of the SP-1 cannot come back. This is an early version, and you use it at your own risk. Only one person has tested it on a real SP-1 until now.
 
 You need a USB cable, and Chrome or Edge on a computer.
 
@@ -70,7 +70,7 @@ Use music that you made yourself, or music that you are allowed to use.
 
 [BUILDING.md](BUILDING.md) shows what is in this repository and how to build it.
 
-If something does not work, connect your SP-1 to the page. Open **help** in the yellow box, push **copy the fault text**, and paste it into [an issue](https://github.com/samyost/stemless/issues).
+If something does not work, [tell me](https://github.com/samyost/stemless/issues/new?template=fault.yml). For a fault on a real SP-1, connect it to the page first and open **help** in the yellow box. The report there has the fault text in it already.
 
 ## Thanks
 

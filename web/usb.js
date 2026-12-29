@@ -3,6 +3,7 @@
 (() => {
 'use strict';
 const FW = { file: 'stemless-sp1.bin', version: '@VERSION@', size: '@SIZE@', sha: '@SHA@' };   /* site.sh writes these */
+const FORM = 'https://github.com/samyost/stemless/issues/new?template=fault.yml';
 const UPDATER = { vendorId: 0x2367, productId: 0x1701 }, PLAYER = { vendorId: 0x1209, productId: 0x0004 };
 const page = window.stemless, sleep = ms => new Promise(r => setTimeout(r, ms)), le32 = v => [v & 255, v >>> 8 & 255, v >>> 16 & 255, v >>> 24];
 
@@ -244,7 +245,7 @@ const box = document.createElement('section'); box.id = 'sp1'; box.innerHTML = `
 <div id="uChip" hidden><p class="warn">the memory chip of your SP-1 has data of another program in the part that stemless uses for recordings. this can be music. if you use this part, that data cannot come back.</p><button type="button" class="do" data-u="chip">use this part of the chip</button></div>
 <details id="uLoad"><summary>put stemless on your SP-1</summary>
   <p class="warn">after this, the original firmware of the SP-1 cannot come back.</p>
-  <p>this is an early version. only one person has tested it on a real SP-1 until now.</p>
+  <p>this is an early version, and you use it at your own risk. only one person has tested it on a real SP-1 until now.</p>
   <p>is stemless on it already? then connect it here first, and the page keeps a copy of its songs.</p>
   <div id="uMode"><p id="uKind"></p><button type="button" class="do less" id="uPick">change this</button></div>
   <ol id="uSteps">
@@ -278,7 +279,7 @@ const box = document.createElement('section'); box.id = 'sp1'; box.innerHTML = `
 </details>
 <details id="uHelp" hidden><summary>help</summary>
   <p>no sound? move the four faders up.</p>
-  <p>for all other faults, copy the fault text into <a href="https://github.com/samyost/stemless/issues" style="color:inherit">a report on github</a>.</p>
+  <p>for all other faults, send <a id="uForm" href="${FORM}" target="_blank" rel="noopener" style="color:inherit">a report on github</a>. the fault text is in it already.</p>
   <button type="button" class="do" data-u="fault">copy the fault text</button>
   <button type="button" class="do less" data-u="boot">restart the SP-1 in its updater</button>
   <p id="uTold" role="status"></p>
@@ -387,6 +388,8 @@ function toSp1(q, from) {
   if (hit.length) ask(go, `this replaces ${named(hit)} on the SP-1.`); else return go();
 }
 const isSong = v => v && [['p', 48], ['g', 7], ['s', 4], ['r', 4]].every(([k, n]) => Array.isArray(v[k]) && v[k].length === n && v[k].every(Number.isFinite));
+let telling = null;
+const faults = () => telling = telling || (async () => { sp1.text = []; await sp1.send('d'); await sleep(400); return ['Stemless, fault text', sp1.name, ...sp1.text, `page ${FW.version}, ${navigator.userAgent}`].join('\n'); })().finally(() => { telling = null; });   /* the SP-1 tells how it is */
 const DO = {
   play() { now(sp1, page.mine()); put('uDid', tooOld(sp1, page.mine()) || 'the SP-1 plays the song of this page now. to undo this, hold function and push minus.'); },
   send() { return toSp1(page.songs().map(v => isSong(v) ? v : null), 'this page'); },
@@ -405,7 +408,7 @@ const DO = {
   yes() { const q = sure; ask(null); q?.(); }, no() { ask(null); put('uDid', ''); },
   ear() { return sp1.send('b', [sp1.bt.is === 0 || sp1.bt.is === 4 ? 1 : 0]); }, other() { return sp1.send('b', [2]); },
   async fault() {
-    sp1.text = []; await sp1.send('d'); await sleep(400); const t = [`Stemless, fault text`, sp1.name, ...sp1.text, `page ${FW.version}, ${navigator.userAgent}`].join('\n');
+    const t = await faults();
     try { await navigator.clipboard.writeText(t); put('uTold', 'ready. paste it into your report.'); }
     catch (e) { let a = $('uText'); if (!a) { a = document.createElement('textarea'); a.id = 'uText'; a.setAttribute('aria-label', 'Fault text to copy'); $('uTold').after(a); } a.value = t; a.select(); put('uTold', 'copy the text from the field below.'); }
   },
@@ -413,8 +416,9 @@ const DO = {
   async boot() { await sp1.send('B', [...'oot!'].map(c => c.charCodeAt(0))); await sleep(300); await over('the SP-1 is in its updater now.'); $('uLoad').open = true; put('uSaid', 'the SP-1 is in its updater now. go directly to step 3.'); }
 };
 box.addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (b && (sp1 || b.dataset.u === 'no')) { if (!['yes', 'no'].includes(b.dataset.u)) { ask(null); put('uDid', ''); } Promise.resolve(DO[b.dataset.u]()).catch(x => put('uState', why(x, 'live'))); } });
+$('uHelp').addEventListener('toggle', async () => { if ($('uHelp').open && sp1) try { const t = await faults(); $('uForm').href = `${FORM}&fault=${encodeURIComponent(t.slice(0, 4000))}`; } catch (e) {} });   /* the form on GitHub opens with this text in it */
 $('uBack').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !sp1) return; try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.songs) || !d.songs.slice(0, 16).some(isSong)) throw 0; await toSp1(d.songs.slice(0, 16).map(v => isSong(v) ? v : null), 'this file'); } catch (x) { put('uDid', 'this file has no SP-1 songs.'); } };
 
 if (can) { put('uState', 'does your SP-1 have stemless? connect it with a usb cable, and turn it on. the page shows what you do on it.'); for (const w of WAYS) navigator[w].addEventListener?.('connect', () => setTimeout(known, 600)); known(); }
-else { put('uState', nousb); const a = $('uSave'); a.textContent = 'download the firmware file'; $('uState').after(a); a.style.display = 'inline-block'; a.style.marginBottom = '12px'; a.before($('uMode')); $('uCan').hidden = $('uLoad').hidden = true; }
+else { put('uState', nousb); const a = $('uSave'); a.textContent = 'download the firmware file'; $('uState').after(a); a.style.display = 'inline-block'; a.style.marginBottom = '12px'; const w = box.querySelector('#uLoad .warn'); w.textContent = 'after you load this file, the original firmware of the SP-1 cannot come back.'; a.before($('uMode'), w); $('uCan').hidden = $('uLoad').hidden = true; }
 })();
