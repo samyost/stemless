@@ -34,6 +34,7 @@ bool real_block(uint32_t n, const uint8_t *data);	/* false = not now, the same a
 void real_end(void);		/* the page does not send the rest */
 void real_yes(void);		/* the person says that the data of the other program can go */
 bool real_loads(void);
+uint32_t real_left(void);		/* so many blocks of it will still come */
 
 struct real_view {
 	uint8_t chip, load;

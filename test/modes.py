@@ -20,12 +20,6 @@ for a, b in itertools.product(range(3), range(3)):
         ok(f'{NAME[a]} to {NAME[b]}, {"it plays" if plays else "it is still"}: the song stays', good and (c.P == p).all() and (c.G == g).all(), (kind(c), c.P.tolist(), c.G.tolist()))
 c = new(FULL); c.tap(PLAY); c.run(.5); c.tap(FUNC); c.run(.1); c.tap(PLAY); c.run(.2); was = layer(c); c.L.core_kind(BAND); c.run(.3); c.L.core_kind(SIMPLE); c.run(.2); ok('what was open is closed', any(was[2:]) and layer(c) == (-1, 0, 0, 0, 0), (was, layer(c)))
 
-# ---------- Function and Play for 3 s: only in the full mode ----------
-def lock(c): c.btn(FUNC, 1); c.run(.05); c.btn(PLAY, 1); c.run(3.3); c.btn(PLAY, 0); c.btn(FUNC, 0); c.run(.2); return kind(c)
-c = new(FULL); ok('full mode: Function and Play bring the band, and also the full mode back', (lock(c), lock(c)) == (BAND, FULL)); ok('it is the full mode of before', c.G[TURN] == 0 and (c.P == np.array(WALK[0])).all())
-c = new(SIMPLE); ok('simple mode: they do nothing', lock(c) == SIMPLE and (c.P == np.array(WALK[0])).all()); c = new(BAND); ok('band mode: nobody leaves it by accident', lock(c) == BAND)
-c = new(FULL); lock(c); d = again(c); ok('the band that came from the full mode: after the power was off, it goes back there', kind(d) == BAND and lock(d) == FULL, kind(d))
-
 # ---------- the loudest volume ----------
 TOP = [16, 11, 7]
 def level(v): c = new(SIMPLE); c.L.core_option(1, v); [c.tap(VUP) for _ in range(20)]; c.tap(PLAY); return int(c.G[MASTER]), lufs(c.run(8))

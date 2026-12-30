@@ -33,6 +33,7 @@ struct synth_view {		/* for the lights and the control loop */
 	uint8_t playing;
 	uint8_t volume;
 	uint8_t off_after;	/* 0 = 1 hour, 1 = 30 minutes, 2 = never */
+	uint8_t locked;		/* the buttons and the faders do nothing, see lock_hold() in core.c */
 };
 
 #define SONG_BASE	65	/* one song without its loops, in numbers of 16 bits: see obj_make() in core.c */

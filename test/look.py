@@ -55,7 +55,7 @@ class Look:
     def looks(s): return s.p.evaluate("()=>[...document.querySelectorAll('.trk')].map(e=>['black','white','held','gone','empty'].find(k=>e.classList.contains(k)))")
     def rock(s): return [s.text(f'[data-b="{n}"]') for n in (UP, DN)]
     def heads(s): return [s.p.evaluate("i=>document.querySelectorAll('.heads .head')[i].textContent", i) for i in range(4)]
-    def label(s, k): return s.p.evaluate("k=>k=='mid'?(document.querySelector('#mid').classList.contains('on')?document.querySelector('#mid .head').textContent:''):document.querySelector('#'+k).textContent", k)
+    def label(s, k): return s.p.evaluate("k=>k=='mid'?(document.querySelector('#mid').classList.contains('on')?document.querySelector('#mid .head').textContent:''):document.querySelector('#'+k).textContent.replace('\\n',' ')", k)
     def icon(s): return s.p.evaluate("()=>{const d=document.querySelector('#pi').getAttribute('d');return {'M4 2':'play','M3 3':'stop','M2.5 10.3':'ok','M15.8 4.2':'loop','M2.5 8':'tap'}[Object.keys({'M4 2':1,'M3 3':1,'M2.5 10.3':1,'M15.8 4.2':1,'M2.5 8':1}).find(k=>d.startsWith(k))]}")
     def off(s): return s.p.evaluate("()=>[...document.querySelectorAll('.lane')].map(e=>e.classList.contains('off'))")
     def held(s): return s.p.evaluate("()=>[...document.querySelectorAll('#dev .down')].map(e=>+e.dataset.b)")

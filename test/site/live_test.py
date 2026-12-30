@@ -22,7 +22,10 @@ if 'android' in sys.argv: MOCK = r"""(() => { const hex = b => [...new Uint8Arra
 d = SP1(binary=os.environ['OLD_FIRMWARE'], songs=all_controls() if V >= 15 else None) if OLD else SP1(); on(d); d.cmd('panel Plug'); d.run(.5); sim = dict(open=False, lost=False)
 first = json.load(open(TOP + '/test/starts.json'))[0]
 def sim_open(o): d.cmd('usbd ' + ('OpenPort' if o else 'ClosePort')); sim['open'] = o; d.run(.02)
-def sim_write(h): d.cmd(f'usbd Send "{h}"'); return not sim['lost']
+def sim_write(h):                            # as with a real cable, the page waits until the SP-1 has taken most of the bytes
+    d.cmd(f'usbd Send "{h}"')
+    while not sim['lost'] and int(d.get('usbd Left'), 0) > 32768: d.run(.02)
+    return not sim['lost']
 def sim_read(): d.run(.025); return None if sim['lost'] else d.cmd('usbd Take').strip()
 def pause(ms):
     """this time on the page, and also on the simulated SP-1, which can be slower"""
@@ -71,8 +74,14 @@ with sync_playwright() as pw:
         d.tap('FUNC'); wait(300); ok('Function on the SP-1: the page shows that you play the melody', say() == 'Play Melody' and keys_() == ['A', 'C', 'D', 'Eb'] and tone() == 'rgb(255, 159, 208)', (say(), keys_(), tone())); p.screenshot(path='/tmp/l9.png'); d.press('FUNC'); seen = []; [(wait(60), seen.append((say(), *keys_()))) for _ in range(10)]; ok('Function held: choose a player', ('Pick a player', *BAND) in seen or seen[-1] == ('Let go, or the SP-1 turns off', *BAND), seen[-3:]); wait(900); ok('held alone for a longer time: the page warns that the SP-1 turns off', say() == 'Let go, or the SP-1 turns off', say()); d.tap('T3'); d.release('FUNC'); wait(300); ok('Function and track 3: you play the chords', say() == 'Play Chords' and keys_() == ['Am', 'Bb', 'F', 'G'], (say(), keys_())); d.tap('T1'); wait(400); ok('a tapped chord: yours', say() == 'Repeats Your chords', say()); d.tap('FUNC'); wait(300); ok('Function again: the band', say() == 'Repeats Your chords' and keys_() == BAND, (say(), keys_()))
         d.fader(1, 0.); wait(400); ok('a fader down: silent', say() == 'Drums Silent' and 'off' in p.locator('.lane:nth-child(1)').get_attribute('class'), say()); d.fader(1, .8); wait(200)
         lock = lambda: (d.press('FUNC'), wait(150), d.press('PLAY'), wait(3400), d.release('PLAY'), d.release('FUNC'), wait(400))
-        if V > 14: mode('[data-k="1"]'); wait(600); ok('the full mode on the page: the SP-1 has its song again', T('#kind') == 'full mode' and keys_() == was, (keys_(), was)); lock(); ok('Function and Play for 3 s on the SP-1: the page shows the band mode', T('#kind') == 'band mode' and keys_() == BAND, keys_())
-        lock(); ok('Function and Play for 3 s on the SP-1: the page leaves the band mode too', T('#kind') == 'full mode' and keys_() == was, (keys_(), was))
+        if V > 14: mode('[data-k="1"]'); wait(600); ok('the full mode on the page: the SP-1 has its song again', T('#kind') == 'full mode' and keys_() == was, (keys_(), was)); 
+        if V > 17:                          # the lock
+            if icon() != 'stop': d.tap('PLAY'); wait(400)
+            both = lambda: (d.press('FUNC'), wait(100), d.press('PLAY'), wait(1300), d.release('PLAY'), d.release('FUNC'), wait(300)); d.press('FUNC'); wait(100); d.press('PLAY'); wait(700); a = say(); wait(700); d.release('PLAY'); d.release('FUNC'); wait(300); ok('Function and Play on the SP-1: the page says how it goes, and then that it is locked', a == 'Keep holding Lock' and say() == 'Locked' and small() == 'hold Function + unlock' and T('#hp') == 'Unlock' and icon() == 'stop', (a, say(), small())); p.screenshot(path='/tmp/l_lock.png'); v_ = p.evaluate("()=>getComputedStyle(document.querySelector('#mid')).getPropertyValue('--v')")
+            d.tap('T1'); d.tap('PLUS'); d.tap('PLAY'); d.fader(2, .3); wait(500); ok('nothing reacts, and the page says why', say() == 'Locked' and icon() == 'stop' and p.evaluate("()=>getComputedStyle(document.querySelector('#mid')).getPropertyValue('--v')") == v_ and keys_() == was, (say(), icon(), keys_())); d.fader(2, .8); wait(800); d.press('FUNC'); wait(1700); ok('Function alone: the page warns that the SP-1 turns off', say() == 'Let go, or the SP-1 turns off', say()); d.release('FUNC'); wait(300); both(); ok('the same again: open', say() == 'Unlocked' and icon() == 'stop', (say(), icon())); d.tap('PLUS'); wait(300); ok('and plus works', say().startswith('Volume '), say()); d.tap('MINUS'); wait(200); d.tap('PLAY'); wait(300)
+        else:
+            if V > 14: lock(); ok('Function and Play for 3 s on the SP-1: the page shows the band mode', T('#kind') == 'band mode' and keys_() == BAND, keys_())
+            lock(); ok('Function and Play for 3 s on the SP-1: the page leaves the band mode too', T('#kind') == 'full mode' and keys_() == was, (keys_(), was))
     p.locator('[data-r="1"]').click(); rule = lambda: p.locator('[data-r="1"]').get_attribute('aria-pressed') == 'true'; [wait(200) for _ in range(20) if not rule()]; ok('the fader rule goes to the SP-1', rule())   # the page asks once each second
     with p.expect_download() as dl: p.locator('[data-u=file]').click()
     f = dl.value; f.save_as('/tmp/songs.json'); J = json.load(open('/tmp/songs.json')); ok('songs to a file', f.suggested_filename.startswith('sp1-songs-') and J['songs'][0] and len(J['songs'][0]['p']) == 48 and J['songs'][1] is None, f.suggested_filename); mm = J['songs'][0].get('m'); ok('with their loops', mm is None if not LOOPS else mm and mm[0] == 64 and mm[8] in (8, 16, 32) and mm[12] == 128 and len(mm) == 20 + sum(mm[16:20]), (mm or [])[:20])

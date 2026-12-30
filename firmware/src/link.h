@@ -59,7 +59,7 @@
 #include <stdint.h>
 
 #define SL_NAME		"Stemless"
-#define SL_VERSION	"0.17.0"
+#define SL_VERSION	"0.18.0"
 
 struct link_info {		/* from the control loop */
 	uint16_t pos[4];	/* faders, 0..1023 */
@@ -82,5 +82,7 @@ void link_update(const struct link_info *i);
 void link_line_state(void);	/* the port was opened or closed */
 void link_closed(void);
 bool link_open(void);
+void link_wake(void);		/* a block of a file has gone to the memory chip */
+uint32_t link_ahead(void);	/* for the cable: how long can the next transfer from the computer be? */
 
 #endif /* SL_LINK_H_ */

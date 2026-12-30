@@ -49,7 +49,7 @@ struct wire_state {
 	uint8_t parts, part, next;	/* a long song: how many parts, the one that plays, and 1 + the one for the next bar */
 	uint8_t bank;			/* the present bank of songs */
 	uint16_t used;			/* one bit for each place with a song */
-	uint8_t own;			/* one bit for each channel with an own sound, 16 = this song has more data */
+	uint8_t own;			/* one bit for each channel with an own sound, 16 = this song has more data, 32 = the SP-1 is locked (since version 0.18) */
 	uint16_t end;			/* the last step of the song, 0 = it goes round */
 	int8_t song;			/* its place, -1 = none */
 	uint16_t data;			/* another number for each song with parts, own sounds or versions, and after each change of these. 0 = it has no data */
@@ -71,6 +71,7 @@ static atomic_t want_text;
 
 K_THREAD_STACK_DEFINE(link_stack, 2048);
 static struct k_thread link_thread_data;
+static K_SEM_DEFINE(wake, 0, 1);	/* while a file comes: there are new bytes, or a block has gone to the chip */
 
 static struct k_spinlock info_lock;
 static struct link_info info;
@@ -125,26 +126,23 @@ static void uart_isr(const struct device *dev, void *user_data)
 
 	while (uart_irq_update(dev) && uart_irq_is_pending(dev)) {
 		if (uart_irq_rx_ready(dev)) {
-			uint8_t buf[64];
+			uint8_t *to;
 			int n;
-			k_spinlock_key_t space = k_spin_lock(&rx_lock);
-			bool full = ring_buf_space_get(&rx_rb) < sizeof(buf);
+			k_spinlock_key_t key = k_spin_lock(&rx_lock);
+			uint32_t room = ring_buf_put_claim(&rx_rb, &to, 512);
 
-			k_spin_unlock(&rx_lock, space);
-			if (full) {
+			k_spin_unlock(&rx_lock, key);
+			if (room == 0) {
 				/* What the page sends now waits in the computer */
 				uart_irq_rx_disable(dev);
 				atomic_set(&rx_full, 1);
 				continue;
 			}
-			n = uart_fifo_read(dev, buf, sizeof(buf));
-
-			if (n > 0) {
-				k_spinlock_key_t key = k_spin_lock(&rx_lock);
-
-				(void)ring_buf_put(&rx_rb, buf, (uint32_t)n);
-				k_spin_unlock(&rx_lock, key);
-			}
+			n = uart_fifo_read(dev, to, (int)room);
+			key = k_spin_lock(&rx_lock);
+			(void)ring_buf_put_finish(&rx_rb, n > 0 ? (uint32_t)n : 0u);
+			k_spin_unlock(&rx_lock, key);
+			k_sem_give(&wake);
 		}
 
 		if (uart_irq_tx_ready(dev)) {
@@ -725,6 +723,31 @@ static bool take(const uint8_t *f, size_t n)
 	return true;
 }
 
+/* Bytes without a zero, four at a time. It stops at a zero, and says how many it has copied */
+static uint32_t copy_run(uint8_t *to, const uint8_t *from, uint32_t n)
+{
+	uint32_t i = 0;
+
+	for (; i + 4 <= n; i += 4) {
+		const uint32_t w = sys_get_le32(from + i);
+
+		if ((w - 0x01010101u) & ~w & 0x80808080u) {
+			break;
+		}
+		sys_put_le32(w, to + i);
+	}
+	for (; i < n && from[i]; i++) {
+		to[i] = from[i];
+	}
+	return i;
+}
+
+/* A block of a file: the number of the file checks all of them together, so nobody has to count its bits here too */
+static bool is_block(const uint8_t *f, size_t n)
+{
+	return n == FRAME_IN && f[0] == 'F' && f[1] == 1;
+}
+
 static void receive(void)
 {
 	static uint8_t room[2 + FRAME_IN] __aligned(4);
@@ -750,13 +773,21 @@ static void receive(void)
 		got = ring_buf_get_claim(&rx_rb, &d, 512);
 		k_spin_unlock(&rx_lock, key);
 		while (at < got && !waits) {
-			uint32_t b = d[at++];
+			uint32_t b;
 
-			if (left && b && n < FRAME_IN) {	/* nearly all bytes come this way */
-				f[n++] = (uint8_t)b;
-				left--;
-			} else if (b == 0) {		/* the end of a frame */
-				if (!bad && left == 0 && n >= 2 && crc8(f, n - 1) == f[n - 1]) {
+			if (left && !bad) {	/* nearly all bytes come this way */
+				const uint32_t run = copy_run(f + n, d + at, MIN(MIN(left, got - at), FRAME_IN - n));
+
+				n += run;
+				left -= run;
+				at += run;
+				if (run && (at == got || !left)) {
+					continue;
+				}
+			}
+			b = d[at++];
+			if (b == 0) {		/* the end of a frame */
+				if (!bad && left == 0 && n >= 2 && (is_block(f, n) || crc8(f, n - 1) == f[n - 1])) {
 					waits = take(f, n - 1) ? 0 : n - 1;
 				} else if (n) {
 					rx_bad++;
@@ -799,10 +830,15 @@ static void link_thread(void *a, void *b, void *c)
 	ARG_UNUSED(c);
 
 	for (;;) {
-		k_msleep(PERIOD_MS);
-		receive();
-		for (int i = 0; i < PERIOD_MS && real_loads(); i++) {
-			k_msleep(1);		/* a file comes: take it as fast as it can come */
+		int64_t till = k_uptime_get() + PERIOD_MS;
+
+		if (real_loads()) {		/* a file comes: take it as fast as it can come */
+			do {
+				(void)k_sem_take(&wake, K_MSEC(5));
+				receive();
+			} while (real_loads() && k_uptime_get() < till);
+		} else {
+			k_msleep(PERIOD_MS);
 			receive();
 		}
 		if (quiet_till && (!atomic_get(&dtr) || k_uptime_get() > quiet_till)) {
@@ -844,6 +880,19 @@ static void link_thread(void *a, void *b, void *c)
 		send_list();
 		send_object();
 	}
+}
+
+void link_wake(void)
+{
+	k_sem_give(&wake);
+}
+
+/* One packet has 64 bytes. While a file comes, eight of them can come in one transfer, and this needs much less work for each one. But a transfer only ends when it is full or
+ * after a packet that is not full, so this is only for bytes that will certainly come: the 12 blocks are more than what can be on its way inside of this program
+ */
+uint32_t link_ahead(void)
+{
+	return real_left() > 12 ? 512 : 64;
 }
 
 int link_init(void)

@@ -10,6 +10,7 @@
 
 #include "core.h"
 #include "emmc.h"
+#include "link.h"
 #include "real.h"
 #include "store.h"
 #include "synth.h"
@@ -180,6 +181,7 @@ static void load_over(enum real_load how)
 	atomic_set(&up.load, how);
 	atomic_set(&up.full, 0);
 	changed();
+	link_wake();
 }
 
 static void load_new(void)
@@ -267,6 +269,7 @@ static void load_block(void)
 	}
 	up.next = up.next + 1 < up.blocks ? up.next + 1 : 0;
 	atomic_set(&up.full, 0);
+	link_wake();			/* the next block can come */
 }
 
 /* ---------- the synth plays ---------- */
@@ -465,6 +468,14 @@ void real_yes(void)
 {
 	atomic_set(&up.yes, 1);
 	k_sem_give(&work);
+}
+
+/* So many blocks of the file will still come, if the page does not stop */
+uint32_t real_left(void)
+{
+	const uint32_t next = up.next, all = up.blocks;
+
+	return atomic_get(&up.load) == REAL_COMES && next && next < all ? all - next : 0;
 }
 
 bool real_loads(void)

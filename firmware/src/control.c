@@ -66,6 +66,7 @@ static uint32_t now, last_scan;
 static uint32_t last_touch, last_music;	/* a person did something; the music played */
 static uint32_t batt_mv;
 static bool rule;
+static bool locked;			/* for a pocket: only Function alone, and track 1 + track 4, do something */
 
 enum { OUT_SPEAKER, OUT_PHONES, OUT_BT };
 static bool phones, phones_known, speaker;
@@ -226,7 +227,7 @@ static void buttons_out(uint32_t mask)
 			}
 		}
 	}
-	if (diff) {
+	if (diff && !locked) {
 		last_touch = now;
 	}
 	down = mask;
@@ -244,6 +245,9 @@ static uint32_t bt_buttons(uint32_t mask)
 	const uint32_t two = BIT_OF(B_VDN) | BIT_OF(B_VUP);
 	struct synth_view v;
 
+	if (locked && !bt_both) {
+		return mask;
+	}
 	if ((mask & two) && !(down & two) && !bt_both) {
 		synth_view(&v);
 		volume_was = v.volume;
@@ -399,7 +403,7 @@ static bool gestures(uint8_t l[LEDS_COUNT])
 	}
 
 	/* Function alone: off. With any other control it is a shift key, and
-	 * Function and Play for 3 s are the band mode, see easy_lock() in core.c
+	 * Function and Play for a second are the lock, see lock_hold() in core.c
 	 */
 	if (down & BIT_OF(B_FUNC)) {
 		if (!fn_on) {
@@ -425,7 +429,11 @@ static bool gestures(uint8_t l[LEDS_COUNT])
 
 	/* Is a person here? See IDLE_OFF_MS */
 	if (faders_moved()) {
-		last_touch = now;
+		if (locked) {
+			memcpy(mark, pos, sizeof(mark));
+		} else {
+			last_touch = now;
+		}
 	}
 	if (last_touch != touch_seen) {
 		touch_seen = last_touch;
@@ -589,6 +597,10 @@ FUNC_NORETURN void control_run(void)
 			uint8_t l[LEDS_COUNT];
 
 			synth_view(&v);
+			if (locked != (v.locked != 0)) {
+				locked = v.locked != 0;
+				last_touch = now;
+			}
 			memcpy(l, v.led, sizeof(l));
 			if (err) {
 				/* A sound chip does not answer: the side lights blink */

@@ -122,6 +122,7 @@ static void publish(void)
 	view.playing = (uint8_t)st[0];
 	view.volume = (uint8_t)core_globals()[CORE_MASTER];
 	view.off_after = (uint8_t)core_off_after();
+	view.locked = (uint8_t)core_locked();
 
 	if (s) {
 		const int32_t *p = core_params(), *g = core_globals();

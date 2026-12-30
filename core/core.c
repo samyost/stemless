@@ -638,6 +638,12 @@ static void layer_change(void) { for (int i = 0; i < 4; i++) { live[i] = 0; anch
 static void rewind_steps(void) { step = 0; stepPh = 0; fired = partly = 0; stepAbs = loopBase = 1600; loopNew = 1; for (int c = 0; c < CH; c++) hitAt[c] = 0; }
 static void start(void) { playing = 1; turn = -1; rewind_steps(); if (tapeNow >= 0 && !easy) tape_load(); if (easy) easy_rest(); for (int c = 0; c < CH; c++) { C[c].man = 0; C[c].pend = 0; arp_reset(c); } }
 static void stop(void) { playing = 0; rec = 0; for (int c = 0; c < CH; c++) { release(c); C[c].man = 0; C[c].pend = 0; } if (nextSong >= 0) go_song(nextSong); else ver_tick(); }
+static int played;                           /* what the last push on Play did: 1 = start, -1 = stop, 0 = something else */
+static void play(void) { if (!playing) { start(); played = 1; } else { played = nextSong < 0 ? -1 : 0; stop(); } }
+static void play_back(void) {                /* Function came at nearly the same time as Play. This is the lock, so the push on Play does not count: the music goes on where it was */
+  if (played > 0) stop(); else if (played) { playing = 1; for (int c = 0; c < CH; c++) C[c].pend = !OFF(c); }
+  played = 0;
+}
 static void set_mode(int c, int m) { P[c][P_MODE] = m; if (m == M_RANDOM) reseed(c); build(c); arp_reset(c); edited(c, 1); }
 static void arp_dir(int c, int d) {
   sweep(d);
@@ -1038,7 +1044,7 @@ static void store_tick(void) {               /* a wipe takes 85 ms of the chip's
 }
 /* ---------- songs: 16 places to save, four on the track buttons and four banks of them ----------
    The four songs of the present bank are in the RAM. After a change of the bank, the slow side gets the other four (on the SP-1 from the permanent memory, in the browser from the page) */
-enum { E_SAVED = 1, E_SONG, E_NEXT, E_EMPTY, E_FAILED, E_LOOP, E_FULL, E_CLEARED, E_BANK, E_END, E_VERSION, E_VNEW, E_VOFF, E_VNO, E_PLAIN };   /* the simple controls: 0 = the first song, 1 = other sounds. The four before it: the channel + 4 * the version. E_VNO: 0 = this is the only version, 1 = all four places are full, 2 = no space */
+enum { E_SAVED = 1, E_SONG, E_NEXT, E_EMPTY, E_FAILED, E_LOOP, E_FULL, E_CLEARED, E_BANK, E_END, E_VERSION, E_VNEW, E_VOFF, E_VNO, E_PLAIN };   /* the simple controls: 0 = the first song, 1 = other sounds; for all: 2 = all recordings, 3 = all synth, 4 = locked, 5 = not locked. The four before it: the channel + 4 * the version. E_VNO: 0 = this is the only version, 1 = all four places are full, 2 = no space */
 static Snap     slot[NSONG], io;
 static uint32_t menuT;
 static int      pickT = -1, clearT = -1, saves;
@@ -1715,7 +1721,7 @@ static void easy_button(int id, int dn) {
   if (!dn) return;
   if (fn) B[FUNC].used = 1;
   if (id <= T4) { if (fn) easy_you(id); else if (easy == E_BAND) easy_new(id); else easy_pad(id); }
-  else if (id == PLAY) { if (fn) return; if (playing) stop(); else start(); }
+  else if (id == PLAY) { if (!fn) play(); }
   else if (id == VDN || id == VUP) louder(id == VUP ? 1 : -1);
   else if (fn) { G[G_BPM] = speed = clampi(G[G_BPM] + (id == RUP ? 8 : -8), 72, 160); tempo(); bar((speed - 72) / 8, 12); }
   else { speed = 0; easy_style((style + (id == RUP ? 1 : NST - 1)) % NST); styleTill = now + blocks(1.6f); bar(style, NST); }
@@ -1803,6 +1809,14 @@ static void other_sounds(void) {             /* the same notes, but each channel
   }
   sweep(1); event(E_PLAIN, 1);
 }
+static int all_swap(void) {                  /* a song with recordings: all sounds that are on play them, or, when they already do, all play the synth. What is off stays off, but when all are off, they come back. 0 = this song has no recordings */
+  int has = 0, on = 0, synth = 1; for (int c = 0; c < CH; c++) if (real_has(c)) { has = 1; if (!OFF(c)) { on = 1; synth &= rnow >> c; } }
+  if (!has) return 0;
+  synth &= on;
+  for (int c = 0; c < CH; c++) if (real_has(c) && !(on && OFF(c))) { P[c][P_MUTE] = synth ? 2 : 0; realOff &= (uint8_t)~(1 << c); }
+  if (!synth) real_back();
+  sweep(synth ? -1 : 1); event(E_PLAIN, synth ? 3 : 2); return 1;
+}
 EXPORT void core_plain(int on) {             /* 1 = the simple controls. What is open now closes */
   on = on != 0; if (plain == on) return; plain = on; goPl = -2; if (easy) return;
   if (rec == 2 && drumGo) drum_close();
@@ -1820,20 +1834,32 @@ EXPORT void core_wish(int n, int kind, int loud, int off) {   /* after core_boot
   n &= 511; if (!n || n == wish) return;
   wish = (uint16_t)n; core_kind(kind); core_option(1, loud); core_option(2, off);
 }
-static void easy_lock(void) {                /* in the full mode, Function and Play together for 3 s: into the band mode, or out of it. The side lights fill */
-  static int done; if (plain || !B[FUNC].down || !B[PLAY].down) { done = 0; return; }
-  const uint32_t a = now - B[FUNC].t, b = now - B[PLAY].t, t = a < b ? a : b;
-  if (!done && t > blocks(.6f)) { barVal = (int)((t - blocks(.6f)) * 100u / blocks(2.4f)); barMax = 101; barTill = now + 3; }
-  if (done || t < blocks(3.f)) return;
-  done = 1;                                  /* one time for each push */
-  if (!easy && uBack && !uFwd && G[G_TURN] != past[(uPos + NU - 1) % NU].g[G_TURN]) { G[G_TURN] ^= 1; turn = -1; uPos = (uPos + NU - 1) % NU; uBack--; }   /* the push on Play has changed the order of the channels: take that back */
-  core_easy(!easy, -1);
+/* The lock, for a pocket: Function and Play together for a second. From then on, the buttons and the faders do nothing until the same push comes again. The music goes on. After the SP-1 was off, it is never locked */
+static int locked, turnAsk; static uint32_t shutT;    /* shutT: until then, the side lights say that it is locked */
+#define SHUT blocks(.36f)
+static void lock_set(int on) {
+  locked = on; barTill = now;
+  if (!on) { for (int f = 0; f < 4; f++) anchor[f] = easyAt[f] = fpos[f]; sweep(1); event(E_PLAIN, 5); return; }
+  if (!easy) { if (rec == 2 && drumGo) drum_close(); rec = 0; latch_off(); take_end(); menu_open(0); }
+  func = turnAsk = 0; heldT = verT = -1; tapId = rockId = windId = -1; wind = 0; layer_change(); shutT = now + SHUT; event(E_PLAIN, 4);
 }
+static void lock_hold(void) {
+  static int done; int other = 0; for (int i = 0; i < NB; i++) other |= i != FUNC && i != PLAY && B[i].down;
+  if (other || !B[FUNC].down || !B[PLAY].down) { done = 0; return; }
+  const uint32_t a = now - B[FUNC].t, b = now - B[PLAY].t, t = a < b ? a : b;
+  if (!done && t > blocks(.3f)) { barVal = (int)((t - blocks(.3f)) * 100u / blocks(.7f)); if (locked) barVal = 100 - barVal; barMax = 101; barTill = now + 3; }
+  if (done || t < blocks(1.f)) return;
+  done = 1; B[FUNC].used = B[PLAY].used = 1; lock_set(!locked);   /* one time for each push */
+}
+EXPORT void core_lock(int on) { if (locked != (on != 0)) lock_set(on != 0); }   /* the page opens it when the person uses the page */
+EXPORT int core_locked(void) { return locked; }
 EXPORT void core_button(int id, int dn) {
   dn = dn != 0;
   if (id < 0 || id >= NB || B[id].down == dn) return;
   B[id].down = (uint8_t)dn; if (take < 0 && !(rec > 1 && (id <= T4 || (rollD && id >= RDN)))) uKey = -1;
   if (dn) { B[id].t = now; B[id].used = 0; B[id].rep = now + blocks(.38f); if (id != rockId) rockId = -1; if (id != tapId) tapId = -1; }
+  if (locked) { if (dn && id != FUNC) shutT = now + SHUT; return; }
+  if (dn) { if (id == FUNC && played && B[PLAY].down && now - B[PLAY].t < blocks(.3f)) { play_back(); B[FUNC].used = B[PLAY].used = 1; } played = 0; }
   if (easy) { easy_button(id, dn); return; }
   if (id <= T4) {
     if (dn) {
@@ -1871,11 +1897,12 @@ EXPORT void core_button(int id, int dn) {
     return;
   }
   if (id == FUNC) {
+    if (dn && !plain && heldT < 0 && (B[RUP].down || B[RDN].down) && !menu && !rec && all_swap()) { B[RUP].used = B[RDN].used = B[FUNC].used = 1; rockId = tapId = windId = -1; return; }   /* the rocker is held: all buttons change between the recording and the synth */
     if (dn) { if (heldT >= 0) { B[heldT].used = 1; if (SOUND(heldT) != DRUMS) { change(0); set_mode(heldT, (P[heldT][P_MODE] + 1) % 3); } } else { func = 1; layer_change(); } }
     else if (func) {
       func = 0; layer_change();
       if (B[FUNC].used || now - B[FUNC].t >= blocks(.35f)) return;
-      if (plain) other_sounds(); else if (rec) { if (rec == 2 && drumGo) drum_close(); rec = 0; } else menu_open(!menu);   /* a tap: open or close the song buttons, or end the tapping */
+      if (plain) { if (!all_swap()) other_sounds(); } else if (rec) { if (rec == 2 && drumGo) drum_close(); rec = 0; } else menu_open(!menu);   /* a tap: open or close the song buttons, or end the tapping */
     }
     return;
   }
@@ -1883,6 +1910,7 @@ EXPORT void core_button(int id, int dn) {
     menuT = now; if (!dn && !B[id].used && now - B[id].t < blocks(.5f)) bank_go(bank + (id == VUP ? 1 : -1)); return;
   }
   if (!dn) {
+    if (id == PLAY && turnAsk) { turnAsk = 0; if (now - B[PLAY].t < blocks(.7f)) { change(0); G[G_TURN] ^= 1; turn = -1; if (G[G_TURN]) { sweep(1); if (playing) next_turn(1); } else bar(3, 4); } }   /* Function and Play: all channels together, or one after the other. A long push is the lock */
     if (windId != id) return;
     windId = -1; if (B[id].used) return;     /* a short push of the rocker: the next song, or the next part of this one */
     if (plain) song_next(id == RUP ? 1 : -1); else if (tapeNow >= 0) { tape_go(id == RUP ? 1 : -1); bar(tapeGo >= 0 ? tapeGo : tapeAt, tapes[tapeNow].d[1]); }
@@ -1897,11 +1925,11 @@ EXPORT void core_button(int id, int dn) {
     if (latch) { latch_off(); return; }
     if (heldT >= 0) return;
     if (func && plain) return;
-    if (func) { B[FUNC].used = 1; change(0); G[G_TURN] ^= 1; turn = -1; if (G[G_TURN]) { sweep(1); if (playing) next_turn(1); } else bar(3, 4); return; }
+    if (func) { turnAsk = 1; return; }
     if (menu) { menu_open(0); rec = 1; recNew = 15; if (!playing) start(); return; }
     if (rec == 2 && drumGo) { drum_close(); return; }
     if (rec) { rec = 0; return; }
-    if (playing) stop(); else start();
+    play();
   } else if (id == VDN || id == VUP) {
     if (heldT >= 0) {
       int c = heldT, o = clampi(P[c][P_OCT] + d, 1, 6);
@@ -1941,7 +1969,7 @@ static float stored(int f) {
 }
 EXPORT void core_fader(int f, float p) {
   if (f < 0 || f > 3) return;
-  p = clampf(p, 0, 1); float was = fpos[f]; fpos[f] = p;
+  p = clampf(p, 0, 1); float was = fpos[f]; fpos[f] = p; if (locked) return;
   if (easy) { if (absf(p - easyAt[f]) > .02f) { easyAt[f] = p; awake[f] = 0; if (easy == E_BAND) easyLast = f; } easy_set(f); return; }
   if (!live[f]) {
     float s = stored(f);
@@ -2474,7 +2502,8 @@ static void lights(void) {
   for (int i = 0; i < 4; i++) {
     float v = 0;
     int32_t sw = (int32_t)(sweepT - now);
-    if (sw > 0) { int at = 3 - sw * 4 / (int32_t)(blocks(.32f) + 1); v = (sweepD > 0 ? i == at : 3 - i == at) ? 255.f : 0.f; }
+    if ((int32_t)(shutT - now) > 0) v = (uint32_t)(shutT - now) * 4u / SHUT & 1 ? 255.f : 0.f;   /* locked: all four blink */
+    else if (sw > 0) { int at = 3 - sw * 4 / (int32_t)(blocks(.32f) + 1); v = (sweepD > 0 ? i == at : 3 - i == at) ? 255.f : 0.f; }
     else if ((int32_t)(barTill - now) > 0 && barMax > 1) v = 255.f * clampf((float)(barVal + 1) * 4.f / (float)barMax - (float)i, 0.f, 1.f);
     else if (menu) v = i == bank ? 255.f : 12.f;   /* the bank */
     else if ((int32_t)(verTill - now) > 0 && !easy) { const int has = dataNow < 0 ? 1 : ver_has(&tapes[dataNow], verC), k = verGo[verC] >= 0 ? verGo[verC] : dataNow < 0 ? 0 : V_USE(&tapes[dataNow], verC); v = i == k ? 255.f : has >> i & 1 ? 40.f : 0.f; }   /* the versions of a sound, and the lowest light is the first one */
@@ -2491,8 +2520,8 @@ static void lights(void) {
 EXPORT void core_render(int32_t *out, int n) {   /* interleaved left and right, 2^31 = full scale; n is a multiple of 32 */
   for (; n >= BLK; n -= BLK, out += 2 * BLK) {
     now++;
-    for (int b = VDN; b <= VUP; b++) if (B[b].down && heldT < 0 && !func && !menu && now >= B[b].rep) { louder(b == VUP ? 1 : -1); B[b].rep = now + blocks(.09f); }
-    menu_tick(); ver_hold(); wind_hold(); easy_lock();
+    for (int b = VDN; b <= VUP; b++) if (B[b].down && !locked && heldT < 0 && !func && !menu && now >= B[b].rep) { louder(b == VUP ? 1 : -1); B[b].rep = now + blocks(.09f); }
+    menu_tick(); ver_hold(); wind_hold(); lock_hold();
 #ifndef SP1
     core_work();
 #endif
@@ -2525,7 +2554,7 @@ EXPORT int32_t *core_more(void) {            /* songs (and the parts of a long s
   v[20] = rec == 2 && drumGo ? (drumC + 1) | (int)(heard_t() - drumU) << 3 : take < 0 ? 0 : (take + 1) | (int)(heard_t() - takeU) << 3; v[21] = moved;
   v[22] = easy | (easy == E_YOU ? me : easyLast) << 4 | style << 8 | (easy && B[FUNC].down && (B[FUNC].used || now - B[FUNC].t >= blocks(.35f))) << 12 | plain << 13 | loudest << 14 | offAfter << 16; for (int c = 0; c < CH; c++) v[23] |= (int32_t)(part[c] << 4 * c | (awake[c] && fpos[c] < .04f) << (16 + c) | (uint32_t)pre[c] << (20 + 3 * c));   /* the band mode: which buttons, the player on the display, the style, Function is held; the simple controls; the loudest volume, and when it turns off; the part of each player, who plays with his fader down, and the last ready part */
   for (int i = 0; i < 24; i++) m[i] = v[i];
-  m[24] = bank | (int)((stepAbs - loopBase) >> 4 & 7) << 4 | (wind != 0) << 7 | used << 8; m[25] = mine | (dataNow >= 0 ? 16 : 0) | (tapeNow >= 0 ? tapes[tapeNow].end << 8 : 0); m[26] = song;   /* the bank, the bar in the loops (0 to 7), 1 = the song goes fast forward or back, and all filled places; the own sounds, and the last step of the song; the place of the song */
+  m[24] = bank | (int)((stepAbs - loopBase) >> 4 & 7) << 4 | (wind != 0) << 7 | used << 8; m[25] = mine | (dataNow >= 0 ? 16 : 0) | locked << 5 | (tapeNow >= 0 ? tapes[tapeNow].end << 8 : 0); m[26] = song;   /* the bank, the bar in the loops (0 to 7), 1 = the song goes fast forward or back, and all filled places; the own sounds, 32 = locked, and the last step of the song; the place of the song */
   m[27] = dataNow < 0 ? 0 : (int32_t)(dataNo | (uint32_t)tapes[dataNow].row << 16);   /* another number after each change of the data of this song; another number for each row of parts */
   m[28] = 0; for (int c = 0; c < CH; c++) { const int k = dataNow < 0 ? 0 : V_USE(&tapes[dataNow], c); m[28] = (int32_t)((uint32_t)m[28] | (uint32_t)(k | (verGo[c] < 0 ? k : verGo[c]) << 2 | (dataNow < 0 ? 1 : ver_has(&tapes[dataNow], c)) << 4) << 8 * c); }   /* for each channel: its version, the one for the next bar, and one bit for each version */
   m[29] = core_real_state();
@@ -2569,7 +2598,7 @@ EXPORT uint16_t *core_own(void) { return own; }                         /* write
 EXPORT void core_seed(int c, int v) { C[c & 3].seed = (uint16_t)v; if (P[c & 3][P_MODE] == M_RANDOM) loop_order(c & 3); }   /* after core_apply */
 EXPORT void core_late(float s) { tapLate = clampf(s, 0, .5f); }
 EXPORT void core_ease(int n) { ease = clampi(n, 0, 3); }
-EXPORT void core_menu(void) { if (plain) other_sounds(); else if (rec) rec = 0; else menu_open(1); }
+EXPORT void core_menu(void) { if (locked) return; if (plain) { if (!all_swap()) other_sounds(); } else if (rec) rec = 0; else menu_open(1); }
 EXPORT int16_t *core_io(void) { return &io.p[0][0]; }                   /* one song: 48 channel settings, 7 global settings, song, all, 4 loop numbers, 4 tapped rhythms, 264 numbers for the loops */
 EXPORT int core_slot_get(int n) { copy(&io, &slot[n & 3]); return HAS(n & 3); }
 EXPORT void core_slot_put(int n) {

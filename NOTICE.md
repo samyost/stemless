@@ -61,7 +61,7 @@ The file `stemless-sp1.bin` also contains:
 
 | Project | Copyright and licence |
 |---|---|
-| [Zephyr](https://github.com/zephyrproject-rtos/zephyr) 4.3.1 | (c) the Zephyr contributors, Apache License 2.0, <https://www.apache.org/licenses/LICENSE-2.0> |
+| [Zephyr](https://github.com/zephyrproject-rtos/zephyr) 4.3.1 | (c) the Zephyr contributors, Apache License 2.0, <https://www.apache.org/licenses/LICENSE-2.0>. The build changes a copy of one file, the serial port of the USB cable: see `firmware/CMakeLists.txt` |
 | [nrfx](https://github.com/NordicSemiconductor/nrfx) | (c) Nordic Semiconductor ASA, BSD 3-Clause |
 | [CMSIS](https://github.com/ARM-software/CMSIS_6) | (c) Arm Limited, Apache License 2.0 |
 | [picolibc](https://github.com/picolibc/picolibc) | (c) Keith Packard and others, BSD 3-Clause and similar licences |

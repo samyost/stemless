@@ -41,7 +41,7 @@ There is one firmware file for all modes. The page writes the mode and the optio
 | Address | Use |
 |---|---|
 | `0x00000` to `0x1FFFF` | The updater of the SP-1. Stemless never writes here, so you can always load another firmware. |
-| `0x20000` to `0xC5FFF` | This firmware, with about 210 KB. |
+| `0x20000` to `0xC5FFF` | This firmware, with about 220 KB. |
 | `0xC6000` to `0xC6FFF` | Your Bluetooth headphones: their address, their name and their key. |
 | `0xC7000` to `0xF6FFF` | The 16 songs and the last settings, one or two pages for each. Nobody has measured yet if they stay there when you load a new version, so the page keeps a copy. |
 | `0xF7000` to `0xFEFFF` | The songs of the versions before 0.11, and the band mode. This part stays when you load a new version. |

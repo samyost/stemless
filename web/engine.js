@@ -70,13 +70,14 @@ function wrapCore(x, rate) {
       if (e[0] === 'b') x.core_button(e[1], e[2]);
       else if (e[0] === 'f') x.core_fader(e[1], e[2]);
       else if (e[0] === 'catch') x.core_catch(e[1]);
-      else if (e[0] === 'load') { const d = e[1]; F.set(d.f); x.core_volume(d.v); O.set(d.o); x.core_obj_now(at, d.o.length, e[2] ? 1 : 0); data = -1; }   /* a full song: its numbers, the faders and the volume */
+      else if (e[0] === 'load') { const d = e[1]; F.set(d.f); x.core_volume(d.v); O.set(d.o); x.core_obj_now(at, d.o.length, e[2] ? 1 : 0); data = -1; if (real.has(x.core_real_id() >>> 0)) bring(); }   /* a full song: its numbers, the faders and the volume */
       else if (e[0] === 'add') { O.set(e[1]); x.core_obj_now(at, e[1].length, 1); data = -1; }   /* only another sound, and the music goes on */
       else if (e[0] === 'real') { if (e[2]) { real.delete(e[1]); real.set(e[1], e[2]); x.core_real_none(0); for (const k of real.keys()) if (real.size > 3 && k !== x.core_real_id() >>> 0) real.delete(k); } else { real.delete(e[1]); x.core_real_none(e[1]); } }   /* the file with the recordings of a song, or nothing: then the synth forgets it */
       else if (e[0] === 'songs') { const b = bank(); e[1].forEach((o, k) => { if (o ? shelf[k] && same(o, shelf[k]) : !shelf[k]) return; shelf[k] = o; if (k >> 2 === b >> 2) lay(k); }); used(); saves = more()[5]; }
       else if (e[0] === 'ver') x.core_version(e[1], e[2]);
       else if (e[0] === 'late') x.core_late(e[1]);
       else if (e[0] === 'menu') x.core_menu();
+      else if (e[0] === 'lock') x.core_lock(e[1]);
       else if (e[0] === 'band') { const on = more()[22] & 15 ? 1 : 0; x.core_easy_keep(); K.set(e[1]); K[0] = K[0] & ~1 | on; x.core_easy_back(K.byteOffset); }   /* what the person has tapped in the band, from the last visit. The mode stays */
       else if (e[0] === 'kind') x.core_kind(e[1]);          /* the mode: 0 = simple, 1 = full, 2 = band */
       else if (e[0] === 'option') x.core_option(e[1], e[2]);   /* 1 = the loudest volume, 2 = when it turns off */

@@ -41,13 +41,17 @@ You can choose another mode later. Connect the SP-1 to the page, and use the sam
 
 Hold Function for 1 second to turn the SP-1 on, and for 3 seconds to turn it off. When nobody touches it for 10 minutes, it turns off by itself. While a song plays, it waits for 1 hour, or for the time that you choose in the menu.
 
-If you hear nothing, move the four faders up. If the SP-1 does not react, hold Function for 30 seconds, and it turns off.
+Hold Function and Play for 1 second to lock the SP-1 before you put it in your pocket. The music goes on, but the buttons and the faders do nothing. Hold both again to unlock it.
+
+If you hear nothing, move the four faders up. If the SP-1 does not react, it is possibly locked. If it still does not react, hold Function for 30 seconds, and it turns off.
 
 ## The original sounds on your SP-1
 
-Connect your SP-1 to the page and save a song on it. The page then sends the original sounds too. This needs about two minutes for a whole song, and the synth plays until they are there.
+Connect your SP-1 to the page and save a song on it. The page then sends the original sounds too. This needs less than a minute for a whole song, and the synth plays until they are there.
 
-They go to the large memory chip of the SP-1, which has space for 20 songs. If another program has data in this place, for example music, the page asks you first.
+Push Function to change all four buttons from the original sounds to the synth, or back. In the full mode, hold the rocker up while you push it.
+
+The original sounds go to the large memory chip of the SP-1, which has space for 20 songs. If another program has data in this place, for example music, the page asks you first.
 
 If you change the notes or the sound of a button, the synth plays it. If you change the tempo or the key, the synth plays all four parts, because a recording has only one tempo.
 

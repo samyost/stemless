@@ -111,7 +111,7 @@ svg.wave,svg.notes{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap
 #hr{position:absolute;left:-4px;right:6px;bottom:calc(100% + 3px)}
 .right{grid-area:2/3;margin-left:-8px;display:grid;grid-template-rows:var(--drop) var(--play) minmax(0,1fr) 24px var(--pad);padding-bottom:var(--in)}
 .right .key{border-radius:0 18px 18px 0;padding-left:8px}
-#hp,#hf{align-self:end;padding:0 0 3px 6px}
+#hp,#hf{align-self:end;padding:0 0 3px 6px}#hf{white-space:pre-line;text-align:center;line-height:14px;padding-bottom:5px}
 .leds{align-self:center;width:calc(var(--strip) + 8px);height:min(168px,100% - 12px);padding:6px 0 6px 8px;border-radius:0 calc(var(--strip)/2) calc(var(--strip)/2) 0;background:color-mix(in srgb,var(--case) 88%,#fff);display:flex;flex-direction:column-reverse;justify-content:space-around;align-items:center}
 .leds i{width:var(--dot);height:var(--dot);border-radius:50%;background:color-mix(in srgb,#fff calc(var(--v,0)*100%),var(--dim))}
 [data-b="5"]{font-stretch:calc(var(--fine) - 9%);background:var(--door,var(--tab));color:var(--doort,var(--tabt))}
@@ -329,6 +329,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <li data-p="p:fn">play yourself, stop</li>
       <li data-p="h:fn p:3">another player</li>
       <li data-p="h:fn p:up p:dn">tempo</li>
+      <li data-p="h:fn h:play l:4 t:1_s">lock, unlock</li>
     </ul>
   </section>
   <figure class="over all_" aria-hidden="true"></figure>
@@ -347,6 +348,8 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <li data-p="p:- p:+">volume</li>
       <li data-p="h:2">hear one sound</li>
       <li class="few_" data-p="p:2"><span class="nb"><i data-i="WAVE"></i>original,</span> <span class="nb"><i data-i="NOTES"></i>synth,</span> off</li>
+      <li class="few_" data-p="p:fn"><span class="nb"><i data-i="WAVE"></i>all original,</span> <span class="nb"><i data-i="NOTES"></i>all synth</span></li>
+      <li data-p="h:fn h:play l:4 t:1_s">lock, unlock</li>
     </ul>
   </details>
   <details class="ch" name="guide"><summary>change a sound</summary>
@@ -388,6 +391,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <li data-p="h:up h:2 l:4">new version</li>
       <li data-p="h:dn h:2 l:0">remove</li>
       <li data-p="h:up p:2"><span class="nb"><i data-i="WAVE"></i>original,</span> <span class="nb"><i data-i="NOTES"></i>synth</span></li>
+      <li data-p="h:up p:fn"><span class="nb"><i data-i="WAVE"></i>all original,</span> <span class="nb"><i data-i="NOTES"></i>all synth</span></li>
     </ul>
   </details>
   <details class="ch songs_" name="guide"><summary>songs</summary>
@@ -429,7 +433,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <dt>SP-1 off by itself</dt><dd>after 10 min, 1 h while playing</dd>
     </dl>
   </details>
-  <p class="fine_">stemless 28, made by some goofball, not by teenage engineering</p>
+  <p class="fine_">stemless 29, made by some goofball, not by teenage engineering</p>
 </aside>
 </div>
 
@@ -575,19 +579,20 @@ async function sound() {
   if (!AC) { note('this browser', 'has no sound', 'try another one'); return; }
   try { ctx = new AC({ ...!/Firefox/.test(navigator.userAgent) && { sampleRate: 48000 }, latencyHint: 'interactive' }); }   /* Firefox opens the microphone only for the rate of the device */
   catch (e) { ctx = new AC(); }
-  ctx.resume().catch(() => {});
+  ctx.resume().catch(() => {}); const id = patch.real, early = id ? Promise.race([fileOf(id).catch(() => null), new Promise(r => setTimeout(r, 900))]) : null; let to;   /* the original sounds of this song: they must be there before the first push does its work */
   try {
     if (!ctx.audioWorklet) throw new Error('no worklet');
     await worklet(ctx);
     node = new AudioWorkletNode(ctx, 'stemless', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
     node.port.onmessage = e => { if (e.data.turn || e.data.heard) return humNews(e.data); if (live) return; take(e.data, e.data.t); if (e.data.songs) saveSongs(e.data.songs); if (e.data.e) opt.keep = e.data.e; };
-    send = e => node.port.postMessage(e);
+    to = e => node.port.postMessage(e);
   } catch (e) {                              /* an older way, on the page itself */
     const c = wrapCore((await WebAssembly.instantiate(wasm, {})).instance.exports, ctx.sampleRate), h = new Hush(); node = ctx.createScriptProcessor(512, 0, 2);
     node.onaudioprocess = v => { for (let i = 0; i < 4; i++) { c.render(128); const w = h.run(c, 128, v.playbackTime + i * 128 / ctx.sampleRate, ctx.sampleRate); if (w) humNews(w); c.L.copyWithin(512 + 128 * i, 0, 128); c.R.copyWithin(512 + 128 * i, 0, 128); } c.L.copyWithin(0, 512, 1024); c.R.copyWithin(0, 512, 1024); v.outputBuffer.getChannelData(0).set(c.L.subarray(0, 512)); v.outputBuffer.getChannelData(1).set(c.R.subarray(0, 512)); const d = c.post(); if (live) return; take(d, ctx.currentTime); if (d.songs) saveSongs(d.songs); if (d.e) opt.keep = d.e; };
-    send = m => m[0] === 'hush' ? h.ask(m[1], ctx.currentTime, m[2], c) : c.on(m);
+    to = m => m[0] === 'hush' ? h.ask(m[1], ctx.currentTime, m[2], c) : c.on(m);
   }
-  if (under) send(['load', under]); send(['load', loadOf(patch, phys), under ? 1 : 0]); under = null; send(['songs', songs.map(asRow)]); send(['catch', opt.rule]); modeTo(send); queue.forEach(send); queue = []; node.connect(ctx.destination);
+  const file = early && await early; if (file) { tried.add(id); setTimeout(() => tried.delete(id), 5000); to(['real', id, file]); }
+  send = to; if (under) send(['load', under]); send(['load', loadOf(patch, phys), under ? 1 : 0]); under = null; send(['songs', songs.map(asRow)]); send(['catch', opt.rule]); modeTo(send); queue.forEach(send); queue = []; node.connect(ctx.destination);
 }
 for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => { if (ctx && ctx.state !== 'running') sound(); }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { humOff(); liftAll(); keep(); ctx?.suspend().catch(() => {}); } else if (ctx && !live) ctx.resume().catch(() => {}); });
@@ -602,6 +607,7 @@ const modeTo = f => { if (opt.keep) f(['band', opt.keep]); f(['option', 1, opt.l
 let usedFn = false;                          /* Function was used while it was locked */
 function press(b) { if (live) return hands(); if (down[b]) return; down[b] = 1; for (const k in pushed) if (+k !== b) delete pushed[k]; if (b !== FUNC && latched[FUNC]) usedFn = true; if ((b === 6 || b === 7) && !easyOn() && down[FUNC] && !(down[0] || down[1] || down[2] || down[3])) step(b); cls(keys[b], 'down', true); went(b); tell(['b', b, 1]); sound(); if ((b === 6 || b === 7) && down[13 - b] && Object.keys(down).length === 2 && !easyOn()) note('bluetooth headphones', 'only on a real SP-1'); }
 function lift(b) { if (short?.b === b) { const d = b === 8 ? -1 : 1; shortEnd(); if (nudges()) nudge(d); return; } if (!down[b]) return; delete down[b]; delete latched[b]; delete slid[b]; cls(keys[b], 'down', false); tell(['b', b, 0]); }
+const pushPlay = () => { if (last && isShut(last)) tell(['lock', 0]); press(PLAY); lift(PLAY); };   /* a button of the page, not of the drawn SP-1 */
 function liftAll() { for (const b in down) lift(+b); }
 function hit(b) {                            /* with Lock hold, a track button or Function stays down */
   if (hum.on && humPush(b) || nudged(b)) return; if (live) return hands();
@@ -697,8 +703,8 @@ function view(s) {
     else return false; return true;
   };
   if (L === 0) {
-    if (few) { if (nudges()) { v.up = 'Later'; v.dn = 'Earlier'; } else v.hr = 'Songs'; v.hf = 'Sounds'; }   /* after a recording, the rocker moves it for some seconds */
-    v.vers = true; const fast = s[167] >> 7 & 1, lean = fast ? undefined : leans(), which = verOf(s, n.c & 3), t = nameOf(n.c & 3), at4 = `{${(n.c & 3) + 1}}`; if (lean) { v.names = [0, 1, 2, 3].map(c => { const q = verOf(s, c); return orig[c] ? v.names[c] : `${q.next} / ${q.n}`; }); }
+    if (few) { if (nudges()) { v.up = 'Later'; v.dn = 'Earlier'; } else v.hr = 'Songs'; v.hf = twoLines(allNext(s)) || 'Sounds'; }   /* after a recording, the rocker moves it for some seconds */
+    v.vers = true; const fast = s[167] >> 7 & 1, lean = fast ? undefined : leans(), which = verOf(s, n.c & 3), t = nameOf(n.c & 3), at4 = `{${(n.c & 3) + 1}}`; if (lean) { v.names = [0, 1, 2, 3].map(c => { const q = verOf(s, c); return orig[c] ? v.names[c] : `${q.next} / ${q.n}`; }); v.hf = twoLines(allNext(s)); }
     if (NEWS.includes(n.k)) v.focus = v.hue = n.c & 3;
     const real = is('mute') ? realOf(s, n.c) : null, name = titled(s), at = s[169] >= 0 && !/^song /.test(name) ? place(s[169]) : ''; if (name !== 'your song' && !/^song /.test(name)) v.own = name;   /* a title stays as it is, also with a small letter at its start */
     const at_ = (s[145] >> 16 & 255) * 128 + (s[167] >> 4 & 7) * 16 + s[1], min = n => { const t = Math.floor(n * 15 / G[0]); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
@@ -712,12 +718,14 @@ function view(s) {
     else if (is('vnew')) put(t, `new version ${which.now} / ${which.n}`);
     else if (is('voff')) put(t, which.n > 1 ? `${which.n} versions left` : '1 version left', UNDO);
     else if (is('vno')) n.c >> 2 === 1 ? put(t, '4 versions max', few ? '' : `{dn} + hold ${at4} remove`) : n.c >> 2 ? put('', 'memory full') : put(t, '1 version', `{up} + hold ${at4} add one`);
-    else if (lean) lean === 9 ? put('', 'next version', 'push a button', 'hold for a new one') : put('', 'version before', 'push a button', 'hold to remove');
+    else if (is('allreal') || is('allsynth')) put('', is('allreal') ? 'all original' : 'all synth', (few || lean) && allNext(s) ? `{fn} ${allNext(s)}` : '');
+    else if (lean) put('', lean === 9 ? 'next version' : 'version before', 'push a button', allNext(s) ? `{fn} ${allNext(s)}` : lean === 9 ? 'hold for a new one' : 'hold to remove');
     else if (is('mute')) { v.focus = v.hue = n.c; put('', `${nameOf(n.c)} ${P(n.c)[MUTE] & 1 ? 'off' : 'on'}`); }
     else if (is('level')) { const a = P(n.c)[VOL] / 1000; v.focus = v.hue = n.c; put(orig[n.c] ? `original ${ROLE[n.c]}` : nameOf(n.c), a < .04 ? 'silent' : pct(a)); v.amt = a; }
     else if (is('vol')) volume(put, G[5]);
     else if (is('shuffle')) put('', 'new arpeggios', '{up} {up} again');
     else if (is('other')) put('', 'new sounds', '{fn} again', UNDO);
+    else if (is('unlocked')) put('', 'unlocked');
     else if (is('first') || is('open')) put(at, name, play ? '' : '{play} play', ...n.x ? [UNDO] : few && tips() || (few ? [] : [UNDO]));
     else if (is('one') && parts) put('', 'push 2 times', '{up} {up} next part');
     else if (is('one')) kinds.some(Boolean) ? put('', 'push 2 times', '{up} {up} new arpeggios') : put('', 'no arpeggio', `hold {h${c + 1}} + {up} arpeggio`);
@@ -742,8 +750,8 @@ function view(s) {
     if (rec) { v.bars = rec / 16; rec < 5 && !n.k ? put('record', nameOf(c), 'move a fader') : put('recording', bars(rec), latched[c] ? `{${c + 1}} loop` : 'let go to loop'); }
     else if (!change()) put('', nameOf(c), looped.length ? `loop: ${looped.map(l => ['root note', 'chord', dr ? 'beat' : 'rhythm', 'tone'][l]).join(', ')}` : 'move a fader', latched[c] ? `{${c + 1}} release` : looped.length ? 'move its fader to stop' : keepIt());
   } else if (L === 2) {
-    v.tone = v.lane = 'grey'; v.heads = ['Tempo', 'Swing', 'Echo', 'Reverb']; v.hr = 'Key'; v.hp = few ? '' : G[6] ? 'Together' : 'In turn'; v.mid = 'Undo'; v.back = true; v.door = 'held'; v.q = [(G[0] - 60) / 120, G[1] / 1000, G[2] / 1000, G[3] / 1000]; v.icon = 'play';
-    const undos = s[13] & 255, redos = s[13] >> 8, fixed = [0, 1, 2, 3].some(c => { const r = realOf(s, c); return r.has && !r.on && !(P(c)[MUTE] & 2); }), first = itemOf(nowK)?.bpm; v.idle = [...few ? [4] : [], ...undos ? [] : [6], ...redos ? [] : [7]]; const much = (a, i) => { put(a, pct(G[i] / 1000)); v.amt = G[i] / 1000; };
+    v.tone = v.lane = 'grey'; v.heads = ['Tempo', 'Swing', 'Echo', 'Reverb']; v.hr = 'Key'; v.hp = few ? canLock() ? 'Lock' : '' : G[6] ? 'Together' : 'In turn'; v.mid = 'Undo'; v.back = true; v.door = 'held'; v.q = [(G[0] - 60) / 120, G[1] / 1000, G[2] / 1000, G[3] / 1000]; v.icon = 'play';
+    const undos = s[13] & 255, redos = s[13] >> 8, fixed = [0, 1, 2, 3].some(c => { const r = realOf(s, c); return r.has && !r.on && !(P(c)[MUTE] & 2); }), first = itemOf(nowK)?.bpm; v.idle = [...few && !canLock() ? [4] : [], ...undos ? [] : [6], ...redos ? [] : [7]]; const much = (a, i) => { put(a, pct(G[i] / 1000)); v.amt = G[i] / 1000; };
     if (alone(s)) put('let go, or the', 'SP-1 turns off');
     else if (is('tempo')) put('tempo', `${G[0]} BPM`, fixed ? `original sounds only at ${first || 'their'} BPM` : ''); else if (is('swing')) much('swing', 1); else if (is('echo')) much('echo', 2); else if (is('space')) much('reverb', 3);
     else if (is('key')) { const k = Math.abs(G[4]); put('key', G[4] ? `${G[4] > 0 ? '+' : '\u2212'}${k} semitone${k > 1 ? 's' : ''}` : 'normal', fixed ? 'original sounds only in the normal key' : ''); }
@@ -773,9 +781,20 @@ function view(s) {
     edit(); v.icon = 'loop'; v.door = 'black'; v.trk = [0, 1, 2, 3].map(k => k === c ? 'held' : 'black'); if (!dr) { v.hr = 'Arpeggio'; v.mid = 'Octave'; } v.off = [];
     if (rec) { v.bars = rec / 16; put('recording', bars(rec), '{loop} loop'); } else put('record', nameOf(c), 'move a fader');
   }
+  return locks(v, s);
+}
+const keepIt = () => fine || live || latched[FUNC] || (opt.told.kept || 0) > 2 ? '' : 'slide up to hold';   /* for a phone in one hand; after three times he knows it */
+/* the lock of an SP-1, for a pocket: Function and Play for a second, and the same again. See lock_hold() in core.c. shutNow: this push has done it, so to hold on does nothing more */
+const isShut = s => s[168] >> 5 & 1, canLock = () => !live || !!live.lock; let shutNow = false;
+function locks(v, s) {
+  const shut = isShut(s), put = (a, b, ...c) => { v.a = a; v.b = b; v.c = c; delete v.amt; delete v.own; };
+  if (canLock() && keys[FUNC]._down && keys[PLAY]._down && !shutNow && tick - Math.max(downAt[FUNC], downAt[PLAY]) > 250) put('keep holding', shut ? 'unlock' : 'lock');
+  else if (shut) { alone(s) ? put('let go, or the', 'SP-1 turns off') : put('', 'locked', 'hold {hfn} + {play} unlock'); v.idle = [6, 7, 8, 9]; v.shut = true; v.hr = v.hf = v.mid = v.up = v.dn = ''; v.hp = 'Unlock'; }
   return v;
 }
-const keepIt = () => fine || live || latched[FUNC] || (opt.told.kept || 0) > 2 ? '' : 'slide up to lock';   /* for a phone in one hand; after three times he knows it */
+const twoLines = t => cap_(t).replace(' ', '\n');
+/* what one push does with all sounds that have a recording, see all_swap() in core.c. '' = this song has none, or this SP-1 has an older version */
+const allNext = s => { const l = live && !live.lock ? [] : [0, 1, 2, 3].filter(c => realOf(s, c).has), on = l.filter(c => !(patch.p[c * 12 + MUTE] & 1)); return !l.length ? '' : on.length && on.every(c => realOf(s, c).on) ? 'all synth' : 'all original'; };
 const alone = s => live && fnAt && tick - fnAt > 1200 && !fnUsed && !keys[PLAY]._down;   /* a real SP-1 turns off when only Function is down for 3 s */
 function volume(put, v) { put('volume', `${v} / ${TOP[loudOf(last)]}`); }
 /* the versions of each sound, see core_version() in core.c. now, next and n: the number of this version, of the one for the next bar, and how many there are */
@@ -807,7 +826,7 @@ function viewEasy(s) {
     else return false; return true;
   };
   if (fn) {
-    v.tone = 'grey'; v.trk = 'white'; v.up = 'Faster'; v.dn = 'Slower'; v.door = 'held'; v.idle = [4, ...s[72] <= 72 ? [8] : [], ...s[72] >= 160 ? [9] : []];
+    v.tone = 'grey'; v.trk = 'white'; v.up = 'Faster'; v.dn = 'Slower'; v.door = 'held'; v.hp = canLock() ? 'Lock' : ''; v.idle = [...canLock() ? [] : [4], ...s[72] <= 72 ? [8] : [], ...s[72] >= 160 ? [9] : []];
     if (alone(s)) put('let go, or the', 'SP-1 turns off'); else if (is('tempo')) event(); else put('', 'pick a player', latched[FUNC] ? '{fn} release' : keepIt() || '{up} faster');
   } else if (you) {
     const t = YOURS[me]; v.tone = v.mine = me; v.board = true; v.words = !me; v.trk = 'white'; v.names = [DRUM, st.notes, st.chords, st.notes][me]; v.door = 'black'; v.pic = 'lane'; v.ghost = !own(me); v.off = [0, 1, 2, 3].map(silent);
@@ -819,8 +838,9 @@ function viewEasy(s) {
   else if (is('back')) { if (own(n.c)) v.hue = v.focus = n.c; own(n.c) ? put('repeats', `your ${YOURS[n.c]}`) : put('the band', st.music); }
   else if (is('stop')) put('the band', 'stopped', '{play} play');
   else if (is('text')) put(...n.x);
+  else if (is('unlocked')) put('', 'unlocked');
   else put('the band', st.music, ...!play ? ['{play} play'] : tips() || ['{1} new part', `{fn} play the ${YOU[me]}`]);
-  return v;
+  return locks(v, s);
 }
 
 /* ---------- the picture above the faders. There are two of the full song: the notes fall into their own faders, or a line moves over the bar. A tap on the picture changes it ---------- */
@@ -955,9 +975,9 @@ function face() { fitted = ''; rc.save(); const w = f => { rc.font = '700 40px '
 document.fonts?.ready.then(face); document.fonts?.addEventListener?.('loadingdone', face);
 function paint(s, heard) {
   glide(heard, tick); whichVerse(s); if (s[0] || live) { newHere = false; gift = ''; } const at = spot(heard), song = cur?.old && !cur.old.m.paused && cur.k.includes(nowK), x = song ? oldAt(cur) : at, easy = easyOn(), v = hum.on ? viewHum(s) : easy ? viewEasy(s) : view(s), rig = $('dev'), plate = $('face'), play = s[0], held = s[3], on = play || held >= 0;
-  if (opt.blind) { v.tone = 'dark'; v.a = ''; v.b = 'by ear'; v.c = []; v.sort = null; delete v.hue; delete v.amt; }
+  if (opt.blind && !v.shut) { v.tone = 'dark'; v.a = ''; v.b = 'by ear'; v.c = []; v.sort = null; delete v.hue; delete v.amt; }
   const back = v.tone === 'dark' ? 'var(--case)' : v.tone === 'grey' ? 'var(--cf)' : colour(v.tone), pen = v.hue !== undefined ? v.hue : v.tone; css(plate, '--d', back); css(plate, '--t', v.tone === 'dark' ? '#fff' : INK); cls(heavy, 'pen', pen >= 0); css(heavy, '--hue', pen >= 0 ? colour(pen) : 'transparent');
-  if (v.tone === 'dark') calmAt = tick; const words = !!verse && opt.sing !== false && !easy && !opt.blind && !hum.on && tick - calmAt < 200 && (song || !heard[0] || sure) && !(tick - lastSay < 2800 && ['text', 'saved', 'failed', 'full', 'cleared', 'over'].includes(said?.k)); if (words !== body._sing) { cls(body, 'sing', words); fitted = ''; if (words) seat(); }   /* while somebody holds a button, the sentences are more useful. A page that comes to a real SP-1 in the middle of a part waits for the next part */
+  if (v.tone === 'dark') calmAt = tick; const words = !!verse && opt.sing !== false && !easy && !opt.blind && !hum.on && tick - calmAt < 200 && (song || !heard[0] || sure) && !(tick - lastSay < 2800 && ['text', 'saved', 'failed', 'full', 'cleared', 'over', 'locked', 'unlocked'].includes(said?.k)); if (words !== body._sing) { cls(body, 'sing', words); fitted = ''; if (words) seat(); }   /* while somebody holds a button, the sentences are more useful. A page that comes to a real SP-1 in the middle of a part waits for the next part */
   if (words) sing(x || 0, song || heard[0]);
   const cased = t => t === v.own ? t : cap_(t); put($('light'), cased(v.a)); put(heavy, cased(v.b)); if (!words) fit(v);
   paint.dark = v.tone === 'dark'; const c = v.c.filter(Boolean).join('|') + v.door + v.names + v.tone + live + kb(); if (paint.c !== c) { paint.c = c; $('small').innerHTML = text(v.c, v); }
@@ -1009,10 +1029,10 @@ const EASY = [                               /* the same for the band mode */
   ['b-you', () => [`{fn} play the ${YOU[last[165] >> 4 & 3]}`], () => isYou() && mineIn()],
   ['b-speed', () => ['hold {hfn} + {up} faster'], was => last[72] !== was.s[72] && (last[165] >> 8 & 15) === (was.s[165] >> 8 & 15)]
 ];
-const tipOf = k => TIPS.find(t => t[0] === k), opened_ = was => last[149] !== was.s[149] && [2, 15].includes(last[149] >> 4 & 15) && (last[149] & 255) !== 241;
+const tipOf = k => TIPS.find(t => t[0] === k), opened_ = was => last[149] !== was.s[149] && ((last[149] >> 4 & 15) === 2 || (last[149] & 255) === 240);
 const FEW = [                                /* the same for the simple controls: first the pushes, and then what needs a button that stays down */
   ['next', () => ['{up} next song'], opened_],
-  ['other', () => ['{fn} other sounds'], was => last[149] !== was.s[149] && (last[149] & 255) === 241],
+  ['other', () => [`{fn} ${allNext(last) || 'other sounds'}`], was => last[149] !== was.s[149] && [241, 242, 243].includes(last[149] & 255)],
   ['off', () => ['{1} off, on'], was => any(was, MUTE)],
   ['fast', () => ['hold {up} fast forward'], () => last[167] >> 7 & 1, () => (last[145] >> 8 & 255) > 1],
   tipOf('mouth'), tipOf('chord'), tipOf('dir'), tipOf('type'),
@@ -1055,13 +1075,14 @@ function news(s) {
   const a = prev, easy = easyOn(); prev = s; const edge = taps.splice(0);
   if (!keys[FUNC]._down) fnAt = 0;
   const moved = phys.map((v, c) => { if (Math.abs(v - base[c]) < .012) return false; base[c] = v; return true; }), one = f => { const c = [0, 1, 2, 3].filter(f); return c.length === 1 ? c[0] : -1; }; if (moved.some(Boolean)) fnUsed = true;
+  if (!keys[FUNC]._down || !keys[PLAY]._down) shutNow = false; if (a && isShut(s) !== isShut(a)) { shutNow = true; seen = s[149]; return happen(isShut(s) ? 'locked' : 'unlocked'); } if (a && isShut(s)) { if (edge.length) happen('locked'); if (said?.k === 'locked') { seen = s[149]; return; } }
   if (!a || !(a[165] & 15) !== !easy || tick - loaded < 300) { if (said?.k !== 'text' || tick - lastSay > 400) said = null; seen = s[149]; return; }
   if (easy) {
     const at = s[165] & 15, was = a[165] & 15, fn = s[165] >> 12 & 1, wf = a[165] >> 12 & 1, c = one(c => (s[166] ^ a[166]) >> 4 * c & 15), f = moved.findIndex(Boolean);
     if (s[0] !== a[0]) s[0] ? said = null : happen('stop');
     if (at !== was) { at === 1 ? happen('back', a[165] >> 4 & 3) : said = null; return; }
     if (at === 2 && edge.some(b => b < 4)) said = null;
-    if (fn !== wf && said?.k !== 'tempo') said = null;
+    if (fn !== wf && !['tempo', 'unlocked'].includes(said?.k)) said = null;
     if ((s[165] >> 8 & 15) !== (a[165] >> 8 & 15)) return happen('style');
     if (s[72] !== a[72]) happen('tempo', 0, s[72] - a[72]); if (s[77] !== a[77]) happen('vol'); if (at === 1 && c >= 0) happen('part', c); if (f >= 0) happen('fader', f);
     return;
@@ -1073,10 +1094,10 @@ function news(s) {
   if (asked && s[13] !== asked.n) { const d = diff(asked, { ...patch, s }); if (d.length) { happen(asked.w, 0, d); if (asked.w === 'undo') undone = tick; asked = null; return; } }
   if (s[149] !== seen) {                     /* what the synth reports: saved, a new song, a song for the next bar, an empty place, a loop */
     seen = s[149]; const n = seen & 15, e = seen >> 4 & 15; if (e === 1) savedAt = tick; if (e === 6 || e === 7) looped = tick;
-    const w = [, 'saved', 'open', 'next', 'empty', 'failed', L === 5 ? '' : 'looped', 'full', 'cleared', few ? '' : 'bank', 'over', 'version', 'vnew', 'voff', 'vno', n ? 'other' : 'first'][e]; if (w) { muted = -1; if (w === 'vnew' && hum.done?.c === (n & 3) && tick - (hum.moved || -1e9) < 1500) return; const own = w === 'vnew' && hum.sent?.c === (n & 3) ? hum.sent.what : few && (w === 'open' || w === 'first') ? (a[13] & 255) > edits : undefined; if (own !== undefined && w !== 'vnew') edits = s[13] & 255; if (w === 'vnew') hum.sent = null; return happen(w, n, own); } return;
+    const w = [, 'saved', 'open', 'next', 'empty', 'failed', L === 5 ? '' : 'looped', 'full', 'cleared', few ? '' : 'bank', 'over', 'version', 'vnew', 'voff', 'vno', ['first', 'other', 'allreal', 'allsynth'][n] || ''][e]; if (w) { muted = -1; if (w === 'vnew' && hum.done?.c === (n & 3) && tick - (hum.moved || -1e9) < 1500) return; const own = w === 'vnew' && hum.sent?.c === (n & 3) ? hum.sent.what : few && (w === 'open' || w === 'first') ? (a[13] & 255) > edits : undefined; if (own !== undefined && w !== 'vnew') edits = s[13] & 255; if (w === 'vnew') hum.sent = null; return happen(w, n, own); } return;
   }
   if (L === 0) {
-    if (NEWS.includes(said?.k) && edge.some(b => b === 8 || b === 9)) said = null;
+    if ([...NEWS, 'mute', 'allreal', 'allsynth'].includes(said?.k) && edge.some(b => b === 8 || b === 9)) said = null;
     if (s[0] !== a[0]) s[0] ? said = null : happen('stop');
     const rocks = few ? 0 : edge.filter(b => b > 7).length; if (rocks) { const two = rocks > 1 || tick - once < 460; rockAt = edge.find(b => b > 7);   /* both can come in one picture */ rock = tick; once = two ? -1e9 : tick; if (two && s[145] >> 8) said = null; else if (two && !kinds.some(Boolean)) happen('one'); }
     if (other && tick - rock < 500 && !(s[145] >> 8)) { shuf = tick; once = -1e9; happen('shuffle'); } else if (once > 0 && tick - once > 520) { once = -1e9; if (!keys[8]._down && !keys[9]._down) live && nudges() ? nudge(rockAt === 8 ? -1 : 1) : happen('one'); }   /* one push of the rocker does nothing: say so */
@@ -1203,7 +1224,7 @@ async function humEnd() {
       r = Ear.make(x, rate, patch, c, { bpm: turn || !alone ? patch.g[0] : 0, at: turn ? to(at) : null, more: open_, end: to(end - h.t0 - .02), bar: h.bar || 0, over: blank(c) }); }
   } catch (e) { bad = e.message === 'load' ? 'load' : 'other'; console.warn(e); }
   if (gone()) return; const dr = isDrums(c); if (r) { h.got = true; h.late = [wait_, !!open_, r.more]; h.done = open_ ? { c, at: tick, way: ways(), old: opt.ear?.[ways()], all: (opt.ear?.[ways()] || 0) + (r.more || 0), n: 0 } : null; h.sent = { c, what: r.what === 'beat' ? 'beat' : r.what === 'chords' ? 'chords' : snd(patch.p, c) ? 'melody' : 'bass line' }; const e = last[149], give = o => { live ? live.add(o) : send(['add', o]); setTimeout(() => { if (last[149] !== e) return; const i = fewOn() ? headOf(o) : -1; if (i >= 0 && !(o[i] >> 14 & 1)) { o[i] |= 1 << 14; give(o); } else note('', 'memory full'); }, live ? 2500 : 700); }; give(r.o); }   /* with the simple controls, nobody can remove a version: then it takes the place of the present one */
-  humOff(); if (r) { if (!last[0] && !live) { press(PLAY); lift(PLAY); } } else if (bad === 'load') note('offline', 'try again'); else note(dr ? 'no beat' : 'no notes', 'try again', 'louder, or closer');
+  humOff(); if (r) { if (!last[0] && !live) pushPlay(); } else if (bad === 'load') note('offline', 'try again'); else note(dr ? 'no beat' : 'no notes', 'try again', 'louder, or closer');
 }
 /* how late does he hear the song, and how late does the page hear him? If the microphone has heard the music, the page knows it. If not, there are some possible delays, each with a cost, and the rhythm of the recording decides: Bluetooth headphones are 0.1 to 0.3 seconds late, and not each browser knows this */
 const ways = () => live ? live.far?.() ? 'far' : 'live' : 'l' + Math.round(20 * (ctx.outputLatency || ctx.baseLatency || .02));
@@ -1674,7 +1695,7 @@ $('recMic').onclick = async () => {
   if (mic) return mic.stop(); if (busyRec) return; let from; $('recMic').disabled = true; talk('');
   humOff(); session('play-and-record'); try { from = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
   catch (e) { session('playback'); $('recMic').disabled = false; return talk(e.name === 'NotFoundError' ? 'no microphone' : 'microphone blocked, allow it in the browser settings'); }
-  quietOld(); liftAll(); if (last?.[0] && !live) { press(PLAY); lift(PLAY); }
+  quietOld(); liftAll(); if (last?.[0] && !live) pushPlay();
   const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)), r = new MediaRecorder(from, { ...type && { mimeType: type }, audioBitsPerSecond: 192000 }), parts = [], t0 = performance.now();
   const AC = window.AudioContext || window.webkitAudioContext, ear = new AC(), look = ear.createAnalyser(), wave = new Float32Array(1024); look.fftSize = 1024; ear.createMediaStreamSource(from).connect(look);
   const see = setInterval(() => { const t = (performance.now() - t0) / 1000; look.getFloatTimeDomainData?.(wave); atWork(Math.min(1, Math.sqrt(Math.max(...wave.map(Math.abs)))), t < 8 ? `${clock(t)} / 0:08` : clock(t)); if (t > 715) r.stop(); }, 120);
@@ -1687,12 +1708,12 @@ $('recMic').onclick = async () => {
 $('recNone').onclick = () => { const v = patchOf(STARTS.length - 1); if (live) { const t = live.play(v); if (t) note(...t); } else { leaveBand(); load(v); } panel('', $('more')); };
 $('recGo').onclick = () => $('recFile').click(); $('recFile').onchange = e => { const f = e.target.files[0]; if (f) { const b = bytesOf(f); listen(f, b); b.catch(() => {}).then(() => { e.target.value = ''; }); } };
 $('recOld').onclick = () => {
-  const it = cur, o = it?.old; if (!o) return; if (!o.m.paused) return quietOld(); if (last?.[0] && !live) { press(PLAY); lift(PLAY); } const { R, map } = it.big; let x = itemOf(nowK) === it && last ? (last[145] >> 16 & 255) * 128 : 0; if (map) { o.j = Math.max(0, map.findIndex(p => x < p.at + p.z - p.a)); const p = map[o.j]; x = x > p.at ? x - p.at + p.a : p.a - p.pick; }
+  const it = cur, o = it?.old; if (!o) return; if (!o.m.paused) return quietOld(); if (last?.[0] && !live) pushPlay(); const { R, map } = it.big; let x = itemOf(nowK) === it && last ? (last[145] >> 16 & 255) * 128 : 0; if (map) { o.j = Math.max(0, map.findIndex(p => x < p.at + p.z - p.a)); const p = map[o.j]; x = x > p.at ? x - p.at + p.a : p.a - p.pick; }
   o.m.volume = 1; o.m.currentTime = Math.max(0, Rec.when(R, x)); o.m.play().then(() => $('recOld').setAttribute('aria-pressed', 'true')).catch(() => put($('songSaid'), 'cannot play it here'));
 };
 $('recNew').onclick = async () => {         /* this song plays, or it stops. Another song that plays now goes away */
-  const it = cur; quietOld(); if (!it || itemOf(nowK) === it) { press(PLAY); return lift(PLAY); }
-  if (await openItem(it) && !(last?.[0] && !live)) { press(PLAY); lift(PLAY); }
+  const it = cur; quietOld(); if (!it || itemOf(nowK) === it) return pushPlay();
+  if (await openItem(it) && !(last?.[0] && !live)) pushPlay();
 };
 $('recUse').onclick = async () => {          /* the person's chords correct what the page heard */
   const it = cur, R = it?.big.R, l = R && !R.lite ? Rec.chordList($('recChords').value) : []; put($('chordNow'), l.length ? '' : 'no chords found'); if (!l.length) return;

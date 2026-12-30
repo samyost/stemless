@@ -5,6 +5,7 @@
 | The core: controls, undo, songs, loops, drums, long songs, the band mode, permanent memory, sound levels | `python3 rules.py`, `undo.py`, `songs.py`, `loops.py`, `held.py`, `drums.py`, `tape.py`, `easy.py`, `store.py`, `levels.py` | `../build.sh` first, numpy, scipy |
 | The simple mode of a new SP-1: each push does something at once, nothing stays open, also after 3000 random pushes, and the sample songs | `python3 plain.py` | the same |
 | Fast forward and back: does the beat go on, are the notes right after each jump, and what happens at the start and at the end of a song? | `python3 fast.py` | the same |
+| The lock: Function and Play for a second, in each mode, also with 3000 random pushes | `python3 lock.py` | the same |
 | The three modes, the loudest volume and the time until it turns off: each change, the memory, and the choice in the firmware file | `python3 modes.py` | the same |
 | Songs as rows of numbers: the sixteen places, sounds that come from the page, the end of a song, clearing a place, and rows with wrong numbers | `python3 places.py` | the same |
 | The versions of a sound: the rocker and the buttons, own loops and sounds, undo with random steps, songs from outside | `python3 versions.py` (add a number for more random songs) | the same |
@@ -16,7 +17,7 @@
 | Loops and beats from simulated hands with timing errors: is the loop what the person meant? | `python3 hands.py`, `beats.py` | the same |
 | The notes that come, on the display: are they what the synth plays later? | `node ahead.cjs` | `../build.sh` first, node |
 | The first song: the same in the core and on the page, its loudness and its load | `python3 firstsong.py` | the same, and node |
-| The page, with simulated fingers: what the display says and what the controls show | `python3 touch.py`, `undopage.py`, `songpage.py`, `longpage.py`, `looppage.py`, `drumpage.py`, `easypage.py`, `recpage.py`, `lyricspage.py`, `linkpage.py`, `historypage.py`, `savepage.py`, `placespage.py`, `versionspage.py`, `headphones.py`, `realpage.py`, `guidepage.py`, `tall.py` | Playwright with Chromium. `FONT` can be a copy of the font Archivo |
+| The page, with simulated fingers: what the display says and what the controls show | `python3 touch.py`, `undopage.py`, `songpage.py`, `longpage.py`, `looppage.py`, `drumpage.py`, `easypage.py`, `recpage.py`, `lyricspage.py`, `linkpage.py`, `historypage.py`, `savepage.py`, `placespage.py`, `versionspage.py`, `headphones.py`, `lockpage.py`, `realpage.py`, `guidepage.py`, `tall.py` | Playwright with Chromium. `FONT` can be a copy of the font Archivo |
 | The page for a new visitor, with the simple mode and the sample songs | `python3 fewpage.py` | the same |
 | The menu of the modes: fingers, keyboard, each screen, and what the page remembers | `python3 modepage.py` | the same |
 | All words of the display: do they fit on all screens? | `python3 fits.py` (add `quick` for a shorter one, and `show` to print them) | the same |

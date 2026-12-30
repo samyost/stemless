@@ -28,7 +28,7 @@ r = q.copy(); r[:, SOUND] = p[:, SOUND]; ok('all else stays as it was', (r == p)
 c.btn(FUNC, 1); c.run(.1); c.tap(VDN); c.btn(FUNC, 0); c.run(.1); ok('Function and minus bring the old sounds back', (c.P == p).all(), c.P[:, SOUND])
 c.btn(FUNC, 1); c.run(.6); c.btn(FUNC, 0); c.run(.1); ok('a long hold of Function changes nothing', (c.P == p).all())
 c.btn(FUNC, 1); c.run(.1); c.tap(PLAY); c.btn(FUNC, 0); c.run(.1); ok('Function and Play change nothing, and the music goes on', c.G[TURN] == 0 and c.st()[0] == 1 and (c.P == p).all())
-c.btn(FUNC, 1); c.btn(PLAY, 1); c.run(3.4); s = int(c.more()[22]); c.btn(PLAY, 0); c.btn(FUNC, 0); c.run(.3); ok('also after 3 s: only the page changes the mode', s & 15 == 0 and s >> 13 & 1 == 1 and (c.P == p).all() and c.G[TURN] == 0, s)
+c.btn(FUNC, 1); c.btn(PLAY, 1); c.run(3.4); s = int(c.more()[22]); c.btn(PLAY, 0); c.btn(FUNC, 0); c.run(.3); ok('also after 3 s: it is locked, and only the page changes the mode', s & 15 == 0 and s >> 13 & 1 == 1 and (c.P == p).all() and c.G[TURN] == 0 and c.L.core_locked() == 1, s); c.L.core_lock(0); c.run(.1)
 c.btn(RUP, 1); c.run(.4); led = c.st()[16:20].copy(); c.tap(T3); c.btn(RUP, 0); c.run(.1); ok('with the rocker held, a track button is only off and on', c.P[2, MUTE] == 1, c.P[2])
 
 # ---------- all controls and the simple ones do the same while a button is held ----------
