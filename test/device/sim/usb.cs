@@ -38,7 +38,7 @@ namespace Antmicro.Renode.Peripherals.SP1
       } else if (o == 0x4C) rcv = true; else if (o == 0x50) status = true; else if (o == 0x54) stall0 = true;
     }
     // ---- the computer ----
-    IEnumerator<double> co; bool configured, open; int epIn, epOut, iface; byte[] got; string bad; readonly StringBuilder log = new StringBuilder(); readonly Queue<IEnumerable<double>> todo = new Queue<IEnumerable<double>>(); readonly List<byte> rx = new List<byte>(); readonly Queue<byte> tx = new Queue<byte>();
+    IEnumerator<double> co; bool configured, open; int epIn, epOut, iface, epMidi; byte[] got; string bad; readonly StringBuilder log = new StringBuilder(); readonly Queue<IEnumerable<double>> todo = new Queue<IEnumerable<double>>(); readonly List<byte> rx = new List<byte>(); readonly Queue<byte> tx = new Queue<byte>(), midi = new Queue<byte>();
     public double PacketUs { get; set; } = 125;   // the computer looks again after so long. A fast one sends 19 packets of 64 bytes in a millisecond: 52
     public bool Reading { get; set; } public string Descriptor { get; private set; } public string Names { get; private set; } public long Packets;
     public bool Configured => configured; public bool Open => open;
@@ -74,19 +74,21 @@ namespace Antmicro.Renode.Peripherals.SP1
       foreach (var w in Control(0x80, 6, 0x300, 0, 255)) yield return w; int lang = got == null ? 0x409 : got[2] | got[3] << 8; var names = new List<string>();
       foreach (int i in new[] { dev[14], dev[15], dev[16] }) { foreach (var w in Control(0x80, 6, 0x300 | i, lang, 255)) yield return w; names.Add(Str(got)); } Names = string.Join(" / ", names);
       foreach (var w in Control(0x80, 6, 0x600, 0, 10)) yield return w; if (bad != "stall") Say("device qualifier: " + (bad ?? "answered"));   // a full-speed device must stall this one
-      int cls = 0; for (int i = 0; i < cfg.Length; i += cfg[i]) { if (cfg[i] == 0) break; if (cfg[i + 1] == 4) { cls = cfg[i + 5]; if (cls == 2) iface = cfg[i + 2]; } if (cfg[i + 1] == 5 && cls == 10) { if ((cfg[i + 2] & 0x80) != 0) epIn = cfg[i + 2] & 15; else epOut = cfg[i + 2]; } }
+      int cls = 0; epMidi = 0; for (int i = 0; i < cfg.Length; i += cfg[i]) { if (cfg[i] == 0) break; if (cfg[i + 1] == 4) { cls = cfg[i + 5]; if (cls == 2) iface = cfg[i + 2]; if (cls == 1 && cfg[i + 6] == 3) cls = 0x103; } if (cfg[i + 1] == 5 && cls == 0x103 && (cfg[i + 2] & 0x80) == 0) epMidi = cfg[i + 2]; if (cfg[i + 1] == 5 && cls == 10) { if ((cfg[i + 2] & 0x80) != 0) epIn = cfg[i + 2] & 15; else epOut = cfg[i + 2]; } }
       foreach (var w in Control(0, 9, cfg[5], 0, 0)) yield return w; if (bad != null) { Say("set configuration: " + bad); yield break; }
       configured = true; Say($"ready, data endpoints {epIn} in, {epOut} out");
       while (true) {
         if (todo.Count > 0) { foreach (var w in todo.Dequeue()) yield return w; continue; }
         if (open && Reading && (R(0x510) >> epIn & 1) != 0 && inFull[epIn] && !haltIn[epIn]) { rx.AddRange(inBuf[epIn]); inFull[epIn] = false; Packets++; eps |= 1u << epIn; Event(24); }
         if (tx.Count > 0 && (R(0x514) >> epOut & 1) != 0 && outReady[epOut] && !haltOut[epOut]) { var d = new List<byte>(); while (d.Count < 64 && tx.Count > 0) d.Add(tx.Dequeue()); outBuf[epOut] = d.ToArray(); outReady[epOut] = false; r[0x4A0 + 4 * epOut] = (uint)d.Count; eps |= 1u << 16 + epOut; Event(24); }
+        if (epMidi > 0 && midi.Count > 0 && (R(0x514) >> epMidi & 1) != 0 && outReady[epMidi] && !haltOut[epMidi]) { var d = new List<byte>(); while (d.Count < 64 && midi.Count > 0) d.Add(midi.Dequeue()); outBuf[epMidi] = d.ToArray(); outReady[epMidi] = false; r[0x4A0 + 4 * epMidi] = (uint)d.Count; eps |= 1u << 16 + epMidi; Event(24); }
         yield return PacketUs;
       }
     }
     public void OpenPort() { todo.Enqueue(Port(3)); } public void ClosePort() { todo.Enqueue(Port(0)); }
     IEnumerable<double> Port(int lines) { if (lines != 0) { foreach (var w in Control(0x21, 0x20, 0, iface, 7, new byte[] { 0, 0xC2, 1, 0, 0, 0, 8 })) yield return w; if (bad != null) Say("line coding: " + bad); open = true; } foreach (var w in Control(0x21, 0x22, lines, iface, 0)) yield return w; if (bad != null) Say("line state: " + bad); if (lines == 0) open = false; }
     public void Send(string hex) { for (int i = 0; i + 1 < hex.Length; i += 2) tx.Enqueue(Convert.ToByte(hex.Substring(i, 2), 16)); }
+    public void SendMidi(string hex) { for (int i = 0; i + 1 < hex.Length; i += 2) midi.Enqueue(Convert.ToByte(hex.Substring(i, 2), 16)); } public int MidiLeft => midi.Count; public int MidiPlace => epMidi;   // four bytes for each message
     public void SendFile(string path) { foreach (var b in System.IO.File.ReadAllBytes(path)) tx.Enqueue(b); } public int Left => tx.Count;
     public string Take() { var s = BitConverter.ToString(rx.ToArray()).Replace("-", ""); rx.Clear(); return s; }
     public string History() { return log.ToString(); }

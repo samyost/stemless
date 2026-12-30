@@ -78,6 +78,7 @@ function wrapCore(x, rate) {
       else if (e[0] === 'late') x.core_late(e[1]);
       else if (e[0] === 'menu') x.core_menu();
       else if (e[0] === 'lock') x.core_lock(e[1]);
+      else if (e[0] === 'midi') x.core_midi(e[1], e[2], e[3]);   /* a key of a MIDI keyboard */
       else if (e[0] === 'band') { const on = more()[22] & 15 ? 1 : 0; x.core_easy_keep(); K.set(e[1]); K[0] = K[0] & ~1 | on; x.core_easy_back(K.byteOffset); }   /* what the person has tapped in the band, from the last visit. The mode stays */
       else if (e[0] === 'kind') x.core_kind(e[1]);          /* the mode: 0 = simple, 1 = full, 2 = band */
       else if (e[0] === 'option') x.core_option(e[1], e[2]);   /* 1 = the loudest volume, 2 = when it turns off */

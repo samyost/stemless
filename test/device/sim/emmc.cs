@@ -12,7 +12,7 @@ namespace Antmicro.Renode.Peripherals.SP1
     enum St { Idle, Ready, Ident, Stby, Tran, Data, Rcv, Prg } St st;
     bool power, clk, cmdLine = true, datLine = true; double onAt;
     // tests
-    public bool Dead { get; set; } public double ReadyMs { get; set; } = 25; public double BusyUs { get; set; } = 120; public int WrongReads { get; set; } public int NoWrites { get; set; } public int DeafOrders { get; set; }
+    public bool Dead { get; set; } public double ReadyMs { get; set; } = 25; public double BusyUs { get; set; } = 120; public double ReadUs { get; set; } public int WrongReads { get; set; } public int NoWrites { get; set; } public int DeafOrders { get; set; }
     public int Orders, Reads, Writes, Starts; readonly Dictionary<int, int> which = new Dictionary<int, int>();
     public string Status() => $"{(power ? "on" : "off")} {st}, starts {Starts}, orders {Orders}, reads {Reads}, writes {Writes}, kinds {string.Join(" ", which.OrderBy(k => k.Key).Select(k => k.Key + ":" + k.Value))}";
     public void ClearCounts() { Orders = Reads = Writes = Starts = 0; which.Clear(); }
@@ -70,10 +70,10 @@ namespace Antmicro.Renode.Peripherals.SP1
     uint rca, at; bool multi, busyAfter; double busyTill;
 
     // ---- data to the SP-1: a start bit, 4096 bits, the check number, an end bit ----
-    byte[] outData; int outAt; int outWait;
-    void Give(byte[] d) { var x = new byte[514]; d.CopyTo(x, 0); int c = Crc16(d); if (WrongReads > 0) { WrongReads--; c ^= 1; } x[512] = (byte)(c >> 8); x[513] = (byte)c; outData = x; outAt = -1; outWait = 6 + 48 - 6; st = St.Data; drivesDat = true; datLine = true; }   /* it starts right after the answer */
+    byte[] outData; int outAt; int outWait; double dataAt;
+    void Give(byte[] d) { var x = new byte[514]; d.CopyTo(x, 0); int c = Crc16(d); if (WrongReads > 0) { WrongReads--; c ^= 1; } x[512] = (byte)(c >> 8); x[513] = (byte)c; outData = x; outAt = -1; outWait = 6 + 48 - 6; dataAt = Now + ReadUs * 1e-6; st = St.Data; drivesDat = true; datLine = true; }   /* it starts right after the answer */
     void NextOut() {
-      if (outData != null) { if (outWait > 0) { outWait--; return; } if (outAt == -1) { datLine = false; outAt = 0; return; } if (outAt < 514 * 8) { datLine = (outData[outAt / 8] >> (7 - outAt % 8) & 1) != 0; outAt++; return; } datLine = true; outData = null; drivesDat = false; st = St.Tran; return; }
+      if (outData != null) { if (outWait > 0) { outWait--; return; } if (outAt == -1 && Now < dataAt) return; if (outAt == -1) { datLine = false; outAt = 0; return; } if (outAt < 514 * 8) { datLine = (outData[outAt / 8] >> (7 - outAt % 8) & 1) != 0; outAt++; return; } datLine = true; outData = null; drivesDat = false; st = St.Tran; return; }
       if (token != null) { if (tokenWait > 0) { tokenWait--; return; } if (tokenAt < 5) { drivesDat = true; datLine = token[tokenAt++] != 0; return; } token = null; busyTill = Now + BusyUs * 1e-6; datLine = false; return; }
       if (Now < busyTill) { drivesDat = true; datLine = busyAfter && reply != null ? datLine : false; return; }
       if (!wants || got < 0) { datLine = true; if (outData == null) drivesDat = false; if (st == St.Prg) { st = multi ? St.Rcv : St.Tran; wants = multi; got = -1; } busyAfter = false; }

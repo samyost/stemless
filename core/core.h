@@ -36,6 +36,7 @@ void     core_kind(int k);                   /* the mode: 0 = simple, 1 = full, 
 void     core_option(int which, int v);      /* 1 = the loudest volume, 2 = when it turns off, see core.c */
 void     core_volume(int v);                 /* 0 to 16, but not above the loudest volume */
 int      core_off_after(void);               /* with music and without a touch: 0 = 1 hour, 1 = 30 minutes, 2 = never */
+void     core_midi(int status, int a, int b);   /* one MIDI message, 255 = no key is down any more */
 int      core_locked(void);                  /* 1 = the buttons and the faders do nothing: Function and Play together for a second */
 void     core_wish(int n, int kind, int loud, int off);   /* the choice from the firmware file, after core_boot */
 void     core_still(int mask);               /* one bit for each channel that is silent from the next bar on; 0 = all play again */

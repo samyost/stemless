@@ -268,7 +268,13 @@ static void note_on(int c, int i, int semi, float vel, uint32_t gate) {
   if (!v->stage || v->amp * v->vel < .0008f) { v->ph = 0; v->amp = 0; v->idx = .7f; } else v->amp = v->amp * v->vel / vel;
   v->vel = vel; v->stage = 1; v->gate = gate; v->fenv = 1.f;
 }
-static void release(int c) { for (int i = 0; i < NV; i++) if (C[c].v[i].stage) C[c].v[i].stage = 3; }
+/* Notes from outside, from a MIDI keyboard or a program on a computer: see core_midi(). A sound that gets them plays only them, and its own part waits. The drums are different: a person plays along with their beat.
+   outs: one bit for each sound that gets such notes now. keyDn: one bit for each voice whose key is down. keyUp: its key is up, but the pedal holds the note */
+static uint8_t  outs, keyDn[CH], keyUp[CH], keyNote[CH][NV], keyFrom[CH][NV], keyNo[CH][NV], keyCount, keyMid[CH];   /* the note of each voice, its MIDI channel, and which one is older; the last note, for the filter */
+static uint16_t pedal;                       /* one bit for each MIDI channel */
+static uint32_t keyT[CH];                    /* when a key moved */
+#define OUT(c) (outs >> (c) & 1 && SOUND(c) != DRUMS)
+static void release(int c) { if (OUT(c)) return; for (int i = 0; i < NV; i++) if (C[c].v[i].stage) C[c].v[i].stage = 3; }
 static const float NGAIN[5] = { 0, 1.f, .78f, .64f, .56f };
 static int above(int c);
 static float padFlash[NV];                   /* the lights of the four drums */
@@ -309,7 +315,7 @@ static int gated(int c) { for (int i = 0; i < NV; i++) if (C[c].v[i].stage == 1 
 static float loud(int c) { float m = 0; for (int i = 0; i < NV; i++) { float a = C[c].v[i].amp * C[c].v[i].vel; if (a > m) m = a; } return m; }
 static void edited(int c, int retrig) {      /* a change must be heard now, and in time */
   Chan *k = &C[c];
-  if (SOUND(c) == DRUMS) return;        /* the next hit has the change */
+  if (SOUND(c) == DRUMS || OUT(c)) return;   /* the next hit has the change */
   if (P[c][P_MODE] == M_CHORD && gated(c) && !retrig) {
     int ch = P[c][P_CHORD], n = CHN[ch]; uint32_t g = 0; float vel = .5f;
     for (int i = 0; i < NV; i++) if (k->v[i].stage && k->v[i].stage < 3) { g = k->v[i].gate; vel = k->v[i].vel; }
@@ -361,15 +367,19 @@ static int easy_part(int s, int part);
 /* The page records one sound with the microphone: from the next bar on, this sound is silent, and the others go on. One bit for each channel */
 static uint8_t still, stillAsk;
 static void still_now(void) { still = stillAsk; for (int c = 0; c < CH; c++) if (still >> c & 1) release(c); }
+static void keys_show(int c, int new_);
+static void outs_end(void);
 static void fire(int s) {
   if (playing && s == 0 && nextSong >= 0) go_song(nextSong);
+  if (outs && playing && s == 0) outs_end();
   if (playing && G[G_TURN] && s == 0) { if (turn < 0) next_turn(1); else next_turn(0); }
   for (int c = 0; c < CH; c++) {
     Chan *k = &C[c];
     const int dr = SOUND(c) == DRUMS; const int nh = dr ? -1 : note_here(c, 0); int hit = dr ? beat(c, s, 0) | roll(c, 0) : nh < 0 ? rhythm(c) >> s & 1 : nh == 1, solo = !playing;
     if (nh) goesOn[c] = nh == 1 && P[c][P_MODE] == M_CHORD;
+    if (OUT(c)) { k->pend = 0; keys_show(c, 0); continue; }
     if (nh == 2 && !k->pend) release(c);
-    const int mine = dr ? tapped(c, 0) : 0; hit &= ~mine;
+    const int mine = dr ? tapped(c, 0) : 0; hit &= ~mine; if (dr && outs >> c & 1 && rnow >> c & 1) hit = 0;   /* the recording plays the beat, and only the person plays the synth */
     if (playing && hitAt[c] == stepAbs) { k->pend = 0; continue; }   /* the user has just tapped this step */
     if (solo ? !k->man : ((OFF(c) || still >> c & 1 || (G[G_TURN] && c != turn)) && !(k->pend && heldT == c))) { if (!k->man) k->pend = 0; if (!solo) hist[c][s][0] = hist[c][s][1] = hist[c][s][2] = hist[c][s][3] = -1; continue; }
     if (easy && easy_plays(c)) { easy_fire(c, s); hitAt[c] = stepAbs; }
@@ -382,7 +392,7 @@ static uint32_t part_ph(int part) { return part == 1 ? 0x55555555u : part == 2 ?
 static void fire_part(int part) {            /* the hits of a tapped beat that are between two steps */
   for (int c = 0; c < CH; c++) {
     if (SOUND(c) != DRUMS || (!playing ? !C[c].man : OFF(c) || still >> c & 1 || (G[G_TURN] && c != turn))) continue;
-    int hit = easy ? easy_part(step, part) : (beat(c, step, part) | roll(c, part)) & ~tapped(c, part); if (hit) { hs = step; drum_hit(c, hit, part == 2 ? .62f : .76f, part); hs = -1; }
+    int hit = easy ? easy_part(step, part) : (beat(c, step, part) | roll(c, part)) & ~tapped(c, part); if (outs >> c & 1 && rnow >> c & 1) hit = 0; if (hit) { hs = step; drum_hit(c, hit, part == 2 ? .62f : .76f, part); hs = -1; }
   }
 }
 
@@ -1805,7 +1815,7 @@ static void other_sounds(void) {             /* the same notes, but each channel
     int32_t *p = P[c]; const int was = SOUND(c); int s, n = 50;
     if (was == DRUMS) { do s = rndn(NK); while (s == p[P_CHORD] / 3); p[P_SOUND] = DRUMS; p[P_CHORD] = 3 * s + 1; }
     else { const uint8_t *f = FIT[p[P_OCT] < 3 ? 0 : p[P_MODE] == M_CHORD && p[P_CHORD] > 1 ? 1 : 2]; do s = f[rndn(6)]; while ((s == was || had >> s & 1) && --n); p[P_SOUND] = s; had |= 1 << s; }
-    edited(c, 1); if (!playing) trig(c, .8f, blocks(.5f));
+    edited(c, 1); if (!playing && !OUT(c)) trig(c, .8f, blocks(.5f));
   }
   sweep(1); event(E_PLAIN, 1);
 }
@@ -1833,6 +1843,45 @@ EXPORT int core_off_after(void) { return offAfter; }
 EXPORT void core_wish(int n, int kind, int loud, int off) {   /* after core_boot(): the choice from the firmware file. n: 1 to 511, another number for each file; 0 = nobody has chosen anything */
   n &= 511; if (!n || n == wish) return;
   wish = (uint16_t)n; core_kind(kind); core_option(1, loud); core_option(2, off);
+}
+/* ---------- notes from outside ----------
+   MIDI channels 1 to 4 are the four track buttons. Channel 10 is the button with the drums. All others are the button that a person has pushed last. So a program on a computer can play all four, and a keyboard plays the one that the person chooses */
+static void keys_show(int c, int new_) {     /* for the display: the notes of this step. The first key is the left one */
+  int8_t *h = hist[c][step]; const int low = base_note(c) - above(c); int j = 0; h[0] = h[1] = h[2] = h[3] = -1;
+  for (int i = 0; i < NV; i++) if ((keyDn[c] | keyUp[c]) >> i & 1) { int n = keyNote[c][i] - low; while (n < 0) n += 12; while (n > 23) n -= 12; h[j++] = (int8_t)(new_ ? n : -2 - n); }
+}
+static void key_on(int c, int n, int vel, int from) {
+  static const uint8_t DRUM_KEY[12] = { D_KICK, D_SNARE, D_SNARE, D_CLAP, D_SNARE, D_CLAP, D_HAT, D_HAT, D_HAT, D_HAT, D_HAT, D_KICK };   /* C, C#, D and so on in each octave: as in the drum list of MIDI, and F, G and A have a drum too */
+  Chan *k = &C[c]; const float v = .25f + .75f * (float)vel * (1.f / 127.f);
+  if (!(outs >> c & 1)) { release(c); k->pend = 0; keyDn[c] = keyUp[c] = 0; outs |= (uint8_t)(1 << c); }
+  keyT[c] = now;
+  if (SOUND(c) == DRUMS) { hs = step; drum_hit(c, 1 << DRUM_KEY[n % 12], v, 0); hs = -1; return; }
+  int i = -1; const int busy = keyDn[c] | keyUp[c]; for (int q = 0; q < NV; q++) if (busy >> q & 1 && keyNote[c][q] == n) i = q;   /* the same key again */
+  if (i < 0) { float low = 9.f; for (int q = 0; q < NV; q++) if (!(busy >> q & 1)) { const float a = k->v[q].stage ? k->v[q].amp * k->v[q].vel : 0.f; if (a < low) { low = a; i = q; } } }   /* the voice that is the most silent */
+  if (i < 0) for (int q = 0, old = -1; q < NV; q++) { const int a = (uint8_t)(keyCount - keyNo[c][q]) + (keyUp[c] >> q & 1) * 256; if (a > old) { old = a; i = q; } }   /* more than four keys: the oldest one ends */
+  note_on(c, i, n - base_note(c), v * .8f, 0); keyDn[c] |= (uint8_t)(1 << i); keyUp[c] &= (uint8_t)~(1 << i); keyNote[c][i] = keyMid[c] = (uint8_t)n; keyFrom[c][i] = (uint8_t)from; keyNo[c][i] = ++keyCount;
+  k->feT = k->flash = k->sideFlash = 1.f; k->chordHit = 0; k->sideLv = (uint8_t)(n % 12 / 3); keys_show(c, 1);
+}
+static void keys_off(int from, int n) {      /* these keys come up. n = -1: all keys of this MIDI channel, -2: also those that the pedal holds; from = -1: all channels */
+  for (int c = 0; c < CH; c++) for (int i = 0; i < NV; i++) {
+    const uint8_t b = (uint8_t)(1 << i); if (!((keyDn[c] | keyUp[c]) & b) || (from >= 0 && keyFrom[c][i] != from) || (n >= 0 && (keyNote[c][i] != n || !(keyDn[c] & b)))) continue;
+    keyT[c] = now; keyDn[c] &= (uint8_t)~b; if (n != -2 && pedal >> keyFrom[c][i] & 1) { keyUp[c] |= b; continue; }
+    keyUp[c] &= (uint8_t)~b; if (outs >> c & 1 && C[c].v[i].stage && SOUND(c) != DRUMS) C[c].v[i].stage = 3;
+  }
+}
+static void outs_end(void) {                 /* at the start of a bar: nobody has played this sound for a full bar, so its own part comes back */
+  for (int c = 0; c < CH; c++) if (outs >> c & 1 && !(keyDn[c] | keyUp[c]) && steps((float)(now - keyT[c]) / blkRate) > 15.f) { outs &= (uint8_t)~(1 << c); if (SOUND(c) != DRUMS && !OFF(c)) C[c].pend = 1; }
+}
+static void outs_rest(void) {                /* the song is still: a second after the last key, this sound is free again */
+  for (int c = 0; c < CH; c++) if (outs >> c & 1 && !(keyDn[c] | keyUp[c]) && now - keyT[c] > blocks(1.2f)) { if (SOUND(c) != DRUMS) keys_show(c, 0); outs &= (uint8_t)~(1 << c); }
+}
+EXPORT void core_midi(int status, int a, int b) {   /* one MIDI message. 255 = no key is down any more, for example because the cable is gone */
+  const int from = status & 15, k = status >> 4; a &= 127; b &= 127;
+  if (k == 9 && b) { int c = from < CH ? from : easy ? easyLast : sel; if (from == 9) for (int i = CH - 1; i >= 0; i--) if (SOUND(i) == DRUMS) c = i; key_on(c, a, b, from); }
+  else if (k == 8 || k == 9) keys_off(from, a);
+  else if (k == 11 && a == 64) { if (b > 63) pedal |= (uint16_t)(1 << from); else { pedal &= (uint16_t)~(1 << from); for (int c = 0; c < CH; c++) for (int i = 0; i < NV; i++) if (keyUp[c] >> i & 1 && keyFrom[c][i] == from) { keyUp[c] &= (uint8_t)~(1 << i); keyT[c] = now; if (OUT(c) && C[c].v[i].stage) C[c].v[i].stage = 3; } } }
+  else if (k == 11 && (a == 120 || a == 123)) keys_off(from, -2);
+  else if (status == 255) { pedal = 0; keys_off(-1, -2); }
 }
 /* The lock, for a pocket: Function and Play together for a second. From then on, the buttons and the faders do nothing until the same push comes again. The music goes on. After the SP-1 was off, it is never locked */
 static int locked, turnAsk; static uint32_t shutT;    /* shutT: until then, the side lights say that it is locked */
@@ -2248,9 +2297,9 @@ static int track_to(Track *t, int c, uint32_t at) {   /* go to a sample. This ca
   if ((t->piece != piece || t->at > at || rhas[piece % (RROOM / rl.n)] != piece) && !track_open(t, c, piece)) { t->piece = -1; return 0; }
   const int n = min2(min2((int)(at - t->at), 208), rwork); rwork -= n; return track_run(t, c, n, x) == n && t->at == at;
 }
-static int silent(int c) { return OFF(c) || still >> c & 1 || (G[G_TURN] && c != turn); }
+static int silent(int c) { return OFF(c) || OUT(c) || still >> c & 1 || (G[G_TURN] && c != turn); }
 static void real_sound(int c, float g) {     /* one block of the recording of this sound goes to the mix */
-  Track *t = &rt[c]; const int want = rnow >> c & 1 && !silent(c), go = want && rgo && t->q == rq; int up = go ? 1 : -1;
+  Track *t = &rt[c]; const int want = rnow >> c & 1 && !silent(c), go = want && rgo && t->q == rq && t->piece >= 0; int up = go ? 1 : -1;   /* piece -1: the next one was not there in time. It starts again as after a jump */
   if (!go && !t->up) {                       /* it is silent: it can go to the right place, and wait there */
     C[c].env = 0; if (!want || !track_to(t, c, (uint32_t)(rq >> 32))) return;
     t->q = rq; t->z1 = t->z2 = 0; if (!rgo) return; up = 1;
@@ -2319,17 +2368,17 @@ static void channel(int c) {
   for (int i = 0; i < NV; i++) any |= k->v[i].stage;
   float vol = (float)P[c][P_VOL] * .001f; vol *= vol;
   float gd = vol - k->g; k->g += gd * (absf(gd) > .12f ? .012f : .05f);
-  k->on = any != 0; const int real = rnow >> c & 1; if (real || rt[c].up) { real_sound(c, k->g * .70f * rl.gain[c]); k->idle = 0; }
+  const int out = outs >> c & 1, off = OFF(c) && !out; k->on = any != 0; const int real = rnow >> c & 1; if (real || rt[c].up) { real_sound(c, k->g * .70f * rl.gain[c]); k->idle = 0; }
   if (!any) { if (k->idle > 40) return; k->idle++; } else k->idle = 0;
-  const float nf0 = k->nf, nf1 = clampf(nf0 + ((c == VOICE_CH && rfill ? rlead : real) ? -.125f : .125f), 0.f, 1.f); k->nf = nf1; const int quiet = nf0 + nf1 <= 0.f, calm = quiet && k->calm > 40; k->calm = (uint8_t)(!quiet ? 0 : calm ? k->calm : k->calm + 1);   /* while the recording plays, the notes go on without sound, for the display, and so that they are there when a person wants them back */
-  int32_t key = P[c][P_TONE] | P[c][P_SOUND] << 10 | OFF(c) << 15 | 1 << 18 | mineNo << 19 | (dr ? P[c][P_CHORD] / 3 << 16 : 0);
+  const float nf0 = k->nf, nf1 = clampf(nf0 + (!out && (c == VOICE_CH && rfill ? rlead : real) ? -.125f : .125f), 0.f, 1.f); k->nf = nf1; const int quiet = nf0 + nf1 <= 0.f, calm = quiet && k->calm > 40; k->calm = (uint8_t)(!quiet ? 0 : calm ? k->calm : k->calm + 1);   /* while the recording plays, the notes go on without sound, for the display, and so that they are there when a person wants them back */
+  int32_t key = P[c][P_TONE] | P[c][P_SOUND] << 10 | off << 15 | 1 << 18 | mineNo << 19 | (dr ? P[c][P_CHORD] / 3 << 16 : 0);
   if (key != k->key) {
     float tone = (float)P[c][P_TONE] * .001f - .5f, len = exp2x(tone * 2.6f);
     k->key = key; k->tn4 = tone * 4.f; k->xs = s->idx * exp2x(tone * 2.4f) * 131072.f;
-    k->dk = coef(s->dec * len * .333f); k->rk = coef(OFF(c) ? .03f : s->rel * .333f * (len > 1.f ? len : .6f + .4f * len));
+    k->dk = coef(s->dec * len * .333f); k->rk = coef(off ? .03f : s->rel * .333f * (len > 1.f ? len : .6f + .4f * len));
     if (dr) {
       const Kit *q = kit_of(c); const float z = .333f * exp2x(tone * 1.8f), t[8] = { q->kLen * z, q->kFallT, q->kKnockT, q->sBodyT * z, q->sNoiseT * z, q->hLen * z, q->cLen * z, .012f };
-      for (int i = 0; i < 8; i++) k->len[i] = coef(OFF(c) && t[i] > .01f ? .01f : t[i]);
+      for (int i = 0; i < 8; i++) k->len[i] = coef(off && t[i] > .01f ? .01f : t[i]);
     }
     k->xk = s->fm ? coef(s->idxDec * len) : 0.f; k->ck = coef(s->cutDec * len); k->ak = coef(s->cutAtk + .0007f);
   }
@@ -2356,7 +2405,7 @@ static void channel(int c) {
   if (!quiet && nf0 + nf1 < 2.f) { float f = nf0; const float df = (nf1 - nf0) * (1.f / BLK); for (int i = 0; i < BLK; i++) { vb[i] = (int32_t)((float)vb[i] * f); f += df; } }
   if (easy && (dirtG[c] > 0.f || crush[c])) dirt(dirtG[c], crush[c]);
   if (k->feT > 0) { k->fe += (1.02f - k->fe) * k->ak; if (k->fe >= 1.f) { k->fe = 1.f; k->feT = 0; } } else k->fe -= k->fe * k->ck;
-  float o = clampf(s->cut + (dr ? 0.f : (float)(base_note(c) - 60) * (.35f / 12.f)) + k->tn4 + s->cutEnv * k->fe, -3.5f, 3.75f);
+  float o = clampf(s->cut + (dr ? 0.f : (float)((out ? keyMid[c] : base_note(c)) - 60) * (.35f / 12.f)) + k->tn4 + s->cutEnv * k->fe, -3.5f, 3.75f);
   k->cutS += (o - k->cutS) * .5f;
   if (calm) { k->ic1 = k->ic2 = 0; return; }   /* after 40 blocks, the filter has no sound any more */
   float w = 3.14159265f * 1000.f / sr * exp2x(k->cutS), w2 = w * w, g = w * (1.f + w2 * (.33333f + w2 * .13333f));
@@ -2488,7 +2537,7 @@ static void lights(void) {
   const int vers = !wind && !easy && !plain && !func && !menu && !rec && heldT < 0 && ((B[RUP].down && now - B[RUP].t > blocks(.25f)) || (B[RDN].down && now - B[RDN].t > blocks(.25f)));   /* the rocker is held: the buttons with more than one version are bright */
   for (int c = 0; c < CH; c++) {
     Chan *k = &C[c]; k->flash -= k->flash * .010f; k->sideFlash -= k->sideFlash * .008f;
-    float v = OFF(c) ? 0.f : 34.f + 221.f * (rnow >> c & 1 ? k->env : k->flash);
+    float v = OFF(c) && !(outs >> c & 1) ? 0.f : 34.f + 221.f * (rnow >> c & 1 && !OUT(c) ? k->env : k->flash);
     if (playing && G[G_TURN] && c != turn && v > 0) v = 14.f;
     padFlash[c] -= padFlash[c] * .012f;
     if (easy) v = (int32_t)(styleTill - now) > 0 ? (c == style ? 255.f : 0.f) : easy == E_YOU ? (int32_t)(meTill - now) > 0 ? (c == me ? 255.f : 0.f) : 20.f + 235.f * padFlash[c] : P[c][P_MUTE] ? 0.f : 24.f + 60.f * fpos[c] + 171.f * k->flash;
@@ -2525,6 +2574,7 @@ EXPORT void core_render(int32_t *out, int n) {   /* interleaved left and right, 
 #ifndef SP1
     core_work();
 #endif
+    if (outs && !playing) outs_rest();
     answers(); if (goPl > -2) song_here(); real_tick(); clock_tick(); tone_tick();
     for (int i = 0; i < BLK; i++) bm[i] = bd[i] = 0;
     for (int i = 0; i < HB; i++) ec[i] = ee[i] = 0;
@@ -2552,7 +2602,7 @@ EXPORT int32_t *core_more(void) {            /* songs (and the parts of a long s
   static int32_t m[30]; int32_t v[24] = { menu, (latch ? 3 + latch : rec) | (rollD && rec > 1 ? (rollR + 1) << 4 : 0), (used >> bank * NSONG & 15) | (tapeNow < 0 ? 0 : (int32_t)tapes[tapeNow].d[1] << 8 | tapeAt << 16 | (tapeGo + 1) << 24), song, nextSong, saves, events, own[0], own[1], own[2], own[3], C[0].seed, C[1].seed, C[2].seed, C[3].seed, recNew };
   for (int c = 0; c < CH; c++) for (int l = 0; l < NL; l++) v[16 + c] |= (int32_t)((uint32_t)mv.len[c][l] << 8 * l);
   v[20] = rec == 2 && drumGo ? (drumC + 1) | (int)(heard_t() - drumU) << 3 : take < 0 ? 0 : (take + 1) | (int)(heard_t() - takeU) << 3; v[21] = moved;
-  v[22] = easy | (easy == E_YOU ? me : easyLast) << 4 | style << 8 | (easy && B[FUNC].down && (B[FUNC].used || now - B[FUNC].t >= blocks(.35f))) << 12 | plain << 13 | loudest << 14 | offAfter << 16; for (int c = 0; c < CH; c++) v[23] |= (int32_t)(part[c] << 4 * c | (awake[c] && fpos[c] < .04f) << (16 + c) | (uint32_t)pre[c] << (20 + 3 * c));   /* the band mode: which buttons, the player on the display, the style, Function is held; the simple controls; the loudest volume, and when it turns off; the part of each player, who plays with his fader down, and the last ready part */
+  v[22] = easy | (easy == E_YOU ? me : easyLast) << 4 | style << 8 | (easy && B[FUNC].down && (B[FUNC].used || now - B[FUNC].t >= blocks(.35f))) << 12 | plain << 13 | loudest << 14 | offAfter << 16 | outs << 18; for (int c = 0; c < CH; c++) v[23] |= (int32_t)(part[c] << 4 * c | (awake[c] && fpos[c] < .04f) << (16 + c) | (uint32_t)pre[c] << (20 + 3 * c));   /* the band mode: which buttons, the player on the display, the style, Function is held; the simple controls; the loudest volume, and when it turns off; the sounds that get notes from outside; the part of each player, who plays with his fader down, and the last ready part */
   for (int i = 0; i < 24; i++) m[i] = v[i];
   m[24] = bank | (int)((stepAbs - loopBase) >> 4 & 7) << 4 | (wind != 0) << 7 | used << 8; m[25] = mine | (dataNow >= 0 ? 16 : 0) | locked << 5 | (tapeNow >= 0 ? tapes[tapeNow].end << 8 : 0); m[26] = song;   /* the bank, the bar in the loops (0 to 7), 1 = the song goes fast forward or back, and all filled places; the own sounds, 32 = locked, and the last step of the song; the place of the song */
   m[27] = dataNow < 0 ? 0 : (int32_t)(dataNo | (uint32_t)tapes[dataNow].row << 16);   /* another number after each change of the data of this song; another number for each row of parts */

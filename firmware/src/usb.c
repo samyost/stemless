@@ -14,6 +14,7 @@
 #include <nrf.h>
 
 #include "link.h"
+#include "midi.h"
 #include "usb.h"
 
 /* pid.codes keeps 1209:0001 to 1209:0010 for tests at home. A product that is
@@ -21,7 +22,7 @@
  */
 #define VID		0x1209
 #define PID		0x0004
-#define BCD_DEVICE	0x0051
+#define BCD_DEVICE	0x0052
 /* bMaxPower in 2 mA units: 100 mA, which each port allows */
 #define MAX_POWER_2MA	50
 
@@ -49,6 +50,7 @@ static void msg_cb(struct usbd_context *const ctx, const struct usbd_msg *msg)
 		atomic_set(&power_seen, 0);
 		atomic_set(&configured, 0);
 		link_closed();
+		midi_closed();
 		if (usbd_can_detect_vbus(ctx)) {
 			(void)usbd_disable(ctx);
 		}
@@ -57,10 +59,12 @@ static void msg_cb(struct usbd_context *const ctx, const struct usbd_msg *msg)
 		before = 0;
 		atomic_set(&configured, 0);
 		link_closed();
+		midi_closed();
 		break;
 	case USBD_MSG_SUSPEND:
 		before = atomic_set(&configured, 0);
 		link_closed();
+		midi_closed();
 		break;
 	case USBD_MSG_RESUME:
 		atomic_set(&configured, before);
@@ -91,6 +95,7 @@ int usb_init(void)
 	if (err) {
 		return -EIO;
 	}
+	midi_name(usbd_str_desc_get_idx(&sl_product));
 	err = usbd_add_configuration(&sl_usbd, USBD_SPEED_FS, &sl_config);
 	if (err) {
 		return err;
@@ -116,6 +121,26 @@ int usb_init(void)
 		return usbd_enable(&sl_usbd);
 	}
 	return 0;
+}
+
+/* The power and the clock of the chip share one interrupt and one register that
+ * turns their interrupts on. The function of nrfx for the clock takes away each
+ * event that it finds there, and turns its interrupt off. So "the cable is in"
+ * and "the cable is out" could get lost for good, if one of them came just before
+ * it. It does not see them while their interrupts are off, and after that the
+ * interrupt comes again. The linker puts this function in its place.
+ */
+#define CABLE	(POWER_INTENSET_USBDETECTED_Msk | POWER_INTENSET_USBREMOVED_Msk | POWER_INTENSET_USBPWRRDY_Msk)
+
+void __real_nrfx_clock_irq_handler(void);
+
+void __wrap_nrfx_clock_irq_handler(void)
+{
+	const uint32_t cable = NRF_POWER->INTENSET & CABLE;
+
+	NRF_POWER->INTENCLR = cable;
+	__real_nrfx_clock_irq_handler();
+	NRF_POWER->INTENSET = cable;
 }
 
 /* Once each second. The chip tells us with two events that the cable is in. If

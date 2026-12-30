@@ -26,6 +26,7 @@ enum synth_msg {
 	M_OPTION,	/* id: which one, value: see core_option() in core.c */
 	M_VERSION,	/* id: the channel, value: see core_version() */
 	M_STILL,	/* value: one bit for each channel that is silent from the next bar on, while the page records */
+	M_MIDI,		/* id: the first byte of the message, value: the second one and 128 * the third one, see core_midi() */
 };
 
 struct synth_view {		/* for the lights and the control loop */

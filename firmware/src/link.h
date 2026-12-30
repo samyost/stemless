@@ -22,7 +22,8 @@
  *   'A' a song from the page has arrived: its place, or 255 = it plays now; 1 = good, 0 = it
  *       is not a song
  *   'E' the band mode, after each change: two numbers of 32 bits, 22 and 23 of core_more().
- *       Bit 13 of the first one: the simple controls. Bits 14 to 17: the two options
+ *       Bit 13 of the first one: the simple controls. Bits 14 to 17: the two options. Bits 18 to 21:
+ *       the sounds that get MIDI notes now
  *   'Z' the Bluetooth headphones, after each change: enum bt_view in bt.h; 1 = it knows a pair of
  *       headphones, + 2 = the Bluetooth chip works, but it does not have its original program;
  *       and their name (20 letters)
@@ -59,7 +60,7 @@
 #include <stdint.h>
 
 #define SL_NAME		"Stemless"
-#define SL_VERSION	"0.18.0"
+#define SL_VERSION	"0.19.0"
 
 struct link_info {		/* from the control loop */
 	uint16_t pos[4];	/* faders, 0..1023 */

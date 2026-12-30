@@ -15,6 +15,7 @@ You can also play it in your browser, without an SP-1.
 - Give the page a recording of a song, for example one that you made yourself. It finds the drums, the bass, the chords and the melody, and you can change them. It does not get every note right.
 - Mix the original sounds with the synth. The page takes your recording apart into the drums, the bass, the singer and the other instruments, and each button plays one of them. Push the button again, and the synth plays its notes.
 - Sing along. The page asks [LRCLIB](https://lrclib.net) for the lyrics, with the artist and the title of your song, and they scroll with the music.
+- Play the four sounds with a MIDI keyboard or with music software, over USB.
 - Send a song with a link. Your friend opens it, hears the synth version, and can save it on an SP-1.
 - Choose a mode. In the simple mode, each push does something at once. In the full mode, you can also record loops, tap your own drums and save songs with the buttons. In the band mode, a band plays, and all your notes fit.
 
@@ -54,6 +55,20 @@ Push Function to change all four buttons from the original sounds to the synth, 
 The original sounds go to the large memory chip of the SP-1, which has space for 20 songs. If another program has data in this place, for example music, the page asks you first.
 
 If you change the notes or the sound of a button, the synth plays it. If you change the tempo or the key, the synth plays all four parts, because a recording has only one tempo.
+
+## Play it with MIDI
+
+Connect the SP-1 to a computer, a phone or a tablet with a USB cable. Your music software then shows a MIDI device with the name "Stemless SP-1".
+
+| MIDI channel | What it plays |
+|---|---|
+| 1 to 4 | track buttons 1 to 4 |
+| 10 | the drums: note 36 is the kick, 38 the snare, 39 the clap and 42 the hat |
+| all others | the track button that you pushed last |
+
+While a button gets notes, its own part of the song waits. It comes back one or two bars after your last note. The beat does not wait, so you can play drums together with it.
+
+You cannot connect a MIDI keyboard to the SP-1 directly. Connect both to the same computer. Then open the page, find **midi** in the guide, and push **connect**. The page sends the notes of your keyboard to the SP-1. If no SP-1 is connected, you play the one on the page.
 
 ## Use Bluetooth headphones
 

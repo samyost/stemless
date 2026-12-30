@@ -19,6 +19,7 @@ target_sources(app PRIVATE
   src/bt.c
   src/link.c
   src/usb.c
+  src/midi.c
   src/buttons.c
   src/fader.c
   src/leds.c
@@ -29,6 +30,9 @@ target_sources(app PRIVATE
   src/fast.c
 )
 target_include_directories(app PRIVATE src ../core)
+
+# See __wrap_nrfx_clock_irq_handler() in src/usb.c
+zephyr_ld_options(-Wl,--wrap=nrfx_clock_irq_handler)
 
 # The synth core: the same file as in the browser. Without fused multiply-add:
 # VFMA takes 3 cycles on the Cortex-M4F, a VMUL and a VADD together 2. With

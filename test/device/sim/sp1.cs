@@ -57,6 +57,7 @@ namespace Antmicro.Renode.Peripherals.SP1
     public bool Function => (down >> 9 & 1) != 0; public bool Held(string name) => (down >> Array.IndexOf(N, name) & 1) != 0;
     public void Plug() { Usb = true; Board.power.Vbus(true); }
     public void Unplug() { Usb = false; Board.power.Vbus(false); Board.usb.Unplugged(); }
+    public void Bounce(uint addr) { bool done = false; ((TranslationCPU)machine.SystemBus.GetCPUs().First()).AddHook(addr & ~1u, (c, pc) => { if (done) return; done = true; if (Usb) Unplug(); else Plug(); }); }   // a loose contact: the cable goes out or in again when the chip comes to this place in the program
     static double X(double[] l, int m) { double x = 0; for (int i = 0; i < l.Length; i++) if ((m >> i & 1) != 0) x += l[i] / (3604 - l[i]); return x; }
     public int Adc(uint psel) {              // 1..8 = AIN0..7
       double x1 = X(L1, down & 31), x2 = X(L2, down >> 5 & 15), v = 0; bool on = Board.gpio.High(1, 10); double rail = 1 / (1 + .0178 * (x1 + x2));
@@ -116,7 +117,7 @@ namespace Antmicro.Renode.Peripherals.SP1
     public bool EventsAfterReset { get; set; } = true;
     public void PowerOn() { reas = 0; next = 0; gpreg = gpreg2 = 0; }
     public void WillReset(uint why) { next = why; if (why == 2) gpreg2 = 0; }   // a watchdog reset clears GPREGRET2, measured by SP-Mix
-    public void Vbus(bool on) { if (vbus == on) return; vbus = on; if (off) { if (on) Wake(1u << 20); return; } if (on) { Event(7); a.Start(2000, () => { ready = true; Event(9); }); } else { ready = false; Event(8); } }
+    public void Vbus(bool on) { if (vbus == on) return; vbus = on; if (off) { if (on) Wake(1u << 20); return; } if (on) { Event(7); a.Start(2000, () => { ready = true; Event(9); }); } else { a.Stop(); ready = false; Event(8); } }
     public void Wake(uint why) { if (!off) return; next = why; log += $"{Now:F3}s wakes ({(why == 1u << 16 ? "Function" : "USB")}); "; ((IPeripheral)this).Log(LogLevel.Info, "wakes up"); machine.RequestReset(); }
     public string History() => log;
     protected override void Task(long o) { if (o == 0) { b.Start(360, () => { hf = true; Event(0); }); } else if (o == 4) hf = false; else if (o == 8) { lf = true; Event(1); } else if (o == 0xC) lf = false; }

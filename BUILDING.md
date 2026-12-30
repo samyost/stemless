@@ -9,7 +9,7 @@ One C file is the synth. The browser runs it as WebAssembly, and the SP-1 runs t
 | `core/core.c` | The synth, the sequencer, the controls and the song memory. It uses no other libraries. |
 | `core/styles.py` | The music of the band mode, with its chords, beats and parts. It writes `core/styles.h` and the words on the page. |
 | `core/samples.py` | The four sample songs. It writes `web/samples.js` for the page and `core/samples.h` for the SP-1. |
-| `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/bt.c` is the Bluetooth part, `src/real.c` keeps the original sounds of songs on the memory chip, and `src/link.h` describes the USB protocol. |
+| `firmware/` | The program for the SP-1 around the core, with Zephyr 4.3.1. `src/bt.c` is the Bluetooth part, `src/midi.c` makes the SP-1 a USB MIDI device, `src/real.c` keeps the original sounds of songs on the memory chip, and `src/link.h` describes the USB protocol. |
 | `listen/` | The part of the page that listens to a recording: the note network of Basic Pitch in C, small networks for the drums, the bass, the chords, the singer and the melody, and the programs that trained them. |
 | `split/` | The part of the page that takes a song apart into the drums, the bass, the singer and the other instruments: the network SCNet in C, and its numbers. The page loads it only for this, because it has 14 MB. |
 | `web/` | The page. `ear.js` listens to the microphone for one sound. `sounds.js` has more sounds and drum kits. `lyrics.js` finds the lyrics and the time of each word. `link.js` packs a song into a link: the link has the whole song, so there is no server for it. `usb.js` is only for the website: it loads the firmware and shows the SP-1. |
