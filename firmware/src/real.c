@@ -25,6 +25,8 @@
 #define W_AGE		13			/* this number of the first block is ours: a higher one = a newer file */
 #define REST_MS		3000			/* nothing to do for so long: the chip needs no power */
 #define AGAIN_MS	2000			/* after a fault */
+#define LOOKS		3			/* so many times, if the chip gives no clear answer at the start */
+#define LOOK_MS		1500			/* between them */
 
 BUILD_ASSERT(REAL_PLACES >= 16 + 2);		/* a place for each song, the present one, and the next file */
 
@@ -75,43 +77,80 @@ static void put_word(int i, uint32_t v)
 
 /* ---------- the chip ---------- */
 
-/* What is in our part of the chip? Only once after the start of the SP-1 */
-static void look(void)
+/* What is in our part of the chip? After the start of the SP-1.
+ * False: the chip gave no clear answer. A block that cannot be read now says nothing about
+ * what is in it: a file must not lose its place, and our part must not look like the data
+ * of another program, only because of one bad moment. So the thread looks again later.
+ */
+static bool look(void)
 {
 	uint8_t *f = emmc_frame();
 	uint32_t end = PART;
 	bool empty = true;
 
-	if (!emmc_start() || emmc_blocks() < 2 * PART) {
+	if (!emmc_start()) {
+		return false;
+	}
+	if (emmc_blocks() < 2 * PART) {		/* too small for us: another look does not change that */
 		emmc_stop();
 		state = REAL_DEAD;
 		changed();
-		return;
+		return true;
 	}
 	base = emmc_blocks() - PART;
-	if (emmc_read(base, f) && word(0) == SIGN) {
+	if (!emmc_read(base, f)) {
+		return false;
+	}
+	if (word(0) == SIGN) {
 		for (int k = 0; k < REAL_PLACES; k++) {
-			if (emmc_read(place_at(k), f) && word(0) == MAGIC) {
+			if (!emmc_read(place_at(k), f)) {
+				memset(ids, 0, sizeof(ids));
+				return false;
+			}
+			if (word(0) == MAGIC) {
 				ids[k] = word(1);
 				ages[k] = word(W_AGE);
 			}
 		}
 		state = REAL_READY;
 		changed();
-		return;
+		return true;
 	}
-	if (emmc_read(emmc_blocks() - OLD_PART, f) && word(0) == SIGN) {
+	if (!emmc_read(emmc_blocks() - OLD_PART, f)) {
+		return false;
+	}
+	if (word(0) == SIGN) {
 		end = PART - OLD_PART;		/* the rest is ours already. Its files come again from the page */
 	}
 	/* Zeros, or ones: nobody has written there. One look for each 2.5 MB */
 	for (uint32_t b = 0; b < end && empty; b += PART / 256u) {
-		empty = emmc_read(base + b, f);
+		if (!emmc_read(base + b, f)) {
+			return false;
+		}
 		for (uint32_t i = 1; i < EMMC_BLOCK && empty; i++) {
 			empty = f[i] == f[0] && (f[0] == 0 || f[0] == 0xff);
 		}
 	}
 	state = empty ? REAL_FREE : REAL_OTHER;
 	changed();
+	return true;
+}
+
+static int looks;
+static int64_t look_at;
+
+static void look_now(void)
+{
+	if (look()) {
+		return;
+	}
+	emmc_stop();
+	if (++looks >= LOOKS) {
+		state = REAL_DEAD;		/* the chip does not answer, or not well enough */
+		changed();
+	} else {
+		look_at = k_uptime_get() + LOOK_MS;
+	}
 }
 
 static bool power(void)
@@ -198,7 +237,7 @@ static void load_new(void)
 			return;
 		}
 	}
-	if (state == REAL_OTHER || state == REAL_DEAD || !up.id || up.blocks <= HEAD || up.blocks > PLACE_BLOCKS || !power() ||
+	if (state == REAL_LOOKS || state == REAL_OTHER || state == REAL_DEAD || !up.id || up.blocks <= HEAD || up.blocks > PLACE_BLOCKS || !power() ||
 	    (state == REAL_FREE && !take_part())) {
 		load_over(REAL_FAILED);
 		return;
@@ -361,7 +400,7 @@ static void real_thread(void *a, void *b, void *c)
 	ARG_UNUSED(c);
 
 	k_mutex_lock(&chip, K_FOREVER);
-	look();
+	look_now();
 	k_mutex_unlock(&chip);
 	last = k_uptime_get();
 	for (;;) {
@@ -372,6 +411,9 @@ static void real_thread(void *a, void *b, void *c)
 		if (atomic_get(&ends)) {
 			k_mutex_unlock(&chip);
 			return;
+		}
+		if (state == REAL_LOOKS && k_uptime_get() >= look_at) {
+			look_now();
 		}
 		if (atomic_set(&up.yes, 0) && state == REAL_OTHER && (!power() || !take_part())) {
 			faults++;

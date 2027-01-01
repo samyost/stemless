@@ -500,6 +500,76 @@ function tape(R, planOf, n, opt = {}) {      /* planOf: what the four sounds do 
   const pack = q => [15 + numbers(q).length, 0, 0, 0, 0, ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => q.len[2 * i] | q.len[2 * i + 1] << 8), q.list[0].length | q.list[1].length << 8, q.list[2].length | q.list[3].length << 8, ...numbers(q)], q = parts[row[0]];
   return { p: P.flat(), g: [Math.min(180, Math.max(60, Math.round(R.bpm))), opt.swing ?? R.swing ?? 0, 200, 280, 0, 13, 0], r: [0, 0, 0, 0], s: [1, 2, 3, 4], m: [...q.len, ...q.list.map(l => l.length), ...numbers(q)], l: opt.bar === undefined ? [TAPE, n, ...row, ...parts.flatMap(pack)] : null, f: P.map(q => q[11] / 1000), parts: n, size, voices: V, row, plan: parts };
 }
+/* ---------- a MIDI file becomes a song. Its notes are exact, so the page does not listen: it only chooses which notes each of the four sounds gets ---------- */
+function midiRead(b) {                       /* the notes of a MIDI file, in ticks: [{ t: start, d: length, n: note, v, ch: channel, tr: track }], and its tempos, time signatures, track names, programs and words. null = not such a file */
+  const u32 = i => (b[i] << 24 | b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3]) >>> 0, tag = (i, t) => [...t].every((c, k) => b[i + k] === c.charCodeAt(0)), text = d => String.fromCharCode(...d.subarray(0, 200)); let at = 0; while (at < 64 && !tag(at, 'MThd')) at++;   /* a RIFF file has its head a little later */
+  if (!tag(at, 'MThd') || u32(at + 4) < 6) return null; const ppq = b[at + 12] << 8 | b[at + 13]; if (ppq & 0x8000 || !ppq) return null;   /* time in frames of a film: not for music with a beat */
+  const notes = [], tempo = [], sig = [], names = [], prog = {}, words = []; let p = at + 8 + u32(at + 4), end = 0, tr = -1;
+  while (p + 8 <= b.length) {
+    const stop = Math.min(b.length, p + 8 + u32(p + 4)); if (!tag(p, 'MTrk')) { p = stop; continue; }
+    let i = p + 8, t = 0, run = 0; const open = new Map(), num = () => { let v = 0, c; do { c = b[i++]; v = v * 128 + (c & 127); } while (c & 128 && i < stop); return v; }; tr++;
+    while (i < stop) {
+      t += num(); let st = b[i]; if (st & 128) i++; else st = run;                 /* no status byte: the same kind of message as the one before */
+      if (st === 0xFF) { const type = b[i++], len = num(), d = b.subarray(i, i + len); i += len; if (type === 0x51 && len >= 3) tempo.push([t, d[0] << 16 | d[1] << 8 | d[2]]); else if (type === 0x58 && len >= 2) sig.push([t, d[0], 1 << d[1]]); else if (type === 3) names[tr] = names[tr] || text(d); else if (type === 5 || type === 1) words.push([t, text(d), type, tr]); else if (type === 0x2F) break; continue; }
+      if (st === 0xF0 || st === 0xF7) { i += num(); continue; }
+      if (st < 0x80 || st > 0xEF) break;                                          /* this track is broken from here */
+      run = st; const k = st >> 4, ch = st & 15, a = b[i++] & 127, v = k === 12 || k === 13 ? 0 : b[i++] & 127, key = ch << 7 | a;
+      if (k === 9 && v) { if (!open.has(key)) open.set(key, []); open.get(key).push(notes.push({ t, d: 0, n: a, v, ch, tr }) - 1); }
+      else if (k === 8 || k === 9) { const l = open.get(key); if (l && l.length) { const o = notes[l.shift()]; o.d = t - o.t; } }
+      else if (k === 12 && prog[tr + ',' + ch] === undefined) prog[tr + ',' + ch] = a;
+    }
+    for (const l of open.values()) for (const j of l) notes[j].d = t - notes[j].t;   /* a key that never comes up: until the end of its track */
+    end = Math.max(end, t); p = stop;
+  }
+  return { ppq, notes: notes.filter(n => n.d > 0), tempo, sig, names, prog, words, end };
+}
+const CHORDS = [[0], [0, 7], [0, 2, 7], [0, 5, 7], [0, 4, 7], [0, 3, 7], [0, 4, 7, 11], [0, 3, 7, 10], [0, 4, 7, 10], [0, 2, 4, 11], [0, 2, 3, 10], [0, 3, 6, 9]];   /* the notes of the 12 chord types of the synth, see CHT in core.c */
+const GM = [2, 3, 4, 1, 0, 5, 5, 6, 6, 3, 7, 5, 3, 1, 3, 7];   /* the 16 families of instruments in a MIDI file -> the sound of Stemless that is most like them */
+function midi(b) {                           /* -> { q: the song as from tape(), end: its last step, name, words }, or null */
+  const M = midiRead(b); if (!M || !M.notes.length) return null;
+  /* one tempo: the one that lasts the longest time. The synth can play 60 to 180 beats in a minute, so a faster or slower file gets steps of another size */
+  const tp = M.tempo.sort((x, y) => x[0] - y[0]); let us = 500000, most = tp.length ? tp[0][0] : 1; tp.forEach((q, i) => { const d = (i + 1 < tp.length ? tp[i + 1][0] : Math.max(M.end, q[0] + 1)) - q[0]; if (d > most) { most = d; us = q[1]; } });
+  let bpm = us > 0 ? 6e7 / us : 120, spq = 4; while (bpm > 180 && spq > 1) { bpm /= 2; spq /= 2; } while (bpm < 60 && spq < 16) { bpm *= 2; spq *= 2; } bpm = Math.min(180, Math.max(60, bpm));   /* a tempo that no music has: the song is legal, and its speed is the nearest one */
+  const S1 = t => Math.round(t * spq / M.ppq), sg = M.sig.find(q => q[0] === 0) || M.sig[0] || [0, 4, 4], bar0 = Math.round(sg[1] * 4 / sg[2] * spq), bar = bar0 >= 4 && bar0 <= 64 && !(bar0 & 3) ? bar0 : 16;   /* steps in one bar */
+  const last = Math.max(...M.notes.map(n => S1(n.t + n.d))), end = Math.min(64 * PART, Math.ceil(Math.max(1, last) / bar) * bar), n = Math.ceil(end / PART), S = n * PART;
+  /* the instruments: each track and channel is one. Which one is the bass, which one has the melody? All others make the chords */
+  const G = new Map(); for (const o of M.notes) { if (o.ch === 9 || S1(o.t) >= S) continue; const k = o.tr + ',' + o.ch; if (!G.has(k)) G.set(k, { k, tr: o.tr, ch: o.ch, l: [], name: M.names[o.tr] || '' }); G.get(k).l.push(o); }
+  for (const g of G.values()) { g.prog = M.prog[g.k] ?? Object.entries(M.prog).find(([k]) => +k.split(',')[1] === g.ch)?.[1] ?? 0; g.fam = g.prog >> 3; g.mean = g.l.reduce((a, o) => a + o.n, 0) / g.l.length; const e = g.l.flatMap(o => [[o.t, 1], [o.t + o.d, -1]]).sort((x, y) => x[0] - y[0] || x[1] - y[1]); let now = 0, sum = 0; for (const [, d] of e) { now += d; if (d > 0) sum += now; } g.poly = sum / g.l.length; }
+  const all = [...G.values()], best = (l, f) => l.reduce((a, g) => !a || f(g) > f(a) ? g : a, null), count = g => g.l.length;
+  const bass = best(all.filter(g => (g.fam === 4 || /bass/i.test(g.name)) && g.mean < 60), count) || best(all.filter(g => g.mean < 47 && g.poly < 1.35 && g.l.length >= 8), g => -g.mean);
+  const tune = /melod|vocal|voice|lead|sing|vox|chant/i, mel = best(all.filter(g => g !== bass && tune.test(g.name)), count) || best(all.filter(g => g !== bass && g.poly <= 1.3 && g.l.length >= 12 && g.mean >= 52 && g.mean <= 90), g => g.l.length * ([6, 7, 8, 9, 10].includes(g.fam) || g.prog === 52 || g.prog === 53 || g.prog === 54 ? 1.6 : 1) * (g.ch === 3 ? 1.4 : 1) * (g.mean > 60 ? 1.2 : 1));
+  const rest = all.filter(g => g !== bass && g !== mel), cn = rest.flatMap(g => g.l), fold = p => { while (p < 24) p += 12; while (p > 95) p -= 12; return p; };
+  const mono = (l, high) => {                /* one note at a time: of the notes that start together, the highest one or the lowest one. A note sounds until its end or until the next note */
+    const row = Array.from({ length: S }, () => ({ p: -1, on: false })), at = new Map(); for (const o of l) { const s = S1(o.t), c = at.get(s); if (!c || (high ? o.n > c.n : o.n < c.n) || (o.n === c.n && o.d > c.d)) at.set(s, o); }
+    const k = [...at.keys()].sort((x, y) => x - y); k.forEach((s, i) => { const o = at.get(s), stop = Math.min(Math.max(s + 1, S1(o.t + o.d)), i + 1 < k.length ? k[i + 1] : S, S), p = fold(o.n); for (let x = s; x < stop; x++) row[x] = { p, on: x === s }; }); return row;
+  };
+  /* a file without a bass or without a melody, for example a piano alone: the lowest notes are the bass, and the highest ones are the melody */
+  const bs = mono(bass ? bass.l : cn.filter(o => o.n < 52), false), top = cn.length ? cn.reduce((a, o) => a + o.n, 0) / cn.length : 60, ml = mono(mel ? mel.l : cn.filter(o => o.n >= Math.max(55, top)), true);
+  /* the drums of channel 10, as the drum list of MIDI names them */
+  const DR = k => k === 35 || k === 36 ? 1 : [37, 38, 40, 41, 43, 45, 47, 48, 50].includes(k) ? 2 : k === 39 ? 8 : [42, 44, 46, 51, 53, 54, 59, 69, 70, 82].includes(k) ? 4 : 0, beat = new Uint8Array(S); for (const o of M.notes) if (o.ch === 9 && S1(o.t) < S) beat[S1(o.t)] |= DR(o.n);
+  const loopOf = (k, must) => {              /* the beat of one part: one bar or two bars that come again, if most of its hits are like that. Else all of it, or with must, the two bars that are nearest to it */
+    const a = k * PART, hits = beat.subarray(a, a + PART).reduce((q, m) => q + [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4][m], 0); if (!hits) return new Array(16).fill(0); let o;
+    for (const L of [bar, 2 * bar].filter(L => L <= 64)) { o = new Array(L).fill(0); let bad = 0; for (let i = 0; i < L; i++) for (let d = 0; d < 4; d++) { let yes = 0, all = 0; for (let x = a + i; x < a + PART; x += L) { all++; yes += beat[x] >> d & 1; } if (2 * yes > all) { o[i] |= 1 << d; bad += all - yes; } else bad += yes; } if (bad <= .12 * hits || (L === 2 * bar && bad <= .3 * hits)) return o; }
+    return must ? o : Array.from(beat.subarray(a, a + PART));
+  };
+  /* the chords: for each half bar, the chord type whose notes are nearest to what the other instruments play. A note that is not in the chord costs more than a note of the chord that nobody plays */
+  const H = S / 8, W = new Float32Array(H * 12), hit = new Uint8Array(S), low = new Int8Array(H).fill(-1); for (const o of cn) { const a = S1(o.t), z = Math.min(S, Math.max(a + 1, S1(o.t + o.d))); if (a >= S) continue; hit[a] = Math.min(9, hit[a] + 1); for (let h = a >> 3; h * 8 < z; h++) W[h * 12 + o.n % 12] += Math.min(z, h * 8 + 8) - Math.max(a, h * 8) + (a >= h * 8 ? 2 : 0); }
+  for (let h = 0; h < H; h++) for (let x = h * 8; x < h * 8 + 8; x++) if (bs[x].p >= 0) { low[h] = bs[x].p % 12; break; }
+  const ch = [], on = []; let was = null; for (let h = 0; h < H; h++) {
+    const w = W.subarray(h * 12, h * 12 + 12), sum = w.reduce((a, v) => a + v, 0), big = Math.max(...w); if (sum < 2) { on.push(false); ch.push(was || { root: 0, type: 0 }); continue; }
+    let top = -1e9, c = null; for (let r = 0; r < 12; r++) for (let t = 0; t < 12; t++) { let v = 0; const inn = CHORDS[t].map(i => (i + r) % 12); for (let q = 0; q < 12; q++) v += inn.includes(q) ? (w[q] > .15 * big ? w[q] : -.12 * big) : -1.1 * w[q]; v += w[r] * .3 + (low[h] === r ? .25 * big : 0) + (was && was.root === r && was.type === t ? .15 * big : 0) - .02 * big * t; if (v > top) { top = v; c = { root: r, type: t }; } }
+    on.push(true); ch.push(c); was = c;
+  }
+  const exact = Array.from({ length: n }, (_, k) => { const a = k * PART, where = Array.from({ length: 8 }, (_, bb) => { const two = Array.from({ length: 16 }, (_, i) => hit[a + bb * 16 + i] >= 2), one = Array.from({ length: 16 }, (_, i) => hit[a + bb * 16 + i] >= 1 && !(i & 1)); return two.some(Boolean) ? two : one; });
+    return { beat: loopOf(k), bass: bs.slice(a, a + PART), mel: ml.slice(a, a + PART), chord: { row: ch.slice(a / 8, a / 8 + 16), on: on.slice(a / 8, a / 8 + 16), where } }; });
+  /* a song must fit in one page of the SP-1's memory. If it does not, parts that are nearly the same become the same: for example the second verse plays like the first one. tight: 1 = only exact copies, and more with each try */
+  const alike = (x, y) => { let v = 0; for (let i = 0; i < PART; i++) v += 2 * (ml[x * PART + i].p === ml[y * PART + i].p) + (bs[x * PART + i].p === bs[y * PART + i].p) + .5 * (beat[x * PART + i] === beat[y * PART + i]) + .5 * (ch[x * 16 + (i >> 3)].root === ch[y * 16 + (i >> 3)].root && ch[x * 16 + (i >> 3)].type === ch[y * 16 + (i >> 3)].type); return v / (4 * PART); };   /* the melody counts the most: two parts with different melodies are never the same */
+  const planOf = (tight, m = n) => { const need = tight <= 1 ? 2 : Math.max(.8, 1 - .04 * Math.round(Math.log(tight) / Math.log(1.45))), own = [], l = exact.slice(0, m).map((q, k) => tight > 1 && q.beat.length > 64 ? { ...q, beat: loopOf(k, true) } : q); return l.map((q, k) => { for (const j of own) if (alike(j, k) >= need) return l[j]; own.push(k); return q; }); };   /* and a beat that never comes again becomes two bars */
+  const famOf = g => g ? GM[g.fam] : -1, chg = best(rest, g => g.l.reduce((a, o) => a + o.d, 0)), held = mel && (tune.test(mel.name) || [5, 6, 7, 8, 9, 10].includes(mel.fam));
+  const voices = { kit: 4, bass: 0, ch: chg ? ([5, 6, 11].includes(chg.fam) ? 5 : chg.fam === 2 ? 4 : chg.fam === 0 ? 2 : [3, 13].includes(chg.fam) ? 1 : GM[chg.fam] || 2) : 2, mel: mel ? (held ? 6 : famOf(mel) || 3) : 3, sung: !!held };
+  let m = n, q = tape({ voices, bpm, swing: 0 }, planOf, m, {}); while (q.size > NTAPE && m > 1) { m = Math.max(1, Math.floor(m * .85)); q = tape({ voices, bpm, swing: 0 }, t => planOf(t, m), m, {}); }   /* still too much: the song ends earlier */
+  if (q.size > NTAPE) return null; return { q, end: Math.min(end, m * PART), cut: m < n, bar, bpm: Math.round(bpm), name: (M.names[0] || '').replace(/[^\x20-\x7e]/g, '').trim().slice(0, 60), roles: { bass: bass?.k, mel: mel?.k, chords: rest.map(g => g.k) }, words: M.words };
+}
 /* ---------- the sections of a song: the start, the verses, the chorus, the parts without singing, the end. All places are in bars from the first bar ---------- */
 function look(R) {                           /* what each bar is like: how loud, the drums, the chords, the bass, a singer; and how much the music changes at its start, about 0 to 1 */
   const n = R.bars, S = R.S, at = b => R.phase + b * 16, tm = b => R.st[Math.min(S - 1, Math.max(0, at(b)))], o = { loud: new Float32Array(n), on: new Float32Array(n), like: new Float32Array(n * 120), change: new Float32Array(n + 1) }, tone = new Float32Array(n * NB), e = R.ear;
@@ -715,7 +785,7 @@ function thread(bytes) {                     /* bytes: the program from notes.c.
     end() { one?.terminate(); one = null; if (url) URL.revokeObjectURL(url); ends(new Error('stopped')); }
   };
 }
-return { jobs, thread, half, alone, apart, taker, levels, meter, seal, restBars, tuned, inTime, pack, unpack, parts10, loudness, balance, real, timing, SR, HOP, FPS, NB, EDGE, fine, fresh, held, joined, spectrum, singer, tuning, stretch, sung, melody, swing, part, played, voices, fft, bands, onsets, tempo, tempos, beats, smooth, grid, peaks, caught, pulse, sixteenths, listen, nets, drums, slices, line, chords, follow, pick, pooled, habits, loop, harmony, chordOf, chordList, fit, chordText, where, when, moved, lite, full, profile, novelty, sig, analyze, song, tape, beatOf, shape, look, barStart, blocks, sections, sectionsByEar, choose, head, notes, short };
+return { jobs, thread, half, alone, apart, taker, levels, meter, seal, restBars, tuned, inTime, pack, unpack, parts10, loudness, balance, real, timing, SR, HOP, FPS, NB, EDGE, fine, fresh, held, joined, spectrum, singer, tuning, stretch, sung, melody, swing, part, played, voices, fft, bands, onsets, tempo, tempos, beats, smooth, grid, peaks, caught, pulse, sixteenths, listen, nets, drums, slices, line, chords, follow, pick, pooled, habits, loop, harmony, chordOf, chordList, fit, chordText, where, when, moved, lite, full, profile, novelty, sig, analyze, song, tape, beatOf, shape, look, barStart, blocks, sections, sectionsByEar, choose, head, notes, short, midi, midiRead };
 };
 const Rec = REC_CODE();
 

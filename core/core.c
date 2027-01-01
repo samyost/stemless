@@ -21,7 +21,7 @@ enum { P_ROOT, P_OCT, P_CHORD, P_RHYTHM, P_TONE, P_SOUND, P_MODE, P_DIR, P_SHAPE
 enum { G_BPM, G_SWING, G_ECHO, G_SPACE, G_KEY, G_MASTER, G_TURN, NG };   /* G_TURN: 0 = the channels play together, 1 = in turn, one bar each */
 
 /* ---------- small math ---------- */
-static float clampf(float x, float a, float b) { return x < a ? a : x > b ? b : x; }
+static float clampf(float x, float a, float b) { return x > a ? (x < b ? x : b) : a; }   /* something that is not a number becomes a */
 static int   clampi(int x, int a, int b) { return x < a ? a : x > b ? b : x; }
 static float absf(float x) { return x < 0 ? -x : x; }
 static int   min2(int a, int b) { return a < b ? a : b; }
@@ -1271,10 +1271,12 @@ static uint8_t  grid[NL][128];
 static float    takeT, takeU;                /* when it began, in steps; the same, also below 0 */
 static int      takeS, takeHalf, takeOver, tapId = -1, tapBack; static uint32_t tapT;   /* the present step; the last short push of a track button */
 typedef struct { uint8_t from, now, busy, old; int at; float a, b, end; } Hand;
-static Hand     hand[L_TONE];                /* from: the last value that stayed, and old: the one before it; at: the step of that change, and end: its time; a and b: the time of the first and last movement since then */
+static Hand     hand[L_TONE];
+#define NOKEY 255                             /* keys in a take: nothing starts or ends at this step */
+static uint8_t  keyRec, grpN, grpShut, grpNote[NV], keySoon; static uint32_t grpT; static int grpAt;   /* the notes of this take come from keys; the keys of the present chord (grpShut: one of them is up again, so the next key is a new note), when its first key went down, and its step; keySoon: one bit for each sound whose new loop plays as soon as its keys are up */                /* from: the last value that stayed, and old: the one before it; at: the step of that change, and end: its time; a and b: the time of the first and last movement since then */
 static float heard_t(void) { return (float)(int32_t)(stepAbs - loopBase) + (float)stepPh * (1.f / 4294967296.f) - steps(tapLate); }   /* a person plays to the sound that he hears */
 static void take_start(int c) {
-  take = c; touched = takeOver = 0; uKey = 50; uNew = 1;
+  take = c; touched = takeOver = 0; uKey = 50; uNew = 1; keyRec = grpN = 0; grpAt = -1;
   float t = takeU = heard_t(); takeT = t < 0 ? 0 : t; takeS = (int)takeT; takeHalf = 0;
   for (int l = 0; l < NL; l++) { uint8_t v = (uint8_t)lane_get(c, l); grid[l][takeS & 127] = grid[l][(takeS + 1) & 127] = v; if (l < L_TONE) { Hand *h = &hand[l]; h->from = h->now = h->old = v; h->busy = 0; h->at = -1; h->end = -99.f; } }
 }
@@ -1320,8 +1322,8 @@ static void take_end(void) {
   static uint8_t w[NL][128]; static uint16_t rest[NEV];
   const int c = take; float d = heard_t() - takeU; int s0 = 0, len = 4, m = 0, diff[NL], any = 0, bar0 = 0;
   if (c < 0) return;
-  for (int l = 0; l < L_TONE; l++) if (hand[l].busy) settle(l);
-  take = -1; uKey = -1; if (!touched) return;
+  for (int l = 0; l < L_TONE; l++) if (hand[l].busy && !keyRec) settle(l);
+  const int keys = keyRec; int ty = -1; take = -1; uKey = -1; keyRec = 0; if (!touched) return;
   len = near_len(d);
   for (int k = (int)(takeT + .2f), best = -1, end = (int)(takeT + (len < 16 ? .14f * (float)len : 2.2f)); k <= end || best < 0; k++) if (strong(k) > best) { best = strong(k); s0 = k; }   /* the first step: near the push, and mostly a beat */
   bar0 = first_bar(s0);
@@ -1329,15 +1331,25 @@ static void take_end(void) {
     for (int i = 0; i < len; i++) { int s = s0 + i; w[l][(s - bar0 + len) % len] = s <= takeS ? grid[l][s & 127] : (uint8_t)lane_get(c, l); }
     diff[l] = 0; if (touched >> l & 1) for (int i = 1; i < len; i++) diff[l] |= w[l][i] != w[l][0];
   }
+  if (keys) {                                /* the notes come from keys: each push is a note, also if it is the same note again, and the rhythm is FREE */
+    const int first = (int)takeT; int notes = 0, one = 1;
+    for (int i = 0; i < len; i++) { const int s = s0 + i, p = (s - bar0 + len) % len, in = s >= first && s - first < 128; w[L_PITCH][p] = in ? grid[L_PITCH][s & 127] : NOKEY; w[L_TYPE][p] = in ? grid[L_TYPE][s & 127] : NOKEY; w[L_RHY][p] = FREE; }
+    for (int s = first; s < s0; s++) { const int p = ((s - bar0) % len + len) % len; if (grid[L_PITCH][s & 127] < REST && w[L_PITCH][p] == NOKEY) { w[L_PITCH][p] = grid[L_PITCH][s & 127]; w[L_TYPE][p] = grid[L_TYPE][s & 127]; } }   /* notes before the first beat lead to it, so they are at the end of the loop */
+    for (int p = 0; p < len; p++) if (w[L_PITCH][p] < REST) { notes++; if (ty >= 0 && w[L_TYPE][p] != ty) one = 0; ty = w[L_TYPE][p]; }
+    if (!notes) touched &= ~7;               /* no key was in time for this loop: the old notes stay */
+    else { diff[L_PITCH] = 1; diff[L_TYPE] = !one; diff[L_RHY] = 0; w[L_TYPE][0] = one ? (uint8_t)ty : w[L_TYPE][0]; }
+    if (!touched) { if (!(keyDn[c] | keyUp[c])) outs &= (uint8_t)~(1 << c); else keySoon |= (uint8_t)(1 << c); return; }
+  }
   uint16_t *mine = loop_of(c); const int was = mv.n[c], from = (int)(mine - mv.e);
   takeMax = NEV; for (int k = 0; k < CH; k++) if (k != c) takeMax -= mv.n[k];
   takeFull = 1;
   for (float tol = 2.f; takeFull && tol < 20.f; tol *= 2.f) {                  /* too many changes: follow the tone less exactly */
-    int o = 0, turnAt = 0; takeN = takeFull = 0;
+    int o = 0, turnAt = 0, t = ty; takeN = takeFull = 0;
     for (int p = 0; p < 128; p++) {
       for (; o < was && mine[o] >> 9 <= p; o++) if (!(touched >> (mine[o] >> 7 & 3) & 1)) take_add(p, mine[o] >> 7 & 3, mine[o] & 127);
       if (p >= len) continue;
-      for (int l = 0; l < L_TONE; l++) if (diff[l] && w[l][p] != w[l][(p + len - 1) % len]) take_add(p, l, w[l][p]);
+      if (keys && touched & 1) { if (w[L_PITCH][p] != NOKEY) take_add(p, L_PITCH, w[L_PITCH][p]); if (w[L_PITCH][p] < REST) { if (diff[L_TYPE] && w[L_TYPE][p] != t) take_add(p, L_TYPE, w[L_TYPE][p]); t = w[L_TYPE][p]; } }   /* t: the chord type of the note before, and at the start that of the last note */
+      else for (int l = 0; l < L_TONE; l++) if (diff[l] && w[l][p] != w[l][(p + len - 1) % len]) take_add(p, l, w[l][p]);
       if (diff[L_TONE] && p == turnAt) { take_add(p, L_TONE, w[L_TONE][p]); turnAt = bend(w[L_TONE], len, p, tol); }
     }
   }
@@ -1345,7 +1357,9 @@ static void take_end(void) {
   mv.n[c] = (int16_t)takeN;
   for (int i = 0; i < NEV - from; i++) mine[i] = i < takeN ? takeE[i] : i - takeN < m ? rest[i - takeN] : 0;
   for (int l = 0; l < NL; l++) if (touched >> l & 1) { mv.len[c][l] = (int16_t)(diff[l] ? len : 0); any |= diff[l]; if (!diff[l]) lane_put(c, l, w[l][0]); }   /* only one value: a normal change */
+  if (keys && touched & 1) { freeC[c] = 1; if (P[c][P_MODE] != M_CHORD) { P[c][P_MODE] = M_CHORD; build(c); } if (!(keyDn[c] | keyUp[c])) outs &= (uint8_t)~(1 << c); else keySoon |= (uint8_t)(1 << c); }   /* the loop plays from here. If a key is still down, it waits until that key is up */
   touched = 0; moved++; moves_fix(&mv); loopNew = 1; loops_now();
+  if (keys && playing && !silent(c) && hitAt[c] != stepAbs && note_here(c, 0) == 1) { trig(c, accent(step), gate_for(c, step)); hitAt[c] = stepAbs; }   /* the take ended a moment after a note of the loop: that note still plays */
   if (any) { event(takeFull ? E_FULL : E_LOOP, c); sweep(1); }
 }
 static void latch_off(void);
@@ -1354,14 +1368,56 @@ static void take_tick(void) {                /* in each block, while the clock r
   float t = heard_t(); if (t < takeT) t = takeT;
   if (t - takeT >= 128.f) { latch_off(); takeOver = 1; return; }   /* 8 bars are the limit: from here the loop plays, also while the button is still down */
   int s = (int)t;
-  while (takeS < s) { takeS++; takeHalf = 0; for (int l = 0; l < NL; l++) grid[l][takeS & 127] = (uint8_t)lane_get(take, l); }
-  for (int l = 0; l < L_TONE; l++) {
+  while (takeS < s) { takeS++; takeHalf = 0; for (int l = keyRec ? L_RHY : 0; l < NL; l++) grid[l][takeS & 127] = (uint8_t)lane_get(take, l); }
+  for (int l = 0; l < L_TONE && !keyRec; l++) {
     uint8_t v = (uint8_t)lane_get(take, l);
     if (!(touched >> l & 1)) hand[l].from = hand[l].now = v;
     else if (v != hand[l].now) { if (!hand[l].busy) { hand[l].busy = 1; hand[l].a = t; } hand[l].now = v; hand[l].b = t; }
     else if (hand[l].busy && t - hand[l].b >= steps(.11f)) settle(l);
   }
-  if (!takeHalf && t - (float)s >= .5f) { takeHalf = 1; for (int l = 0; l < NL; l++) grid[l][s & 127] = (uint8_t)lane_get(take, l); }
+  if (!takeHalf && t - (float)s >= .5f) { takeHalf = 1; for (int l = keyRec ? L_RHY : 0; l < NL; l++) grid[l][s & 127] = (uint8_t)lane_get(take, l); }
+}
+
+/* ---------- keys in a take: a person plays a MIDI keyboard, and the notes become the loop ----------
+   Keys that go down at nearly the same time are one chord: the loop gets the nearest chord type, and its root. A key alone is one note.
+   Each push is a new note at the nearest step, and the note ends at the step where all keys are up. So the rhythm of this loop is FREE, as in a song from a recording */
+static int chord_of(const uint8_t *n, int k, int *root) {   /* the chord type that is nearest to these keys; root: the MIDI note of its lowest note */
+  int low = 127, pcs = 0, best = -999, type = 0, at = 0;
+  for (int i = 0; i < k; i++) { if (n[i] < low) low = n[i]; pcs |= 1 << n[i] % 12; }
+  for (int r = 0; r < 12; r++) if (pcs >> r & 1) {
+    const int rel = (pcs >> r | pcs << (12 - r)) & 0xFFF;                      /* the keys, counted from this one */
+    for (int t = 0; t < ST12; t++) {
+      int m = 0, s = r == low % 12; for (int j = 0; j < CHN[t]; j++) m |= 1 << CHT[t][j] % 12;
+      for (int b = 0; b < 12; b++) s += rel >> b & 1 ? (m >> b & 1 ? 6 : -6) : (m >> b & 1 ? -2 : 0);   /* a note of the chord that is not there costs less than a key that is not in the chord */
+      if (s > best) { best = s; type = t; at = r; }
+    }
+  }
+  *root = low - (low % 12 - at + 12) % 12; return type;
+}
+static void take_key(int c, int n) {         /* a key goes down for the channel of the take */
+  if (latch == 1) { latch = 2; take_start(c); }
+  if (!keyRec) {                             /* the first key: from here, the notes of the loop come from the keys */
+    change(0); for (int l = 0; l < L_TONE; l++) lane_mine(c, l);
+    for (int i = 0; i < 128; i++) grid[L_PITCH][i] = grid[L_TYPE][i] = NOKEY;
+    keyRec = 1; synth_now(c);
+  }
+  const float t = heard_t(); const int first = (int)takeT; int q = (int)(t + 1.5f) - 1; if (q < first) q = first;
+  if (grpN && !grpShut && now - grpT < blocks(.06f)) { if (grpN < NV) grpNote[grpN++] = (uint8_t)n; }   /* one more key of the same chord */
+  else {
+    if (grid[L_PITCH][q & 127] < REST && (float)q <= t && grid[L_PITCH][(q + 1) & 127] >= REST) q++;   /* two notes in one step: the second one gets the next step, if that is free */
+    grpN = 1; grpShut = 0; grpNote[0] = (uint8_t)n; grpT = now; grpAt = q;
+  }
+  if (grpAt - first > 127) return;           /* after 8 bars */
+  int root, type = chord_of(grpNote, grpN, &root), v = root - 24 - G[G_KEY]; while (v < 0) v += 12; while (v > 71) v -= 12;
+  grid[L_PITCH][grpAt & 127] = (uint8_t)v; grid[L_TYPE][grpAt & 127] = (uint8_t)type;
+}
+static void take_keys_up(int c) {            /* a key came up. If all keys are up now, the note ends at the nearest step, but not before the step after its start */
+  if (c == take) grpShut = 1;
+  if (keyDn[c] | keyUp[c]) return;
+  if (keySoon >> c & 1) { keySoon &= (uint8_t)~(1 << c); outs &= (uint8_t)~(1 << c); }   /* the new loop of this sound plays now */
+  if (c != take || !keyRec || grpAt < 0) return;
+  int q = (int)(heard_t() + 1.5f) - 1; if (q <= grpAt) q = grpAt + 1;
+  if (q - (int)takeT < 128 && grid[L_PITCH][q & 127] == NOKEY) grid[L_PITCH][q & 127] = REST;
 }
 
 /* ---------- tap a rhythm: the nearest step gets a hit, and the steps since the last tap become empty. So a new try replaces the old one ---------- */
@@ -1853,6 +1909,7 @@ static void keys_show(int c, int new_) {     /* for the display: the notes of th
 static void key_on(int c, int n, int vel, int from) {
   static const uint8_t DRUM_KEY[12] = { D_KICK, D_SNARE, D_SNARE, D_CLAP, D_SNARE, D_CLAP, D_HAT, D_HAT, D_HAT, D_HAT, D_HAT, D_KICK };   /* C, C#, D and so on in each octave: as in the drum list of MIDI, and F, G and A have a drum too */
   Chan *k = &C[c]; const float v = .25f + .75f * (float)vel * (1.f / 127.f);
+  if (rec > 1 && c == drumC) { drum_tap(DRUM_KEY[n % 12]); return; }   /* a person drums with four fingers: a key is one more finger */
   if (!(outs >> c & 1)) { release(c); k->pend = 0; keyDn[c] = keyUp[c] = 0; outs |= (uint8_t)(1 << c); }
   keyT[c] = now;
   if (SOUND(c) == DRUMS) { hs = step; drum_hit(c, 1 << DRUM_KEY[n % 12], v, 0); hs = -1; return; }
@@ -1861,25 +1918,27 @@ static void key_on(int c, int n, int vel, int from) {
   if (i < 0) for (int q = 0, old = -1; q < NV; q++) { const int a = (uint8_t)(keyCount - keyNo[c][q]) + (keyUp[c] >> q & 1) * 256; if (a > old) { old = a; i = q; } }   /* more than four keys: the oldest one ends */
   note_on(c, i, n - base_note(c), v * .8f, 0); keyDn[c] |= (uint8_t)(1 << i); keyUp[c] &= (uint8_t)~(1 << i); keyNote[c][i] = keyMid[c] = (uint8_t)n; keyFrom[c][i] = (uint8_t)from; keyNo[c][i] = ++keyCount;
   k->feT = k->flash = k->sideFlash = 1.f; k->chordHit = 0; k->sideLv = (uint8_t)(n % 12 / 3); keys_show(c, 1);
+  keySoon &= (uint8_t)~(1 << c); if (playing && !easy && (c == take || (latch == 1 && c == heldT))) take_key(c, n);   /* a take gets the note */
 }
 static void keys_off(int from, int n) {      /* these keys come up. n = -1: all keys of this MIDI channel, -2: also those that the pedal holds; from = -1: all channels */
   for (int c = 0; c < CH; c++) for (int i = 0; i < NV; i++) {
     const uint8_t b = (uint8_t)(1 << i); if (!((keyDn[c] | keyUp[c]) & b) || (from >= 0 && keyFrom[c][i] != from) || (n >= 0 && (keyNote[c][i] != n || !(keyDn[c] & b)))) continue;
     keyT[c] = now; keyDn[c] &= (uint8_t)~b; if (n != -2 && pedal >> keyFrom[c][i] & 1) { keyUp[c] |= b; continue; }
     keyUp[c] &= (uint8_t)~b; if (outs >> c & 1 && C[c].v[i].stage && SOUND(c) != DRUMS) C[c].v[i].stage = 3;
+    take_keys_up(c);
   }
 }
 static void outs_end(void) {                 /* at the start of a bar: nobody has played this sound for a full bar, so its own part comes back */
-  for (int c = 0; c < CH; c++) if (outs >> c & 1 && !(keyDn[c] | keyUp[c]) && steps((float)(now - keyT[c]) / blkRate) > 15.f) { outs &= (uint8_t)~(1 << c); if (SOUND(c) != DRUMS && !OFF(c)) C[c].pend = 1; }
+  for (int c = 0; c < CH; c++) if (outs >> c & 1 && !(keyDn[c] | keyUp[c]) && !(c == take && keyRec) && steps((float)(now - keyT[c]) / blkRate) > 15.f) { outs &= (uint8_t)~(1 << c); if (SOUND(c) != DRUMS && !OFF(c)) C[c].pend = 1; }
 }
 static void outs_rest(void) {                /* the song is still: a second after the last key, this sound is free again */
-  for (int c = 0; c < CH; c++) if (outs >> c & 1 && !(keyDn[c] | keyUp[c]) && now - keyT[c] > blocks(1.2f)) { if (SOUND(c) != DRUMS) keys_show(c, 0); outs &= (uint8_t)~(1 << c); }
+  for (int c = 0; c < CH; c++) if (outs >> c & 1 && !(keyDn[c] | keyUp[c]) && !(c == take && keyRec) && now - keyT[c] > blocks(1.2f)) { if (SOUND(c) != DRUMS) keys_show(c, 0); outs &= (uint8_t)~(1 << c); }
 }
 EXPORT void core_midi(int status, int a, int b) {   /* one MIDI message. 255 = no key is down any more, for example because the cable is gone */
   const int from = status & 15, k = status >> 4; a &= 127; b &= 127;
-  if (k == 9 && b) { int c = from < CH ? from : easy ? easyLast : sel; if (from == 9) for (int i = CH - 1; i >= 0; i--) if (SOUND(i) == DRUMS) c = i; key_on(c, a, b, from); }
+  if (k == 9 && b) { int c = from < CH ? from : easy ? easyLast : sel; if (from == 9) for (int i = CH - 1; i >= 0; i--) if (SOUND(i) == DRUMS) c = i; if (rec > 1 && from >= CH) c = drumC; key_on(c, a, b, from); }
   else if (k == 8 || k == 9) keys_off(from, a);
-  else if (k == 11 && a == 64) { if (b > 63) pedal |= (uint16_t)(1 << from); else { pedal &= (uint16_t)~(1 << from); for (int c = 0; c < CH; c++) for (int i = 0; i < NV; i++) if (keyUp[c] >> i & 1 && keyFrom[c][i] == from) { keyUp[c] &= (uint8_t)~(1 << i); keyT[c] = now; if (OUT(c) && C[c].v[i].stage) C[c].v[i].stage = 3; } } }
+  else if (k == 11 && a == 64) { if (b > 63) pedal |= (uint16_t)(1 << from); else { pedal &= (uint16_t)~(1 << from); for (int c = 0; c < CH; c++) for (int i = 0; i < NV; i++) if (keyUp[c] >> i & 1 && keyFrom[c][i] == from) { keyUp[c] &= (uint8_t)~(1 << i); keyT[c] = now; if (OUT(c) && C[c].v[i].stage) C[c].v[i].stage = 3; take_keys_up(c); } } }
   else if (k == 11 && (a == 120 || a == 123)) keys_off(from, -2);
   else if (status == 255) { pedal = 0; keys_off(-1, -2); }
 }

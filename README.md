@@ -15,7 +15,8 @@ You can also play it in your browser, without an SP-1.
 - Give the page a recording of a song, for example one that you made yourself. It finds the drums, the bass, the chords and the melody, and you can change them. It does not get every note right.
 - Mix the original sounds with the synth. The page takes your recording apart into the drums, the bass, the singer and the other instruments, and each button plays one of them. Push the button again, and the synth plays its notes.
 - Sing along. The page asks [LRCLIB](https://lrclib.net) for the lyrics, with the artist and the title of your song, and they scroll with the music.
-- Play the four sounds with a MIDI keyboard or with music software, over USB.
+- Give the page a MIDI file. Its drums, bass, chords and melody go to the four buttons.
+- Play the four sounds with a MIDI keyboard, with music software, or with the letter keys of a computer. Record what you play, and a button repeats it.
 - Send a song with a link. Your friend opens it, hears the synth version, and can save it on an SP-1.
 - Choose a mode. In the simple mode, each push does something at once. In the full mode, you can also record loops, tap your own drums and save songs with the buttons. In the band mode, a band plays, and all your notes fit.
 
@@ -69,6 +70,23 @@ Connect the SP-1 to a computer, a phone or a tablet with a USB cable. Your music
 While a button gets notes, its own part of the song waits. It comes back one or two bars after your last note. The beat does not wait, so you can play drums together with it.
 
 You cannot connect a MIDI keyboard to the SP-1 directly. Connect both to the same computer. Then open the page, find **midi** in the guide, and push **connect**. The page sends the notes of your keyboard to the SP-1. If no SP-1 is connected, you play the one on the page.
+
+On a computer, the letter keys play notes too. The guide shows them below **midi**.
+
+### Record what you play
+
+In the full mode, a button can repeat what you play on the keys.
+
+1. Start the song, and push the button that gets your part.
+2. Push Function, and then push the rocker down.
+3. Play your part. It can be 8 bars long, and keys that you push together become a chord.
+4. Push Play at the end.
+
+For a beat, push Function, and then push the rocker up. Each key is then one of the four drums. Push Function again at the end.
+
+### Make a song from a MIDI file
+
+Open **make a song**, push **choose a file**, and choose a MIDI file. The page finds the bass and the melody in it, makes chords from the other instruments, and takes the drums from channel 10. A song can have 64 parts of 8 bars. If the file has too many notes for the SP-1, the page keeps the most important ones.
 
 ## Use Bluetooth headphones
 

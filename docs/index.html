@@ -209,6 +209,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
 .fad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;max-width:290px}.fad span{display:grid;justify-items:center;gap:6px;font-size:14px;line-height:1.15;text-align:center}.fad svg{width:20px;height:44px}.fad .n{stroke:color-mix(in srgb,var(--ink) 62%,var(--ground));stroke-width:1.2;fill:none}.fad .p{fill:var(--c0)}
 @media (max-width:359px){.fad span{font-size:13px;letter-spacing:-.01em}#side .how{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 10px}#side .how li{font-size:14px}}
 .set{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:8px 18px;align-items:center;max-width:480px;margin:4px 0 22px;font-size:16px}.seg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.set .act{padding:0 14px}.set>.act{justify-self:start}
+.kb{display:block;width:100%;max-width:330px;height:auto;margin:0 0 26px;overflow:visible}.kb rect{fill:none;stroke:color-mix(in srgb,var(--ink) 26%,var(--ground));stroke-width:1}.kb text{font-size:8px;font-weight:650;text-anchor:middle;fill:color-mix(in srgb,var(--ink) 45%,var(--ground))}.kb .w rect{fill:var(--ground);stroke:var(--ink);stroke-width:1.5}.kb .w text,.kb .b rect{fill:var(--ink)}.kb .b rect{stroke:var(--ink);stroke-width:1.5}.kb .b text{fill:var(--ground)}.kb .o rect{stroke:var(--c0);stroke-width:1.5}.kb .o text,.kb .t{fill:var(--c0)}.kb .t{text-anchor:start;font-size:9px}@media (hover:none){.kb_{display:none}}
 .fix{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 20px;margin:0 0 22px;max-width:480px;line-height:1.35}.fix dt,.fix dd{margin:0;padding:9px 0;border-top:1px solid color-mix(in srgb,var(--ink) 14%,var(--ground))}.fix dt{font-weight:650}.fix dt:first-of-type,.fix dt:first-of-type+dd{border-top:0}
 #side .ch h3{margin:0 0 12px;font-size:15px;font-weight:650}#how{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 22px!important;max-width:480px!important}
 #side kbd{font:inherit;font-size:15px;line-height:1;font-weight:600;display:inline-grid;place-items:center;height:22px;min-width:24px;padding:0 7px;border-radius:6px;background:var(--soft);margin:0 1px;vertical-align:baseline;white-space:nowrap}#side kbd svg{height:11px;width:auto;fill:currentColor;display:block}
@@ -242,7 +243,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
 <main id="rig">
 <section id="show" aria-label="Display">
   <nav><button type="button" id="kind" aria-haspopup="dialog" aria-expanded="false" aria-controls="kinds"><span>simple mode</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.4 4.3 6 7.9l3.6-3.6"/></svg></button><button type="button" id="lyr" aria-pressed="true" hidden>lyrics</button><button type="button" id="toSongs">songs</button><button type="button" id="see">show the notes</button><button type="button" id="open" aria-expanded="false" aria-controls="guide">guide</button></nav>
-  <div id="tabs" role="group" aria-label="Your songs"><button type="button" id="more" class="wide" aria-label="Make a song from a recording"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12"/></svg><span>make a song</span></button><div id="last"></div><button type="button" id="all">all songs</button><button type="button" id="toGuide">guide</button></div>
+  <div id="tabs" role="group" aria-label="Your songs"><button type="button" id="more" class="wide" aria-label="Make a song"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12"/></svg><span>make a song</span></button><div id="last"></div><button type="button" id="all">all songs</button><button type="button" id="toGuide">guide</button></div>
   <p id="say" aria-live="polite"><span id="light"></span> <b><em id="heavy">Stemless</em></b></p>
   <p id="small"></p>
   <div id="sing" role="group" aria-label="The lyrics"><div></div></div>
@@ -279,7 +280,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
   <section id="vNew">
     <figure class="flow" id="flow" aria-hidden="true"></figure>
     <div class="ways" id="ways" role="radiogroup" aria-label="Sounds of the song"><button type="button" role="radio" data-w="1" aria-checked="true"><i data-i="WAVE"></i>original<b>+</b><i data-i="NOTES"></i>synth</button><button type="button" role="radio" data-w="0" aria-checked="false" tabindex="-1"><i data-i="NOTES"></i>synth only</button></div>
-    <div class="two" id="recAsk"><button type="button" class="act first" id="recGo">choose a file</button><button type="button" class="act" id="recMic" hidden><i data-i="MIC"></i><span>record</span></button><input type="file" id="recFile" accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.ogg,.opus,.mp4,.mov,.webm" hidden></div>
+    <div class="two" id="recAsk"><button type="button" class="act first" id="recGo">choose a file</button><button type="button" class="act" id="recMic" hidden><i data-i="MIC"></i><span>record</span></button><input type="file" id="recFile" accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.ogg,.opus,.mp4,.mov,.webm,.mid,.midi,.kar,.rmi" hidden></div>
     <div class="work" id="recBar" role="progressbar" aria-label="Progress" hidden><b></b></div>
     <p id="recSaid" role="status"></p>
     <p class="gap"><button type="button" class="act" id="recNone">empty song</button></p>
@@ -418,6 +419,11 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <dt>SP-1</dt><dd>usb, from a computer, phone or tablet</dd>
       <dt id="midiT" hidden>keyboard here</dt><dd id="midiD" hidden><button type="button" class="act" id="midiGo">connect</button><span id="midiIs" role="status"></span></dd>
     </dl>
+    <div id="kb" class="kb_"></div>
+    <ul class="how all_">
+      <li data-p="p1:fn p2:dn p3:play c:keys">loop, with keys</li>
+      <li data-p="p1:fn p2:up c:keys">beat, with keys</li>
+    </ul>
   </details>
   <details class="ch" name="guide"><summary>bluetooth headphones</summary>
     <ul class="how">
@@ -446,7 +452,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
       <dt>SP-1 off by itself</dt><dd>after 10 min, 1 h while playing</dd>
     </dl>
   </details>
-  <p class="fine_">stemless 30, made by some goofball, not by teenage engineering</p>
+  <p class="fine_">stemless 31, made by some goofball, not by teenage engineering</p>
   <p class="links_"><a href="https://github.com/samyost/stemless">source code</a><a href="https://github.com/samyost/stemless/blob/main/NOTICE.md">credits</a><a href="https://github.com/samyost/stemless/issues/new?template=fault.yml">report a problem</a></p>
 </aside>
 </div>
@@ -472,7 +478,7 @@ h3{font-size:18px;line-height:1.2;font-weight:700;margin:18px 0 6px}
   <button type="button" class="act" id="dotUndo" hidden>undo</button>
 </div>
 
-<script src="files/core-wasm-a168fc25.js"></script>
+<script src="files/core-wasm-e7a3c220.js"></script>
 <script src="files/engine-a098d111.js"></script>
 <script src="files/sounds-dd04a543.js"></script>
 <script src="files/samples-9e3d0172.js"></script>
@@ -645,7 +651,7 @@ for (const b in keys) {
   e.addEventListener('keydown', v => { if ((v.key === 'Enter' || v.key === ' ') && !v.repeat) { v.preventDefault(); v.stopPropagation(); hit(n); } });
   e.addEventListener('keyup', v => { if (v.key === 'Enter' || v.key === ' ') { v.preventDefault(); v.stopPropagation(); let_(); } });
 }
-function slide(f, v) { if (live) return hands(); v = Math.min(1, Math.max(0, v)); if (v === phys[f]) return; for (const k in pushed) delete pushed[k]; if (latched[FUNC]) usedFn = true; phys[f] = v; cap(f); tell(['f', f, v]); }
+function slide(f, v) { if (live) return hands(); v = Math.min(1, Math.max(0, v)) || 0; if (v === phys[f]) return; for (const k in pushed) delete pushed[k]; if (latched[FUNC]) usedFn = true; phys[f] = v; cap(f); tell(['f', f, v]); }
 function cap(f) { css(lanes[f].slot, '--p', phys[f].toFixed(4)); lanes[f].slot.setAttribute('aria-valuenow', Math.round(phys[f] * 100)); }
 lanes.forEach((l, f) => {
   const g = {}, e = l.slot;
@@ -657,6 +663,16 @@ lanes.forEach((l, f) => {
 });
 dev.addEventListener('contextmenu', e => e.preventDefault());
 const KEY = { 1: 0, 2: 1, 3: 2, 4: 3, ' ': 4, f: 5, '-': 6, _: 6, '=': 7, '+': 7, ArrowDown: 8, ArrowUp: 9 }, typed = {};
+/* the letter keys are a small piano, as in a tracker: z to m are the white keys and s, d, g, h, j the black ones, q to p are one octave higher, and [ and ] go down or up one octave. They play the button that was pushed last */
+const PIANO = { KeyZ: 0, KeyS: 1, KeyX: 2, KeyD: 3, KeyC: 4, KeyV: 5, KeyG: 6, KeyB: 7, KeyH: 8, KeyN: 9, KeyJ: 10, KeyM: 11, Comma: 12, KeyL: 13, Period: 14, Semicolon: 15, Slash: 16, KeyQ: 12, KeyW: 14, KeyE: 16, KeyR: 17, Digit5: 18, KeyT: 19, Digit6: 20, KeyY: 21, Digit7: 22, KeyU: 23, KeyI: 24, Digit9: 25, KeyO: 26, Digit0: 27, KeyP: 28 }, sung = {}; let octave = 0;
+const sungOff = () => { for (const k in sung) { midiKey([0x8F, sung[k], 0]); delete sung[k]; } };
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || (e.target !== body && !dev.contains(e.target))) return;
+  if (e.code === 'BracketLeft' || e.code === 'BracketRight') { if (!e.repeat) octave = Math.max(-3, Math.min(3, octave + (e.code === 'BracketRight' ? 1 : -1))); e.preventDefault(); return; }
+  if (PIANO[e.code] !== undefined && !hum.on) { e.preventDefault(); if (e.repeat || sung[e.code] !== undefined) return; const c = (last?.[2] ?? 0) & 3, n = Math.max(0, Math.min(127, 12 * ((patch.p[c * 12 + OCT] || 3) + 1 + octave) + PIANO[e.code])); sung[e.code] = n; midiKey([0x9F, n, 100]); return; }
+});
+addEventListener('keyup', e => { const n = sung[e.code]; if (n !== undefined) { delete sung[e.code]; midiKey([0x8F, n, 0]); } });
+addEventListener('blur', sungOff);
 addEventListener('keydown', e => {
   const b = KEY[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (b === undefined || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target !== body && !dev.contains(e.target)) return;
@@ -794,7 +810,7 @@ function view(s) {
     else put('', 'your beat', 'tap to add', '{ok} done');
   } else {
     edit(); v.icon = 'loop'; v.door = 'black'; v.trk = [0, 1, 2, 3].map(k => k === c ? 'held' : 'black'); if (!dr) { v.hr = 'Arpeggio'; v.mid = 'Octave'; } v.off = [];
-    if (rec) { v.bars = rec / 16; put('recording', bars(rec), '{loop} loop'); } else put('record', nameOf(c), 'move a fader');
+    if (rec) { v.bars = rec / 16; put('recording', bars(rec), '{loop} loop'); } else put('record', nameOf(c), dr || live && !live.takes ? 'move a fader' : 'move a fader, play keys');   /* an SP-1 before version 0.20 records only the faders */
   }
   return locks(v, s);
 }
@@ -1296,7 +1312,7 @@ const DOC = { x: [22.5, 34, 45.5, 57], key: {
   sign: { '-': 'M-2.6 0h5.2', '+': 'M-2.6 0h5.2M0-2.6v5.2', up: 'M-2.4 1.6L0-1.8l2.4 3.4z', dn: 'M-2.4-1.6L0 1.8l2.4-3.4z', play: 'M-1.8-2.6L2.8 0l-4.6 2.6z', fn: '', mic: 'M-1.3-2.7a1.3 1.3 0 0 1 2.6 0v2.2a1.3 1.3 0 0 1-2.6 0z' } };
 [0, 1, 2, 3].forEach(i => { const x = DOC.x[i]; DOC.key[i + 1] = [`M${x + 3} 69h2.5a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3h-2.5a3 3 0 0 1-3-3v-16a3 3 0 0 1 3-3z`, x + 4.25, 80, x + 8.5, 69]; });
 /* t: = how long; c: = the usb cable (in, out), or load */
-const GLYPH = (p => ({ in: p, out: p + '<path d="M-7.5 6L7.5-6"/>', load: '<path d="M0-5.4v7.6M-3.8-1.2L0 2.6l3.8-3.8M-4.6 5.6h9.2"/>' }))('<path d="M-9.5 0h4.6"/><path class="f" d="M-4.9-3.3h5.7a1.5 1.5 0 0 1 1.5 1.5v3.6a1.5 1.5 0 0 1-1.5 1.5h-5.7zM2.3-1.8h5.2v3.6h-5.2z"/>');
+const GLYPH = (p => ({ keys: '<path d="M-9-5.5h18v11h-18zM-4.5-5.5v11M0-5.5v11M4.5-5.5v11"/><path class="f" d="M-5.8-5.5h2.6v6h-2.6zM-1.3-5.5h2.6v6h-2.6zM3.2-5.5h2.6v6h-2.6z"/>', in: p, out: p + '<path d="M-7.5 6L7.5-6"/>', load: '<path d="M0-5.4v7.6M-3.8-1.2L0 2.6l3.8-3.8M-4.6 5.6h9.2"/>' }))('<path d="M-9.5 0h4.6"/><path class="f" d="M-4.9-3.3h5.7a1.5 1.5 0 0 1 1.5 1.5v3.6a1.5 1.5 0 0 1-1.5 1.5h-5.7zM2.3-1.8h5.2v3.6h-5.2z"/>');
 function drawing(spec = '') {
   if (spec === 'ears') return '<svg class="sp" viewBox="0 0 88 100" aria-hidden="true"><path class="n" d="M18 66V54a26 26 0 0 1 52 0v12"/><path d="M12 60h10a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3h-3a7 7 0 0 1-7-7zM76 60H66a3 3 0 0 0-3 3v17a3 3 0 0 0 3 3h3a7 7 0 0 0 7-7z"/><g class="p"><path class="n b" d="M39 66a7.5 7.5 0 0 1 10 0M34.5 60a14.5 14.5 0 0 1 19 0M30 54a21.5 21.5 0 0 1 28 0"/></g></svg>';
   const on = {}, move = new Set(), marks = []; let lit = -1, stay = '', time = '', sign = '';
@@ -1311,6 +1327,10 @@ function over(few) {                         /* the SP-1 with the names of its p
   return `<svg viewBox="0 0 372 214" aria-hidden="true">${l.map(([t, right, x, y]) => { const [a, b] = at(x, y), z = right ? 276 : 80; return `<path class="l" d="M${a} ${b}H${z}"/><text x="${right ? z + 6 : z - 6}" y="${b + 4.6}" text-anchor="${right ? 'start' : 'end'}">${t}</text>`; }).join('')}<g transform="translate(${X} ${Y}) scale(${T})">${drawing('p:mic').replace(/<svg[^>]*>|<\/svg>/g, '').replace('<g class="p">', '<g class="">')}</g></svg>`;
 }
 const CAP = { play: ICON.play, '-': ICON['-'], '+': ICON['+'], up: ICON.up, dn: ICON.dn };
+function kbPic() {                           /* the letter keys of a computer that are a piano: the white keys, the black keys, and the two keys for the octave */
+  const rows = [['1234567890', 0], ['qwertyuiop[]', 8], ['asdfghjkl;', 12], ['zxcvbnm,./', 20]], white = 'zxcvbnm,./qwertyuiop', black = 'sdghjl;56790', P = 17;
+  return `<svg class="kb" viewBox="0 0 252 ${4 * P - 2}" aria-hidden="true">${rows.map(([r, x0], y) => [...r].map((k, i) => `<g class="${white.includes(k) ? 'w' : black.includes(k) ? 'b' : '[]'.includes(k) ? 'o' : ''}"><rect x="${x0 + i * P + .75}" y="${y * P + .75}" width="${P - 3}" height="${P - 3}" rx="3"/><text x="${x0 + i * P + P / 2 - .75}" y="${y * P + 10.4}">${k}</text></g>`).join('')).join('')}<text class="t" x="${8 + 12 * P + 2}" y="${P + 10.6}">octave</text></svg>`;
+}
 function docs(box) {                         /* fill the drawings in */
   for (const e of box.querySelectorAll('li[data-p]')) { const t = document.createElement('span'); t.append(...e.childNodes); e.innerHTML = drawing(e.dataset.p); if (t.textContent.trim() || t.children.length) e.append(t); }
   for (const e of box.querySelectorAll('.over')) e.innerHTML = over(e.dataset.few); for (const e of box.querySelectorAll('.fad')) e.innerHTML = e.dataset.f.split(',').map(t => `<span><svg viewBox="0 0 20 44" aria-hidden="true"><path class="n" d="M10 3v38"/><rect class="p" x="1.5" y="17" width="17" height="10" rx="3"/><path class="a" d="M10 5l4 6h-8zM10 39l4-6h-8z"/></svg>${t}</span>`).join('');
@@ -1321,12 +1341,14 @@ function flow() {                            /* what the page makes from a song:
   return `<svg viewBox="0 0 360 136" aria-hidden="true">${h.map((v, i) => `<rect class="w" x="${2 + i * 5}" y="${(58 - v / 2).toFixed(1)}" width="2.7" height="${v}" rx="1.35"/>`).join('')}<path class="l" d="M106 58h16M117 53l5 5-5 5"/><g class="o_">${w.map((l, i) => `<rect x="${X(i)}" y="2" width="50" height="54" rx="12" style="fill:var(--c${i})"/>${l.map((v, k) => `<rect x="${(X(i) + 7.6 + k * 4.55).toFixed(2)}" y="${29 - v / 2}" width="2.7" height="${v}" rx="1.35" fill="#17141c"/>`).join('')}`).join('')}</g><g class="n_">${n.map((l, i) => `<rect x="${X(i)}" y="60" width="50" height="54" rx="12" style="fill:var(--c${i})"/>${l.map(([a, b, z = 4]) => `<rect x="${X(i) + a + 1}" y="${60 + b - 2}" width="${z}" height="4" rx="2" fill="#17141c"/>`).join('')}`).join('')}</g>${['drums', 'bass', 'chords', 'voice'].map((t, i) => `<text x="${X(i) + 25}" y="132" text-anchor="middle">${t}</text>`).join('')}</svg>`;
 }
 
-/* ---------- a MIDI keyboard at this computer or phone: it plays the button that was pushed last, and channel 10 plays the drums. If a real SP-1 is connected, its own MIDI port gets the notes ---------- */
+/* ---------- a MIDI keyboard at this computer or phone, or the letter keys of the computer: they play the button that was pushed last, and channel 10 plays the drums. If a real SP-1 is connected, it gets the notes ---------- */
 let midi = null, midiWas = 0; const midiCan = !!navigator.requestMIDIAccess && document.featurePolicy?.allowsFeature?.('midi') !== false; for (const i of ['midiT', 'midiD']) $(i).hidden = !midiCan;
 const isSp1 = p => /stemless/i.test(`${p.manufacturer} ${p.name}`), toSp1 = m => [...midi?.outputs.values() || []].filter(o => { try { return isSp1(o) && (o.send(m), 1); } catch (e) { return 0; } }).length;
 function midiKey(d) {
-  const k = d[0] >> 4; if (k !== 8 && k !== 9 && !(k === 11 && [64, 120, 123].includes(d[1]))) return; const m = [k << 4 | ((d[0] & 15) === 9 ? 9 : 15), d[1], d[2] || 0], on = k === 9 && m[2] > 0, sent = (live || !on) && toSp1(m); if (!live) return tell(['midi', ...m]);   /* a key that comes up goes to both: perhaps the SP-1 was connected or disconnected while it was down */
-  if (!sent && on && performance.now() - midiWas > 4000) { midiWas = performance.now(); note('your SP-1', 'needs an update'); }
+  const k = d[0] >> 4; if (k !== 8 && k !== 9 && !(k === 11 && [64, 120, 123].includes(d[1]))) return; const m = [k << 4 | ((d[0] & 15) === 9 ? 9 : 15), d[1], d[2] || 0], on = k === 9 && m[2] > 0;
+  if (!live) { if (!on) toSp1(m); return tell(['midi', ...m]); }   /* a key that comes up goes to both: perhaps the SP-1 was connected or disconnected while it was down */
+  if (live.keys?.(m) || toSp1(m) || !on || performance.now() - midiWas < 4000) return;   /* from version 0.20, the notes go through the cable link of the page. Version 0.19 gets them at its MIDI port */
+  midiWas = performance.now(); note('your SP-1', 'needs an update');
 }
 function midiSeen() { const l = [...midi.inputs.values()].filter(p => !isSp1(p)); l.forEach(p => { p.onmidimessage = e => midiKey(e.data); }); $('midiGo').hidden = true; put($('midiIs'), l.length ? l.map(p => p.name).join(', ') : 'none found'); }
 async function midiOn(ask) {
@@ -1387,7 +1409,7 @@ $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(text); say('copied'); }
   catch (e) { const a = document.createElement('textarea'); a.value = text; a.id = 'copytext'; a.setAttribute('aria-label', 'Settings to copy'); a.style.cssText = 'width:100%;height:150px;font:15px monospace'; if (!$('copytext')) $('copy').parentNode.after(a); $('copytext').value = text; $('copytext').select(); say(''); }
 };
-const PIC = { WAVE, NOTES, MIC, NOMIC, ARROW, CHAIN, DOWN: '<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.4 4.3 6 7.9l3.6-3.6"/></svg>' }; docs($('guide')); $('flow').innerHTML = flow(); for (const e of document.querySelectorAll('[data-i]')) e.innerHTML = PIC[e.dataset.i] || SVG(ICON[e.dataset.i]);
+const PIC = { WAVE, NOTES, MIC, NOMIC, ARROW, CHAIN, DOWN: '<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.4 4.3 6 7.9l3.6-3.6"/></svg>' }; docs($('guide')); $('kb').innerHTML = kbPic(); $('flow').innerHTML = flow(); for (const e of document.querySelectorAll('[data-i]')) e.innerHTML = PIC[e.dataset.i] || SVG(ICON[e.dataset.i]);
 if (fine) { $('how').hidden = false; $('how').innerHTML = [['1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4', 'track buttons'], ['F', 'function'], ['space', 'play'], ['\u2191</kbd> <kbd>\u2193', 'rocker'], ['\u2212</kbd> <kbd>+', 'minus, plus']].map(([k, w]) => `<span><kbd>${k}</kbd> ${w}</span>`).join(''); } else for (const e of document.querySelectorAll('.keyb_')) e.hidden = true;
 const watch = new ResizeObserver(size); watch.observe(roll);
 
@@ -1524,7 +1546,7 @@ async function openItem(it, first) {         /* first: the song comes to the fir
 const CROSS = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>';
 function history() {
   const now = itemOf(nowK); put($('allSaid'), kept ? '' : 'not saved in this browser'); $('allNew').hidden = !!items.length || !!job;
-  if (gone) { const b = document.createElement('button'); b.type = 'button'; b.className = 'act'; b.style.marginInlineStart = '10px'; b.textContent = 'undo'; b.onclick = () => { const it = gone; gone = null; items = [...items, it].sort((x, y) => y.used - x.used); remember(it, true); $('allSaid')._t = ''; tabs(); history(); }; $('allSaid')._t = ''; $('allSaid').replaceChildren(`${gone.name} deleted`, b); }
+  if (gone) { const b = document.createElement('button'); b.type = 'button'; b.className = 'act'; b.style.marginInlineStart = '10px'; b.textContent = 'undo'; b.onclick = () => { const it = gone; if (!it) return; gone = null; items = [...items, it].sort((x, y) => y.used - x.used); remember(it, true); $('allSaid')._t = ''; tabs(); history(); }; $('allSaid')._t = ''; $('allSaid').replaceChildren(`${gone.name} deleted`, b); }
   const row = i => { const li = document.createElement('li'), e = document.createElement('button'), b = document.createElement('b'), t = document.createElement('small'), x = document.createElement('button'), own = items.includes(i); e.type = x.type = 'button'; e.className = 'song'; li.classList.toggle('now', i === now); e.setAttribute('aria-current', i === now); b.textContent = i.name; t.textContent = [i.artist, clock(i.len || i.seconds), own && since(i.made)].filter(Boolean).join(', '); e.append(b, t);
     e.onclick = async () => { await openItem(i, true); if (!wide.matches) panel('', $('more')); }; x.className = 'off'; x.innerHTML = CROSS; x.setAttribute('aria-label', `Delete ${i.name}`); x.onclick = () => removeItem(i); li.append(e, knob(i, 'row')); if (own) li.append(x); return li; };
   $('rows').replaceChildren(...items.map(row)); $('tries').replaceChildren(...tries.map(row)); $('tryBox').hidden = !tries.length;
@@ -1541,7 +1563,7 @@ function about() {                           /* all about one song */
   $('cutBox').hidden = !it.cut && s > .93 * all; $('cutFull').setAttribute('aria-pressed', !it.cut); $('cutShort').setAttribute('aria-pressed', !!it.cut); $('cutMore').hidden = !it.cut; put($('cutNow'), clock(it.cut ? s : all)); put($('cutFull').lastElementChild, clock(all)); put($('cutShort').lastElementChild, clock(it.cut ? s : it.brief || s));
   if (it.cut) sectionRows(it);
 }
-const lengthOf = it => { const B = it.big; if (!B.list) return it.seconds; const bar = 240 / B.R.bpm; let n = 1.25; B.list.forEach((s, k) => { if (B.keep[k]) n += s.kind === 'start' && !k ? Math.min(s.z - s.a, bar > 2.3 ? 2 : 4) : s.z - s.a; }); if (B.list[0].kind !== 'start' || !B.keep[0]) n += bar < 1.7 ? 2 : 1; return n * bar; };
+const lengthOf = it => { const B = it.big; if (!B.list?.length) return it.seconds; const bar = 240 / B.R.bpm; let n = 1.25; B.list.forEach((s, k) => { if (B.keep[k]) n += s.kind === 'start' && !k ? Math.min(s.z - s.a, bar > 2.3 ? 2 : 4) : s.z - s.a; }); if (B.list[0].kind !== 'start' || !B.keep[0]) n += bar < 1.7 ? 2 : 1; return n * bar; };
 const NTH = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
 function sectionNames(l) {                   /* a verse goes on until something else comes */
   let v = 0, c = 0, p = 0; const last = l.map(s => s.kind === 'chorus').lastIndexOf(true), many = l.filter((s, k) => s.kind === 'chorus' && !(k && l[k - 1].kind === 'chorus' && l[k - 1].of === s.of)).length;
@@ -1583,20 +1605,28 @@ let nowT = ''; function changes() {          /* a tab keeps what the person chan
   const it = itemOf(nowK); if (it && !it.big && !it.asked) { it.asked = true; bigOf(it); } if (!it?.big?.now || tries.includes(it) || easyOn() || (live ? !certain() || nowK !== hash(it.big.now.l) : !send || it.big.now.l !== patch.l)) return; const v = { p: [...patch.p], g: [...patch.g], r: [...patch.r], s: patch.s && [...patch.s], m: patch.m, l: patch.l, ...ownOf(patch), f: [...phys] }, t = it.id + JSON.stringify([signs(v), v.f]); if (t === nowT) return; const first = !nowT.startsWith(it.id); nowT = t; if (first) return; const w = carry(it.big.now, v); w.f = live ? [0, 1, 2, 3].map(c => v.p[c * 12 + VOL] / 1000) : v.f; remember(it, true); if (cur === it && shelf === 'song') about(); if (dots?.it === it) dotsShown();
 }
 /* ---------- the page listens to a recording ---------- */
-const needRec = async () => { if (!window.Rec) await new Promise((ok, no) => { const s = $('listen'); if (s) { const e = document.createElement('script'); e.textContent = s.textContent; document.head.append(e); return ok(); } const e = document.createElement('script'); e.src = 'files/listen-64370961.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); }); };
+const needRec = async () => { if (!window.Rec) await new Promise((ok, no) => { const s = $('listen'); if (s) { const e = document.createElement('script'); e.textContent = s.textContent; document.head.append(e); return ok(); } const e = document.createElement('script'); e.src = 'files/listen-554d275e.js'; e.onload = ok; e.onerror = () => no(new Error('load')); document.head.append(e); }); };
 /* The file must come into the page at once. A recorder app on a phone gives a file that the browser can read only for a short time, or not at all */
 async function bytesOf(file) { for (let k = 0; ; k++) try { return await file.arrayBuffer(); } catch (e) { if (k > 3) throw new Error('unread'); await new Promise(r => setTimeout(r, 250 * (k + 1))); } }
+/* a MIDI file: its notes are the song, so the page does not listen. See midi() in listen/rec.js */
+const isMidi = b => { const u = new Uint8Array(b, 0, Math.min(b.byteLength, 68)); for (let i = 0; i + 4 <= u.length; i++) if (u[i] === 0x4D && u[i + 1] === 0x54 && u[i + 2] === 0x68 && u[i + 3] === 0x64) return true; return false; };
+function midiSong(m, file) {
+  const name = m.name || file.replace(/\.[^.]*$/, ''), w = { ...asSong(m.q), end: m.end }, was = itemOf(hash(w.l)), busy = last?.[0] && shelf !== 'new'; fromFile(w, name, m.end); const it = was || cur; cur = it; if (tries.includes(it)) ours(it);
+  it.said = busy ? '' : newSong(dress(it), it.name); talk(''); if (shelf === 'new') shelf = 'song';
+}
+const sane = x => { for (let i = 0; i < x.length; i++) if (!(x[i] - x[i] === 0)) x[i] = 0; return x; };   /* a broken file can have samples that are not numbers: they are silence */
 async function listen(file, early = bytesOf(file)) {
   early.catch(() => {}); if (busyRec) return; busyRec = true; talk(''); $('recAsk').hidden = true; $('recBar').hidden = false; quietOld(); job = { name: file.name.replace(/\.[^.]*$/, ''), part: 0 }; const tell = part => { job.part = part; atWork(part, `${Math.round(100 * part)}%`); tabs(); return sleepy(); };
   try {
     await tell(0); await needRec();
-    const bytes = await early, tag = Lyrics.tags(new Uint8Array(bytes), file.name), own_ = new Blob([bytes], { type: file.type }); let a; job.name = Lyrics.short(tag.title) || tag.title; try { a = await new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 22050).decodeAudioData(bytes); } catch (e) { throw new Error('open'); }
-    if (a.duration < 8) throw new Error('short'); if (a.duration > 720) throw new Error('long'); const l = a.getChannelData(0), r = a.numberOfChannels > 1 ? a.getChannelData(1) : l, x = new Float32Array(a.length), side = r === l ? null : new Float32Array(a.length); for (let i = 0; i < x.length; i++) { x[i] = (l[i] + r[i]) / 2; if (side) side[i] = (l[i] - r[i]) / 2; }   /* a singer is mostly in the middle of the stereo sound, so the page listens to both */
-    let top = 0; for (const v of x) top = Math.max(top, Math.abs(v)); if (top < .002) throw new Error('silent'); if (top < .25) for (let i = 0, k = .7 / top; i < x.length; i++) { x[i] *= k; if (side) side[i] *= k; }   /* a microphone can be quiet */ const names = { artist: tag.artist, title: tag.title, seconds: a.duration }, own = tag.text ? Lyrics.parse(tag.text) : null, inside = own?.lines.length ? { ...own, ...names, own: 'sound file' } : null, ask = !inside?.timed && tag.artist && tag.title ? answer(names, inside) : inside && { list: [inside] }, hand = Rec.thread(notesCode()); let R, q; try { ({ R, q } = await hand.run('read', { x, side, raw: REC_NETS }, [x.buffer, ...side ? [side.buffer] : []], p => tell(...p))); } finally { hand.end(); } R.N = Rec.nets(REC_NETS);
+    const bytes = await early; if (isMidi(bytes)) { await tell(.5); const m = Rec.midi(new Uint8Array(bytes)); if (!m) throw new Error('open'); midiSong(m, file.name); } else {
+    const tag = Lyrics.tags(new Uint8Array(bytes), file.name), own_ = new Blob([bytes], { type: file.type }); let a; job.name = Lyrics.short(tag.title) || tag.title; try { a = await new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 22050).decodeAudioData(bytes); } catch (e) { throw new Error('open'); }
+    if (a.duration < 8) throw new Error('short'); if (a.duration > 720) throw new Error('long'); const l = sane(a.getChannelData(0)), r = a.numberOfChannels > 1 ? sane(a.getChannelData(1)) : l, x = new Float32Array(a.length), side = r === l ? null : new Float32Array(a.length); for (let i = 0; i < x.length; i++) { x[i] = (l[i] + r[i]) / 2; if (side) side[i] = (l[i] - r[i]) / 2; }   /* a singer is mostly in the middle of the stereo sound, so the page listens to both */
+    let top = 0; for (const v of x) top = Math.max(top, Math.abs(v)); if (top < .002) throw new Error('silent'); if (top < .25) for (let i = 0, k = .7 / top; i < x.length; i++) { x[i] *= k; if (side) side[i] *= k; }   /* a microphone can be quiet */ const names = { artist: tag.artist, title: tag.title, seconds: a.duration }, own = tag.text ? Lyrics.parse(tag.text) : null, inside = own?.lines.length ? { ...own, ...names, own: 'sound file' } : null, ask = !inside?.timed && tag.artist && tag.title ? answer(names, inside) : inside && { list: [inside] }, hand = Rec.thread(notesCode()); let R, q; try { ({ R, q } = await hand.run('read', { x, side, raw: REC_NETS }, [x.buffer, ...side ? [side.buffer] : []], p => tell(...p))); } finally { hand.end(); } if (!R.S || !(q.g[0] >= 60)) throw new Error('none'); R.N = Rec.nets(REC_NETS);   /* a sound without a beat and without notes, for example one tone: that is no song */
     const same = items.find(i => i.file === file.name && Math.abs(i.seconds - a.duration) < .6), m = new Audio(); m.src = URL.createObjectURL(own_); m.onended = m.onpause = () => $('recOld').setAttribute('aria-pressed', 'false'); R.parts = q.parts;
     const it = { id: same?.id || newId(), name: tag.guess ? file.name.replace(/\.[^.]*$/, '') : Lyrics.short(tag.title) || tag.title, artist: tag.artist, file: file.name, seconds: a.duration, full: (R.to - R.from) * 240 / R.bpm, made: Date.now(), used: Date.now(), k: same ? same.k : [], ends: same ? same.ends : {}, cut: false, want: 110, parts: q.parts, bpm: q.g[0], q: names, old: { m, file, blob: own_, j: 0, lag: .06 } };
-    it.big = { R, full: asSong(q), found: null }; it.big.now = version(it); arrange(it); const was = last?.[0] && shelf !== 'new'; addItem(it); cur = it; it.said = was ? '' : newSong(it.big.now, it.name); talk(''); if (shelf === 'new') shelf = 'song'; await lyrics(it, ask); if (opt.cut && !was) { it.cut = true; await apply(it); } else remember(it, true); if (opt.voice !== false) setTimeout(() => takeParts(it));
-  } catch (e) { talk(({ open: `cannot open ${file.name}${/\.(mp3|wav)$/i.test(file.name) ? '' : ', try an mp3'}`, short: 'too short, 8 seconds or more', long: 'too long, 12 minutes or less', silent: 'no sound in this file', unread: 'cannot read this file, use record', load: 'offline, try again' })[e.message] || `not possible: ${e.message}`); }
+    it.big = { R, full: asSong(q), found: null }; it.big.now = version(it); arrange(it); const was = last?.[0] && shelf !== 'new'; addItem(it); cur = it; it.said = was ? '' : newSong(it.big.now, it.name); talk(''); if (shelf === 'new') shelf = 'song'; await lyrics(it, ask); if (opt.cut && !was) { it.cut = true; await apply(it); } else remember(it, true); if (opt.voice !== false) setTimeout(() => takeParts(it)); }
+  } catch (e) { talk(({ open: `cannot open ${file.name}${/\.(mp3|wav)$/i.test(file.name) ? '' : ', try an mp3'}`, short: 'too short, 8 seconds or more', long: 'too long, 12 minutes or less', silent: 'no sound in this file', none: 'no music in this file', unread: 'cannot read this file, use record', load: 'offline, try again' })[e.message] || `not possible: ${e.message}`); }
   job = null; $('recBar').hidden = true; $('recAsk').hidden = false; busyRec = false; screen(); tabs();
 }
 /* ---------- the real parts: the page takes the recording apart, and each button can play its part in time with the song. See "real sounds" in core.c.
@@ -1651,7 +1681,7 @@ async function takeParts(it, file) {         /* file: the recording again */
   if (taking) { if (taking.it !== it && !line_.some(l => l[0] === it)) line_.push([it, file]); it.waits = true; return cur === it && partsNow(); } const t = taking = { it, part: 0 }, show = () => { if (cur === it && shelf === 'song') partsNow(); }; it.noParts = ''; it.waits = false; show(); let hand = null, lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) {}
   try {
     await needRec(); const R = it.big.R, blob = file || it.old?.blob; if (!blob) throw new Error('file'); if (!window.Split) { t.loads = true; show(); await needSplit(); t.loads = false; } let a; try { a = await new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, 44100).decodeAudioData(await blob.arrayBuffer()); } catch (e) { throw new Error('open'); }
-    if (Math.abs(a.duration - it.seconds) > .6) throw new Error('other'); const l = a.getChannelData(0), r = a.numberOfChannels > 1 ? a.getChannelData(1) : l; let top = 0; for (const x of r === l ? [l] : [l, r]) for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > top) top = v; }
+    if (Math.abs(a.duration - it.seconds) > .6) throw new Error('other'); const l = sane(a.getChannelData(0)), r = a.numberOfChannels > 1 ? sane(a.getChannelData(1)) : l; let top = 0; for (const x of r === l ? [l] : [l, r]) for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > top) top = v; }
     hand = Rec.thread(notesCode()); const all = []; let start = { n: a.length, rate: 44100, slow: R.slow, top }; await Split.run(l, r, p => { t.part = p; show(); }, (list, at, last) => { const q = hand.run('parts', { start, list, last }, list.map(x => x.buffer)); q.catch(() => {}); all.push(q); start = null; });
     t.end = true; show(); const kept = (await Promise.all(all)).at(-1), id = 'p' + newId() + Date.now().toString(36); await REALS.put({ id, ...kept }); it.pack = id; it.mask = kept.mask || 8; it.reals = {}; remember(it, true); await partsFile(it, hand); if (itemOf(nowK) === it && !live) setTimeout(partsNote, 300);
     if (R === it.big.R && !R.lite && !R.near) { t.notes = true; t.part = 0; show(); await betterNotes(it, hand, p => { t.part = p; show(); }).catch(() => {}); }   /* the notes from before are still there */
@@ -1845,6 +1875,6 @@ const hot = window.claude?.hot; hot?.snapshot?.(() => ({ ...patch, f: phys, o: o
 if (hot?.ready) hot.ready(begin); else begin(hot?.data);
 }
 </script>
-<script src="files/usb-ac2067de.js"></script>
+<script src="files/usb-c06fd654.js"></script>
 </body>
 </html>

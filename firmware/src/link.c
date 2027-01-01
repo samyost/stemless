@@ -620,6 +620,8 @@ static bool take_part(const uint8_t *f)
 	return true;
 }
 
+static bool keys;	/* the page has sent notes: if it goes away, no key stays down */
+
 /* While the page records with its microphone. 0: all sounds play, 1: no sound, 2 to 5: only this sound is silent, from the next bar on */
 static void quiet(uint8_t v)
 {
@@ -695,6 +697,12 @@ static bool take(const uint8_t *f, size_t n)
 	case 'q':
 		if (n == 2 && f[1] < 6) {
 			quiet(f[1]);
+		}
+		break;
+	case 'n':
+		for (size_t i = 1; i + 3 <= n; i += 3) {
+			keys = true;
+			(void)synth_post(M_MIDI, f[i], (f[i + 1] & 127) | (f[i + 2] & 127) << 7);
 		}
 		break;
 	case 'p':
@@ -843,6 +851,10 @@ static void link_thread(void *a, void *b, void *c)
 		}
 		if (quiet_till && (!atomic_get(&dtr) || k_uptime_get() > quiet_till)) {
 			quiet(0);		/* the page is gone: the sound must come back */
+		}
+		if (keys && !atomic_get(&dtr)) {
+			keys = false;
+			(void)synth_post(M_MIDI, 255, 0);
 		}
 		if (!atomic_get(&dtr)) {
 			if (real_loads()) {

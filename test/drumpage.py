@@ -22,7 +22,7 @@ with sync_playwright() as pw:
         if v.names()[3] == "Glass": break
     check("undo says that the drums are gone", v.names()[3] == "Glass" and said[-1] == "Undo Drums", v.names(), said); check("undo names the parts of the drums", {"Undo Beat", "Undo Kit", "Undo Tuning"} <= set(said), said)
     # record the faders without a held button
-    v.tap(1); v.wait(400); v.tap(1); v.wait(500); v.tap(FN); v.wait(150); v.tap(DN); v.wait(250); check("rocker down: it waits for a fader", v.say() == "Record Strings" and v.small() == "move a fader" and v.tone() == 1 and v.looks() == ['black', 'held', 'black', 'black'], v.say(), v.small(), v.looks()); v.shot("D8")
+    v.tap(1); v.wait(400); v.tap(1); v.wait(500); v.tap(FN); v.wait(150); v.tap(DN); v.wait(250); check("rocker down: it waits for a fader or for keys", v.say() == "Record Strings" and v.small() == "move a fader, play keys" and v.tone() == 1 and v.looks() == ['black', 'held', 'black', 'black'], v.say(), v.small(), v.looks()); v.shot("D8")
     for x in (.2, .7, .4, .9, .1): v.fader(1, x); v.wait(330)
     check("it records", v.say().startswith("Recording ") and v.icon() == 'loop', v.say()); v.shot("D9"); v.tap(PLAY); v.wait(250); check("Play: it repeats", v.say() == "Strings Loop", v.say()); v.wait(1300); m = v.state()['m']; check("the loop is in the page", m[4] >= 16 and m[17] > 2, m[:20]); check("the song plays on", v.icon() == 'stop')
     # the buttons stay down after one push: Function two times for the songs; the taps are hits

@@ -39,6 +39,8 @@
  *   'o' send the full song of this place, or the present song with 255
  *   'c' empty this place
  *   'v' the versions of a sound: its channel, 0 to 3, and what to do, see core_version()
+ *   'n' notes from a keyboard at the page: MIDI messages of 3 bytes each, see core_midi() in
+ *       core.c. When the page is gone, all keys are up. From version 0.20
  *   'q' the page records with its microphone. 2 to 5: this sound (0 to 3) is silent from the next
  *       bar on. 1: the music goes on without any sound. 0: all sounds play again, which also happens
  *       after 45 s, or when the page is gone
@@ -60,7 +62,7 @@
 #include <stdint.h>
 
 #define SL_NAME		"Stemless"
-#define SL_VERSION	"0.19.0"
+#define SL_VERSION	"0.20.0"
 
 struct link_info {		/* from the control loop */
 	uint16_t pos[4];	/* faders, 0..1023 */

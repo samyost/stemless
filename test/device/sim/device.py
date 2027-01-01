@@ -362,7 +362,11 @@ def voice():
     # another program has data there: only with a yes. And a chip that does not answer
     d = SP1(songs='/tmp/real_songs.bin'); d.cmd(f'emmc Fill {7471104 - 300000} 4000 3'); on(d); u = connect(d); d.run(1); r = u.files(songs_after(u, d)); ok('data of another program', r['chip'] == 4 and not r['ids'], r); h = d.get(f'emmc Hex {7471104 - 299999} 16'); r, _ = u.file(s1[0]); ok('the SP-1 does not write over it', r['load'] == 3 and d.get(f'emmc Hex {7471104 - 299999} 16') == h and 'writes 0' in d.get('emmc Status'), r)
     u.raw_send(b'F\2'); d.run(.5); r = u.files(songs_after(u, d)); ok('with a yes, the place is ours', r['chip'] == 2, r); r, _ = u.file(s1[0]); ok('and then a file can come', r['load'] == 2 and r['ids'] == ids[:1], r); clean(d, 'another program'); d.close()
-    d = SP1(songs='/tmp/real_songs.bin'); d.cmd('emmc Dead true'); on(d); u = connect(d); d.run(1.5); r = u.files(songs_after(u, d)); ok('the chip does not answer', r['chip'] == 1, r); r, _ = u.file(s1[0]); ok('no file then', r['load'] == 3, r); d.press('PLAY'); d.run(.05); d.release('PLAY'); d.run(1); s = now(d, u); ok('and the notes play', on_(s[0]) == (2, 0) and s[1]['state'][0] == 1 and s[1]['gaps'] == 0, s); clean(d, 'a dead chip'); d.close()
+    d = SP1(songs='/tmp/real_songs.bin'); d.cmd('emmc Dead true'); on(d); u = connect(d); d.run(7.); r = u.files(songs_after(u, d)); ok('the chip does not answer', r['chip'] == 1, r); r, _ = u.file(s1[0]); ok('no file then', r['load'] == 3, r); d.press('PLAY'); d.run(.05); d.release('PLAY'); d.run(1); s = now(d, u); ok('and the notes play', on_(s[0]) == (2, 0) and s[1]['state'][0] == 1 and s[1]['gaps'] == 0, s); clean(d, 'a dead chip'); d.close()
+    # a bad moment when the SP-1 looks at the chip after its start: it looks again, and no file loses its place
+    for good, what in ((0, 'the chip cannot say how large it is'), (1, 'the first block of our part cannot be read'), (2, 'the first block of a file cannot be read')):
+        d = SP1(songs='/tmp/real_songs.bin'); d.cmd(f'emmc Load "{mem}"'); d.cmd(f'emmc GoodFirst {good}'); d.cmd('emmc WrongReads 3'); on(d); u = connect(d); d.run(5.); r = u.files(songs_after(u, d)); ok(f'a bad start, {what}: the SP-1 looks again, and the file is there', r['chip'] == 2 and r['ids'] == [q['id']], r)
+        d.press('PLAY'); d.run(.05); d.release('PLAY'); x = hear(d, 3); ok('and the voice plays', where(x[2 * 48000:], 2 + y0, 1.)[1] > .995); clean(d, what); d.close()
 
 def parts():
     """all four real parts of a song: they come from the page in one file, and each button goes from its real part to the synth and to off"""
@@ -722,13 +726,189 @@ def garbage():
         open('/tmp/junk.bin', 'wb').write(np.random.default_rng(seed).integers(0, 256, 0x38000, np.uint8).tobytes() if seed < 2 else bytes(0x38000)); d = SP1(songs='/tmp/junk.bin'); on(d); u = connect(d); s = last(u.take()); ok('no songs, default settings', s['more'][2] == 0, s['more']); d.tap('PLAY'); d.run(.4); x = song([R(1, 4, 6, 1)] * 4); u.send(b'w\x02' + x); d.run(.8); ok('the first save works, without a noise', gaps(d) == 0 and last(u.take())['more'][2] == 4, d.get('nvmc Status')); d.tap('PLAY'); d.run(14); d.cmd('nvmc Save "/tmp/clean.bin"'); clean(d, 'garbage'); d.close()
         d = SP1(songs='/tmp/clean.bin'); on(d); u = connect(d); G = songs_in(u, d); ok('and the song is there after a new start', G[2] and G[2][0][:106] == x[:106] and sorted(n for n in G if G[n]) == [2, 12, 13, 14, 15], [n for n in G if G[n]]); d.close()      # with the four sample songs of a new SP-1
 
+def keys():
+    """a MIDI keyboard plays while the SP-1 records, and the notes become the loop of that button. Notes can also come from the page, over its own link"""
+    m = lambda st, a, b=0: bytes([st >> 4, st, a, b]).hex(); send = lambda *l: d.cmd(f'usbd SendMidi "{"".join(m(*x) for x in l)}"')
+    def hear(sec, name='/tmp/keys.raw'): d.cmd(f'i2s Record "{name}"'); d.run(sec); d.cmd('i2s Record ""'); return np.fromfile(name, np.int32).reshape(-1, 2).mean(1) / 2 ** 23
+    def pitch(x):                                             # the lowest strong part of the sound: the organ turns, so its octave is the loudest part at some moments
+        X = np.abs(np.fft.rfft(x * np.hanning(len(x)), 1 << 17))[200:]; k = int(np.argmax(X > .3 * X.max())); k += int(np.argmax(X[k:k + 60])); return 69 + 12 * np.log2(k + 200) - 12 * np.log2(440 * (1 << 17) / 48000)
+    def last_step(): S = FR(u.take(), 'S'); until.s = state(S[-1])['state'][1] if S else until.s; return until.s
+    def until(step):                                          # the start of a step of the bar, as the page sees it
+        while last_step() == step: d.run(.004)
+        while last_step() != step: d.run(.004)
+    def of(mv, c): i = 20 + sum(mv[16:16 + c]); return [(x >> 9, x >> 7 & 3, x & 127) for x in mv[i:i + mv[16 + c]]]
+    until.s = 0; d = SP1(); on(d); u = connect(d); u.take(); rows = [R(8, 1, 5), R(4, 0, 0), R(5, 0, 0), R(4, 0, 11, 0, 4)]
+    for q in rows[:3]: q[10] = 1                              # only the last button sounds
+    u.song(255, [1, 65, *struct.unpack('<65H', song(rows, g=(120, 0, 0, 0, 0, 13, 0)))]); d.run(.3); u.take()
+    # notes from the page
+    u.raw_send(b'n' + bytes([0x93, 69, 100])); x = hear(.5); p = pitch(x[9600:]); ok('a note from the page, over its link', abs(p - 69) < .1 and np.abs(x).max() > .005, (p, np.abs(x).max())); u.raw_send(b'n' + bytes([0x83, 69, 0])); d.run(3.5); ok('the key is up: it ends', np.abs(hear(.1)).max() < 1e-3)
+    u.raw_send(b'n' + bytes([0x93, 64, 100, 0x93, 67, 100])); d.run(.3); a = np.abs(hear(.1)).max(); u.close(); d.run(4.); b = np.abs(hear(.1)).max(); ok('two notes in one message, and then the page goes away while the keys are down: no note stays', a > .005 and b < 1e-3, (a, b)); u = connect(d); u.take()
+    # record without a held button: Function, the rocker down, keys, Play
+    d.tap('T4'); d.run(.15); d.tap('FUNC'); d.run(.15); d.tap('RDN'); d.run(.2); s = last(songs_after(u, d)); ok('the rocker starts the clock, and the SP-1 waits for a key', s['state'][0] == 1, s['state'][:4])
+    until(0); send((0x93, 60, 100)); d.run(.2); send((0x83, 60)); until(4); send((0x93, 64, 100)); d.run(.2); send((0x83, 64)); until(8); send((0x93, 67, 100), (0x93, 71, 100), (0x93, 74, 100)); d.run(.4); send((0x83, 67), (0x83, 71), (0x83, 74)); until(0); until(8); until(0); d.tap('PLAY', hold=.05, after=0); d.run(.3)
+    fr = songs_after(u, d); mv = moves(fr); e = of(mv, 3) if mv else []; pt = [(a_, v) for a_, l, v in e if l == 0]; ty = [(a_, v) for a_, l, v in e if l == 1]; s = last(fr)
+    ok('Play ends it: a loop of two bars with the two notes and the chord', mv is not None and mv[12] == 32 and [q for q in pt if q[1] != 127] == [(0, 36), (4, 40), (8, 43)] and sum(v == 127 for _, v in pt) == 3 and ty == [(0, 0), (8, 4)] and mv[13] == 32, (mv and mv[:20], e)); ok('and the song plays on', s['state'][0] == 1, s['state'][:4])
+    until(0); until(8); until(0); x = hear(.2); p = pitch(x); until(8); y = hear(.3); q = pitch(y); ok('the loop plays the first note, and then the chord', abs(p - 60) < .15 and min(abs(q - n) for n in (67, 71, 74, 79)) < .15, (p, q)); ok('no gaps', gaps(d) == 0, gaps(d))
+    # with a held button: two fast pushes, and the second one stays down
+    until(0); until(12); d.tap('T4', hold=.06, after=0); d.run(.12); d.press('T4'); until(0); send((0x93, 72, 100)); d.run(.3); send((0x83, 72)); until(8); send((0x93, 76, 100)); d.run(.3); send((0x83, 76)); until(15); d.run(.1); d.release('T4'); d.run(.3)
+    mv = moves(songs_after(u, d)); e = [(a_, v) for a_, l, v in (of(mv, 3) if mv else []) if l == 0 and v != 127]; ok('the button stays down while the keys play: a loop of one bar', mv is not None and mv[12] == 16 and e == [(0, 48), (8, 52)], (mv and mv[:20], e))
+    # the drums: Function and the rocker up. The keys of the drum list are fingers
+    d.tap('FUNC'); d.run(.15); d.tap('RUP'); d.run(.3)
+    for st, n in ((0, 36), (4, 38), (8, 36), (12, 38), (14, 42)): until(st); send((0x99, n, 110)); d.run(.05); send((0x89, n))
+    until(2); mv = moves(songs_after(u, d)); h = {a_: v & 15 for a_, l, v in (of(mv, 0) if mv else []) if l == 2 and v > 64}; ok('the drum keys are in the beat', h.get(0, 0) & 1 and h.get(4, 0) & 2 and h.get(8, 0) & 1 and h.get(12, 0) & 2 and h.get(14, 0) & 4, h); d.tap('FUNC'); d.run(.3); d.tap('PLAY'); d.run(.5)
+    s = last(songs_after(u, d)); ok('no gaps at the end', gaps(d) == 0 and s['gaps'] == 0, (gaps(d), s['gaps'], s['load'], s['peak'])); clean(d, 'keys'); d.close()
+
+def chaos(seconds=None, seed=None):
+    """all hard things at the same time: the four real parts of a song on a slow memory chip that makes mistakes, a keyboard that sends very many notes, notes from the page, a loose cable, a page that comes and goes, and a wild user with takes. No fault, no gap, and at the end the SP-1 is as good as new"""
+    seconds = seconds or float(os.environ.get('CHAOS_S', 80)); seed = int(os.environ.get('CHAOS_SEED', 21)) if seed is None else seed; r = random.Random(seed); D = '/tmp/real_/'; chip = '/tmp/chaos_chip.bin'; os.makedirs(D, exist_ok=True)
+    if not os.path.exists(D + 'four.json'): subprocess.run(['node', os.path.join(HERE, '../../real.cjs'), D], check=True)
+    q = json.load(open(D + 'four.json')); y = np.fromfile(D + 'sum.f32', np.float32)
+    def hear(sec, name=f'/tmp/chaos{seed}.raw'): d.cmd(f'i2s Record "{name}"'); d.run(sec); d.cmd('i2s Record ""'); return np.fromfile(name, np.int32).reshape(-1, 2).mean(1) / 2 ** 23
+    def like(x): n = 1 << int(np.ceil(np.log2(len(y) + len(x)))); c = np.fft.irfft(np.fft.rfft(y, n) * np.conj(np.fft.rfft(x, n)), n)[:len(y) - len(x) + 1]; e = np.cumsum(np.r_[0, y.astype(float) ** 2]); v = c / np.sqrt((e[len(x):] - e[:len(c)]) * np.sum(x ** 2) + 1e-9); return float(v.max())
+    def pitch(x):                                             # the lowest strong part of the sound: the organ turns, so its octave is the loudest part at some moments
+        X = np.abs(np.fft.rfft(x * np.hanning(len(x)), 1 << 17))[200:]; k = int(np.argmax(X > .3 * X.max())); k += int(np.argmax(X[k:k + 60])); return 69 + 12 * np.log2(k + 200) - 12 * np.log2(440 * (1 << 17) / 48000)
+    if not os.path.exists(chip):                              # the page brings the four real parts one time
+        d = SP1(); on(d); u = connect(d); d.run(.5); u.song(255, q['notes']); d.run(.3); g, _ = u.file(open(D + 'four.bin', 'rb').read(), sec=200); assert g and g['load'] == 2, g; d.run(2); d.cmd(f'emmc Save "{chip}"'); d.close()
+    d = SP1(); d.cmd(f'emmc Load "{chip}"'); d.cmd('radio Device "buds" "112233445566" 0x240418 -48 true true'); on(d); u = connect(d); d.run(.8); g = u.files(songs_after(u, d)); ok('the memory chip has the four real parts', bool(g) and q['id'] in g['ids'], g); u.song(255, q['notes']); d.run(.3); d.tap('PLAY'); S1 = [open(D + f's{k}.bin', 'rb').read() for k in range(6)]
+    at = symbol('nrfx_clock_irq_handler'); N = ['T1', 'T2', 'T3', 'T4', 'PLAY', 'MINUS', 'PLUS', 'RDN', 'RUP', 'FUNC']; down = set(); kdown = set(); pdown = set(); log = []; seen = Counter(); first = []; box = dict(opened=True, worst=0, k=None, woke=0)
+    plugged = lambda: d.get('panel Usb').strip().lower().startswith('true'); hexm = lambda st, a=0, b=0: bytes([15 if st >= 0xF0 else st >> 4, st, a, b]).hex()
+    def usb_keys(*l): d.cmd('usbd SendMidi "' + ''.join(hexm(*x) for x in l) + '"')
+    def a_key(S, ch=None):                                    # one message of a keyboard: a key goes down, or a key that is down comes up
+        if S and r.random() < .45: k = r.choice(sorted(S)); S.discard(k); return (0x80 | k[0], k[1], r.randrange(128)) if r.random() < .8 else (0x90 | k[0], k[1], 0)
+        c = r.choice((0, 1, 2, 3, 9, r.randrange(16))) if ch is None else ch; n = r.randrange(128) if r.random() < .15 else r.randrange(36, 85); S.add((c, n)); return (0x90 | c, n, r.randrange(1, 128))
+    def up(): [d.release(n) for n in sorted(down)]; down.clear()
+    def both(): up(); d.press('FUNC'); d.run(.06); d.press('PLAY'); d.run(1.15); d.release('PLAY'); d.run(.04); d.release('FUNC'); d.run(.2)
+    def buttons():
+        n = r.choice(N)
+        if n in down: d.release(n); down.discard(n); log.append((round(d.t, 2), n + ' up'))
+        elif len(down) < 3 and not ({n} | down) >= {'T1', 'T4'}: d.press(n); down.add(n); log.append((round(d.t, 2), n + ' down'))
+    def fader(): d.fader(r.randrange(1, 5), r.random())
+    def keys_(): usb_keys(*[a_key(kdown) for _ in range(r.choice((1, 1, 2, 3, 5)))])
+    def flood(): usb_keys(*[a_key(kdown) for _ in range(r.choice((40, 90, 200)))])
+    def other():                                              # what a keyboard or a sequencer sends apart from keys
+        c = r.randrange(16); k = r.randrange(8)
+        if k == 0: usb_keys((0xB0 | c, 64, r.choice((0, 127))))
+        elif k == 1: usb_keys((0xB0 | c, r.choice((120, 123, 121, 1, 7, 10, 0, 32)), r.randrange(128)))
+        elif k == 2: usb_keys((0xE0 | c, r.randrange(128), r.randrange(128)), (0xA0 | c, r.randrange(128), r.randrange(128)))
+        elif k == 3: d.cmd(f'usbd SendMidi "{bytes([0xC, 0xC0 | c, r.randrange(128), 0, 0xD, 0xD0 | c, r.randrange(128), 0]).hex()}"')
+        elif k == 4: d.cmd('usbd SendMidi "' + '0ff80000' * r.choice((1, 24, 96)) + '0ffa00000ffc00000ffe0000"')
+        elif k == 5: d.cmd('usbd SendMidi "04f07e7f0409010407017ff70000000005f70000"')
+        else:                                                 # anything: four bytes for each message. A note that starts so gets its key-up at the end
+            b = r.randbytes(4 * r.randrange(1, 9)); [kdown.add((b[i + 1] & 15, b[i + 2] & 127)) for i in range(0, len(b), 4) if b[i + 1] >> 4 == 9]; d.cmd(f'usbd SendMidi "{b.hex()}"')
+    def page_keys():
+        if not box['opened']: return
+        k = r.random()
+        if k < .75: m = [a_key(pdown) for _ in range(r.choice((1, 1, 2, 4, 12)))]; u.raw_send(b'n' + bytes(x for q_ in m for x in q_))
+        elif k < .85: u.raw_send(b'n' + bytes([0xB0 | r.randrange(16), r.choice((64, 123, 120)), r.choice((0, 127))]))
+        else: b = r.randbytes(r.randrange(0, 14)); [pdown.add((b[i] & 15, b[i + 1] & 127)) for i in range(0, len(b) - 2, 3) if b[i] >> 4 == 9]; u.raw_send(b'n' + b)
+    def chip_():
+        k = r.random()
+        if k < .6: d.cmd(f'emmc ReadUs {r.choice((0, 0, 300, 1200, 2500, 6000))}')
+        elif k < .8: d.cmd(f'emmc WrongReads {r.randrange(1, 4)}')
+        else: d.cmd(f'emmc DeafOrders {r.randrange(1, 3)}')
+    def cable():
+        k = r.random()
+        if k < .55: r.random() < .3 and d.cmd(f'panel Bounce {at}'); d.cmd('panel ' + ('Unplug' if plugged() else 'Plug')); box['opened'] = False
+        elif k < .8 and plugged(): d.cmd('usbd Suspend'); d.run(r.choice((.05, .5, 2.))); d.cmd('usbd ResumeBus')
+        elif plugged(): d.cmd('usbd BusResetNow'); box['opened'] = False
+    def page():
+        if plugged(): box['opened'] = not box['opened']; (u.open if box['opened'] else u.close)()
+    def take():                                               # two fast pushes, and the second one stays down while keys play
+        up(); c = r.randrange(4); b = f'T{c + 1}'; d.tap(b, hold=.05, after=0); d.run(.1); d.press(b); down.add(b)
+        for _ in range(r.randrange(1, 9)): usb_keys(*[a_key(kdown, c) for _ in range(r.choice((1, 1, 1, 3, 4)))]); d.run(r.choice((.03, .1, .25, .5)))
+        if r.random() < .7: d.release(b); down.discard(b)
+    def latch():                                              # Function, the rocker down, keys, Play
+        up(); d.tap('FUNC', hold=.06, after=.05); d.tap('RDN', hold=.05, after=.1)
+        for _ in range(r.randrange(0, 9)): usb_keys(*[a_key(kdown, r.choice((15, 15, r.randrange(4)))) for _ in range(r.choice((1, 1, 1, 3, 4)))]); d.run(r.choice((.03, .1, .25, .5)))
+        if r.random() < .7: d.tap('PLAY', hold=.05, after=.05)
+    def drums_():                                             # Function, the rocker up: fingers and drum keys
+        up(); d.tap('FUNC', hold=.06, after=.05); d.tap('RUP', hold=.05, after=.1)
+        for _ in range(r.randrange(0, 12)):
+            if r.random() < .5: d.tap(r.choice(('T1', 'T2', 'T3', 'T4')), hold=.04, after=r.choice((.03, .1, .2)))
+            else: n = r.choice((35, 36, 38, 39, 40, 42, 46, 49, r.randrange(128))); c = r.choice((9, 9, r.randrange(16))); usb_keys((0x90 | c, n, 100), (0x80 | c, n)); d.run(r.choice((.03, .1, .2)))
+        if r.random() < .7: d.tap('FUNC', hold=.06, after=.05)
+    def song_():
+        if not box['opened']: return
+        rows = lambda: [[r.randrange(12), r.randrange(1, 7), r.randrange(12), r.randrange(14), r.randrange(1001), r.randrange(9), r.randrange(3), 1, r.randrange(5), r.randrange(3), 0, 800] for _ in range(4)]; k = r.random(); one = [1, 65, *struct.unpack('<65H', song(rows(), g=(r.randrange(60, 181), 0, 100, 100, 0, 13, 0)))]
+        if k < .4: u.song(255, q['notes'])
+        elif k < .6: u.song(255, one)
+        elif k < .8: T = tape([0, 1, 0, 2], song_parts(r, 3, False)); u.song(255, one + [3, len(T), *T])
+        else: u.song(r.randrange(8), one)
+    def mode():
+        if box['opened']: u.raw_send(r.choice((b'a\0', b'a\1', b'a\1', b'a\2', b'e\0', b'e\1', b'r\0', b'r\1')))
+    def fast(): up(); n = r.choice(('RUP', 'RDN')); d.press(n); d.run(r.choice((.5, 1., 2.))); d.release(n)
+    def lock_():
+        both(); usb_keys(*[a_key(kdown) for _ in range(4)]); d.run(r.choice((.2, 1., 2.)))
+        if r.random() < .8: both()
+    def phones(): d.cmd(f'panel Phones {r.random() < .5}')
+    def link_():                                              # the other messages of a page, and broken ones
+        if not box['opened']: return
+        k = r.random()
+        if k < .3: u.raw_send(r.choice((b'h', b'd', b'o\xff', b'o' + bytes([r.randrange(16)]), b'v' + bytes([r.randrange(4), r.randrange(10)]), b'q' + bytes([r.randrange(6)]), b'q\0', b'c' + bytes([r.randrange(16)]))))
+        elif k < .7: u.raw_send(bytes([r.choice(b'acdehopqrvxyzACDEGHKLMNPQRST')]) + r.randbytes(r.randrange(0, 9)))      # not 'n': page_keys has those, and it knows which keys are down
+        else: d.cmd(f'usbd Send "{r.randbytes(r.randrange(1, 300)).hex()}"')
+    def off_(): up(); usb_keys(*[a_key(kdown) for _ in range(8)]); d.press('FUNC'); d.run(3.3); d.release('FUNC'); d.run(r.choice((.1, .5, 1.5)))      # Function for 3 s: off. The loop below turns it on again
+    def file_():                                              # the page brings the original sounds of another song, or only a part of them
+        if not box['opened']: return
+        b = r.choice(S1); n = len(b) // 512; u.raw_send(b'F\0' + b[4:8] + struct.pack('<I', n)); d.run(.3); p_ = os.path.join(d.dir, 'send.bin'); open(p_, 'wb').write(b''.join(frame(b'F\1' + struct.pack('<I', k) + b[512 * k:512 * k + 512]) for k in [*range(1, n), 0][:r.choice((None, None, 40, 150))])); d.cmd(f'usbd SendFile "{p_}"')
+    def bt_():                                                # Bluetooth headphones: on, off, others, and headphones that go away
+        k = r.random()
+        if k < .3: box['opened'] and u.raw_send(b'b' + bytes([r.randrange(3)]))
+        elif k < .6: up(); d.press('MINUS'); d.run(.03); d.press('PLUS'); d.run(r.choice((1.15, 3.2))); d.release('PLUS'); d.run(.02); d.release('MINUS')
+        elif k < .85: d.cmd(f'radio Device "buds" "112233445566" 0x240418 -48 {r.choice(("true", "false"))} true')
+        else: d.cmd(f'radio Noise {r.randrange(1, 40)}')
+    def pick_(): up(); d.tap('FUNC', hold=.06, after=.05); d.tap(r.choice(('T1', 'T2', 'T3', 'T4', 'MINUS', 'PLUS')), hold=r.choice((.05, .05, 1.3)), after=.05)      # the songs: go to one, save one, another bank
+    def undo_(): up(); d.press('FUNC'); d.run(.05); [d.tap(r.choice(('MINUS', 'MINUS', 'PLUS')), hold=.04, after=.04) for _ in range(r.randrange(1, 7))]; d.release('FUNC')
+    def ver_(): up(); n = r.choice(('RUP', 'RDN')); d.press(n); d.run(.05); d.tap(r.choice(('T1', 'T2', 'T3', 'T4')), hold=r.choice((.05, .05, 1.2)), after=.05); d.release(n)      # the versions of a sound
+    acts = [(30, buttons), (12, fader), (12, keys_), (2, flood), (4, other), (6, page_keys), (4, chip_), (4, cable), (4, page), (3, take), (2, latch), (2, drums_), (3, song_), (2, mode), (2, fast), (1, lock_), (1, phones), (2, up), (3, link_), (1, off_), (2, file_), (2, bt_), (2, pick_), (2, undo_), (2, ver_)]; W = [w for w, _ in acts]; t1 = d.t + seconds; HANDS = (buttons, take, latch, drums_, fast, lock_, off_, bt_, pick_, undo_, ver_, up); box['hands'] = d.t
+    while d.t < t1:
+        f = r.choices([f for _, f in acts], W)[0]; log.append((round(d.t, 2), f.__name__)); seen[f.__name__] += 1; f(); box['hands'] = d.t if f in HANDS or down else box['hands']; d.run(r.choice((.01, .03, .06, .15, .4)))
+        if 'FUNC' in down and r.random() < .3: d.release('FUNC'); down.discard('FUNC'); box['hands'] = d.t; log.append((round(d.t, 2), 'FUNC up, by itself')); d.run(.3)      # 3 seconds would turn it off
+        fr = u.take(); S = FR(fr, 'S')
+        if S:
+            k = box['k'] = last(fr); top = max(state(g)['peak'] for g in S)
+            if top > box['worst']: box['worst'] = top; box['at'] = log[-3:]
+        why = d.faults(); why = why if why != 'none' else 'a gap' if gaps(d) or (S and k['gaps']) else ''
+        if len(S) > 3 and not down and d.t - box['hands'] > .25 and k['down'] and 'running True' in d.get('i2s Status') and 'stuck' not in box: box['stuck'] = (round(d.t, 2), k['down'], [state(g)['down'] for g in S][-12:], d.get('panel Held "FUNC"'), log[-30:])      # no finger is on a button, but the SP-1 thinks that one is down. Only while it is on: the last message before it turns off is old
+        if why and not first: first.append((round(d.t, 2), why[:300], log[-25:]))
+        if 'running False' in d.get('i2s Status'): up(); d.press('FUNC'); d.run(1.9); d.release('FUNC'); d.run(.3); box['opened'] = False; box['woke'] += 1; 'running False' in d.get('i2s Status') or d.tap('PLAY'); box['hands'] = d.t
+    ok(f'{seconds:.0f} s of all of it (seed {seed}): no restart, no fault', 'watchdog' not in d.faults() and d.faults() == 'none', first or d.faults()[:300]); ok('no gaps', gaps(d) == 0 and not (first and first[0][1] == 'a gap'), (d.get('i2s Status'), first)); print('      what happened', dict(seen), '| peak load', box['worst'], 'after', box.get('at'), '| woke it', box['woke'], 'times | chip', d.get('emmc Status'), '| flash', d.get('nvmc Status'), '| starts', d.get('boot Starts'))
+    # now the user is careful again: all keys and the pedal come up, the cable is in, the page is there, Bluetooth is off, and the volume is as it was
+    up(); [d.fader(i, .8) for i in range(1, 5)]; d.cmd('panel Phones False'); [d.cmd(f'emmc {w} 0') for w in ('ReadUs', 'WrongReads', 'DeafOrders')]; d.run(.3)
+    if 'running False' in d.get('i2s Status'): d.press('FUNC'); d.run(1.9); d.release('FUNC'); d.run(.3)
+    plugged() or d.cmd('panel Plug'); d.run(.8); u.close(); d.run(.2); u.open(); d.run(.4); u.take(); s = last(songs_after(u, d))
+    if s['own'] >> 5 & 1: both(); s = last(songs_after(u, d))
+    ok('it is on, it is not locked, and the page gets an answer', 'running True' in d.get('i2s Status') and not s['own'] >> 5 & 1, (d.get('i2s Status'), hex(s['own']))); ok('no finger is on a button, and the SP-1 knows it', s['down'] == 0 and 'stuck' not in box, (s['down'], box.get('stuck')))
+    usb_keys(*[(0x80 | c, n, 0) for c, n in sorted(kdown)], *[(0xB0 | c, 64, 0) for c in range(16)]); [u.raw_send(g) for g in (b'q\0', b'b\0', b'x\1\0', b'x\2\0')]; [u.raw_send(b'n' + bytes([0x80 | c, n, 0])) for c, n in sorted(pdown)]; u.raw_send(b'n' + bytes(x for c in range(16) for x in (0xB0 | c, 64, 0))); d.run(.5 + .002 * len(kdown))
+    for _ in range(40):
+        if d.get('radio Status') == 'off': break
+        d.run(.1)
+    u.raw_send(b'a\0'); d.run(.3)                            # the simple mode: what is open closes
+    for _ in range(40):
+        v = vol_(u, d)
+        if v == 13: break
+        d.tap('PLUS' if v < 13 else 'MINUS', hold=.05, after=.08)
+    s = last(songs_after(u, d)); s['state'][0] and d.tap('PLAY'); s = last(songs_after(u, d)); ok('Bluetooth is off, the volume is as it was, and the song is still', d.get('radio Status') == 'off' and vol_(u, d) == 13 and not s['state'][0], (d.get('radio Status'), vol_(u, d), s['state'][:4]))
+    u.raw_send(b'd'); d.run(.3); t = [g[1:].decode() for g in u.take() if g[0] == ord('T')]; ok('its own report has no fault', len(t) >= 5 and 'fault 0/0' in t[0] and 'gaps 0' in t[2], t); print('     ', ' | '.join(t))
+    u.raw_send(b'a\1'); d.run(.3); rows = [R(8, 1, 5), R(4, 0, 0), R(5, 0, 0), R(4, 0, 11, 0, 4)]
+    for g in rows[:3]: g[10] = 1
+    u.song(255, [1, 65, *struct.unpack('<65H', song(rows, g=(120, 0, 0, 0, 0, 13, 0)))]); d.run(6.); x = hear(.3); ok('all keys are up: silence', np.abs(x).max() < 2e-3, np.abs(x).max())
+    usb_keys((0x93, 69, 100)); x = hear(.5); os.environ.get('CHAOS_DUMP') and x.astype(np.float32).tofile(f'/tmp/chaos{seed}_key.f32'); p = pitch(x[9600:]); usb_keys((0x83, 69, 0)); d.run(3.5); z = hear(.1); ok('a key plays its note, and the note ends', abs(p - 69) < .1 and np.abs(x).max() > .005 and np.abs(z).max() < 1e-3, (p, np.abs(x).max(), np.abs(z).max()))
+    if os.environ.get('CHAOS_DUMP'): print('      DUMP', d.get('codecs Phones'), '|', d.get('codecs Speaker'), '|', d.get('radio Status'), '|', d.get('i2s Status')); fr = songs_after(u, d); P = struct.unpack('<55h', FR(fr, 'P')[-1][1:111]); print('      DUMP settings', [P[12 * c:12 * c + 12] for c in range(4)], P[48:], '| E', [g.hex() for g in FR(fr, 'E')][-1:], '| S', last(fr), '| loops', moves(fr))
+    u.raw_send(b'a\0'); d.run(.3); u.song(255, q['notes']); d.run(.4); g = u.files(songs_after(u, d)); ok('the file with the real parts is still there', bool(g) and q['id'] in g['ids'], g); d.press('PLAY'); d.run(.05); d.release('PLAY'); d.run(.5)
+    for _ in range(30):                                       # the chip has its power again, and the file is open
+        if last(songs_after(u, d))['real'] & 15 == 1: break
+    for c in range(4): d.tap(f'T{c + 1}'); d.run(.35); d.tap(f'T{c + 1}'); d.run(.35)
+    s = last(songs_after(u, d)); x = hear(3.); v = like(x[48000:96000]); ok('the four real parts play together, as the recording', (s['real'] & 15, s['real'] >> 8 & 15) == (1, 15) and v > .99, (hex(s['real']), v)); s = last(songs_after(u, d)); ok('no gaps at the end', gaps(d) == 0 and s['gaps'] == 0, (gaps(d), s['gaps'], s['load'], s['peak']))
+    st = stacks(d); print('      stacks: size, never used:', st); ok('each stack has some space left', all(free >= 200 for z, free in st.values()), {n: v for n, v in st.items() if v[1] < 200}); clean(d, 'all of it'); d.close()
+
 def latency():
     out = []; d = SP1(); on(d); d.tap('PLAY'); d.tap('PLAY'); d.run(8); r = random.Random(2)
     for i in range(12):
         d.run(.3 + r.random() * .01); d.record('/tmp/lat.raw'); d.press('T3'); d.run(.06); d.record(''); d.release('T3'); x = abs(np.fromfile('/tmp/lat.raw', np.int32).reshape(-1, 2)).max(1); i0 = int(np.argmax(x > 40000)) if x.max() > 40000 else -1; out.append(i0 / 48); d.run(3)
     ok('from the push to the sound at the sound chip', all(3 < v < 16 for v in out), ' '.join(f'{v:.1f}' for v in out) + ' ms'); d.close()
 
-ALL = dict(voice=voice, parts=parts, few=few, modes=modes, lock=lock, midi=midi, held=held, long=long, easy=easy, easy_load=easy_load, easy_monkey=easy_monkey, loops=loops, drums=drums, old_songs=old_songs, clock=clock, first_start=first_start, garbage=garbage, bluetooth=bluetooth, bluetooth_faults=bluetooth_faults, idle=idle, latency=latency, cuts=cuts, monkey=monkey, power=power, buttons=buttons, faders=faders, songs=songs, places=places, versions=versions, samples=samples, frames=frames, store_full=store_full, usb=usb, usb_power=usb_power, updater=updater, broken=broken, battery=battery, headphones=headphones, watchdog=watchdog)
+ALL = dict(voice=voice, parts=parts, few=few, modes=modes, lock=lock, midi=midi, keys=keys, chaos=chaos, held=held, long=long, easy=easy, easy_load=easy_load, easy_monkey=easy_monkey, loops=loops, drums=drums, old_songs=old_songs, clock=clock, first_start=first_start, garbage=garbage, bluetooth=bluetooth, bluetooth_faults=bluetooth_faults, idle=idle, latency=latency, cuts=cuts, monkey=monkey, power=power, buttons=buttons, faders=faders, songs=songs, places=places, versions=versions, samples=samples, frames=frames, store_full=store_full, usb=usb, usb_power=usb_power, updater=updater, broken=broken, battery=battery, headphones=headphones, watchdog=watchdog)
 if __name__ == '__main__':
     for n in sys.argv[1:] or ALL: t = time.time(); print('==', n); ALL[n](); print(f'== {n} {time.time() - t:.0f} s', flush=True)
     print('RESULT', 'all good' if not bad else f'{len(bad)} bad: {bad}')
